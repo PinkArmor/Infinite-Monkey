@@ -1,0 +1,3 @@
+# Shared Python setup for Infinite Monkey contributors.
+# Canonical dependency list lives with the backend.
+-r backend/requirements.txt

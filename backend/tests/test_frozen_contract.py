@@ -1,0 +1,49 @@
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.domain.interfaces.analyzer import Analyzer
+from app.domain.models.finding import Finding
+from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.mock_analyzer import MockAnalyzer
+from app.infrastructure.analyzers.rule_analyzer import RuleAnalyzer
+from app.main import create_app
+
+CONTRACT = (
+    Path(__file__).resolve().parents[2] / "docs/contracts/analyze-v0.0.openapi.json"
+)
+FIXTURE = Path(__file__).parent / "fixtures/transaction.json"
+
+
+def test_openapi_matches_frozen_v00_contract():
+    expected = json.loads(CONTRACT.read_text(encoding="utf-8"))
+    assert create_app(MockAnalyzer()).openapi() == expected
+
+
+def test_all_enabled_analyzers_obey_the_same_wire_contract():
+    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    for analyzer in (MockAnalyzer(), RuleAnalyzer()):
+        with TestClient(create_app(analyzer)) as client:
+            response = client.post("/api/v1/analyze", json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        assert set(data) == {"status", "findings"}
+        assert data["status"] == "success"
+        for finding in data["findings"]:
+            assert set(finding) == set(Finding.model_fields)
+            Finding.model_validate(finding)
+
+
+def test_analyzer_extension_boundary():
+    # A team member's implementation must work without changing service/router.
+    class TeamAnalyzer(Analyzer):
+        def analyze(self, transaction: HttpTransaction) -> list[Finding]:
+            return []
+
+    with TestClient(create_app(TeamAnalyzer())) as client:
+        response = client.post(
+            "/api/v1/analyze", json=json.loads(FIXTURE.read_text(encoding="utf-8"))
+        )
+    assert response.status_code == 200
+    assert response.json() == {"status": "success", "findings": []}

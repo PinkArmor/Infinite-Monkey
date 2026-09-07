@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "http://lab.local/test?id=1",
+    "headers": {"Host": "lab.local"},
+    "body": null,
+    "parameters": {"id": "1"}
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {"Content-Type": "text/html"},
+    "body": "<html>OK</html>"
+  }
+}
+

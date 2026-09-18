@@ -1,0 +1,10 @@
+{
+  "classification": "insufficient_evidence",
+  "xss_type": "reflected",
+  "parameter": "q",
+  "context": "HTML_ATTRIBUTE",
+  "confidence": 0.9,
+  "evidence": ["<input value=\"monkey\">"],
+  "explanation": "The supplied marker appears in an HTML attribute. This alone does not establish whether executable input could reach this context.",
+  "recommendation": "Review output encoding and validate behavior in an authorized test environment."
+}

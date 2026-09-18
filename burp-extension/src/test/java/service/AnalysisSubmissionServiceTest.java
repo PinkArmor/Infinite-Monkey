@@ -48,7 +48,7 @@ class AnalysisSubmissionServiceTest {
               assertFalse(SwingUtilities.isEventDispatchThread());
               return Optional.of(transaction);
             });
-    when(client.analyze(transaction))
+    when(client.analyze(eq(transaction), anyString()))
         .thenAnswer(
             call -> {
               assertFalse(SwingUtilities.isEventDispatchThread());
@@ -64,7 +64,7 @@ class AnalysisSubmissionServiceTest {
       verify(tab, timeout(5000))
           .updateJob(argThat(job -> job.status() == model.AnalysisStatus.COMPLETED));
       verify(logging, timeout(5000)).logToError(contains("Backend request failed"));
-      verify(client, times(2)).analyze(transaction);
+      verify(client, times(2)).analyze(eq(transaction), anyString());
     } finally {
       release.countDown();
     }

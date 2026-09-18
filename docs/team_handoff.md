@@ -3,7 +3,17 @@
 ## Mục tiêu và trạng thái
 
 Prototype hiện có manual Burp submission, queue/job UI, FastAPI backend,
-RuleAnalyzer/MockAnalyzer và test Java/Python. Chưa tích hợp AI/RAG.
+RuleAnalyzer/MockAnalyzer và test Java/Python. AI runtime đã nối; RAG chưa triển khai.
+Đã có OllamaClient độc lập, input/output schema, prompt builder, strict parser có
+source grounding, Finding mapper và LLMAnalyzer orchestration cho XSS. Runtime đã hỗ trợ
+`ANALYZER_MODE=llm`; fake-client integration và một Burp/Qwen Academy transaction
+thật đã pass kiểm tra kỹ thuật. Độ chính xác XSS chưa được benchmark.
+Đọc [AI integration](ai_integration.md) để biết contract và điểm tiếp tục. `docs/` giữ
+trạng thái chung đã chốt; kế hoạch và báo cáo hoàn thành từng bước nằm ở `plan/` local.
+Injection slice đã có normalizer giữ duplicate/location, feature extractor và context
+classifier nối vào RuleAnalyzer. Đọc [injection_slice.md](injection_slice.md) để phát triển
+tiếp. Authentication/Authorization chưa triển khai; phân công AI/RAG dưới đây là hướng
+mở rộng sau, không phải yêu cầu bật model ngay.
 Version giữ **v0.0** cho sửa nhỏ; chỉ đổi version ở milestone lớn được nhóm thống nhất.
 
 Luồng chạy:
@@ -19,7 +29,7 @@ HTTP History → Send to Infinite Monkey → AnalysisSubmissionService
 | Người | Phần sở hữu | Điểm vào code |
 |---|---|---|
 | Maintainer (bro) | Integration, kiến trúc, review/merge, baseline rule | extension/, service/, shared contracts, main.py |
-| Member 2 — AI/LLM | Client model, prompt và structured-output parsing | LLMClient + LLMAnalyzer; infrastructure/llm/, prompts/ |
+| Member 2 — AI/LLM | Orchestration từ các component AI đã có | LLMClient + LLMAnalyzer; infrastructure/llm/, prompts/, parsers/, services/ |
 | Member 3 — RAG/data | Corpus, ingestion, chunking, retrieval, vector DB | Retriever; infrastructure/vectorstore/, rag/ |
 
 `RAGAnalyzer` dùng cả hai interface: Member 3 ghép retrieval với client của Member 2,
@@ -30,10 +40,15 @@ maintainer review wiring chung. Không ai tạo endpoint hoặc backend riêng c
 **Member 2**:
 
 1. Đọc `backend/app/domain/interfaces/llm_client.py`.
-2. Implement adapter trong `backend/app/infrastructure/llm/`.
-3. Hoàn thiện `backend/app/infrastructure/analyzers/llm_analyzer.py`: chọn context,
-   build prompt, gọi client, parse/validate về `list[Finding]`.
-4. Thêm test với fake client cho valid JSON, malformed output, timeout/failure.
+2. Đọc OllamaClient, XssAnalysisInput, XssAnalysisResult, XssPromptBuilder,
+   XssStructuredOutputParser và XssFindingMapper. Không map raw model text.
+3. Review `backend/app/features/candidate_selector.py` và `llm_analyzer.py`:
+   literal reflection qua policy điểm trước model, giữ duplicate/index gốc, xếp
+   theo score rồi nhóm source, giới hạn 20 candidate đã lọc/transaction.
+   `evidence_selector.py` chọn tối đa 5 occurrence/candidate; không dùng
+   occurrence gốc ngoài tập đã chọn để grounding hoặc dựng Finding.
+4. Giữ runtime/fake-client integration làm regression test offline; dùng dataset
+   có nhãn độc lập khi đánh giá chất lượng Qwen, không lấy một Academy case làm benchmark.
 
 **Member 3**:
 
@@ -42,9 +57,9 @@ maintainer review wiring chung. Không ai tạo endpoint hoặc backend riêng c
 3. Hoàn thiện `rag_analyzer.py` dùng dependency được inject, không import SDK vào domain.
 4. Test top_k, empty retrieval và lỗi backend dữ liệu; không giả empty result khi service chết.
 
-Skeleton hiện **cố ý raise NotImplementedError**. Không có Ollama/OpenAI/Chroma dependency,
-không có model call hay ingestion ngầm. `ANALYZER_MODE` chỉ chấp nhận `rule|mock` ở v0.0.
-Thêm mode LLM/RAG chỉ sau implementation + tests, tại `main.py:create_app()`.
+`RAGAnalyzer` hiện **cố ý raise NotImplementedError**. LLMAnalyzer đã được composition root
+chọn khi `ANALYZER_MODE=llm`; startup không gọi model ngầm. Runtime chấp nhận
+`rule|mock|llm`; chưa có mode RAG.
 
 ## Không thay nếu chưa trao đổi
 
@@ -87,18 +102,20 @@ Mock mode thêm `-Dbackend.mode=mock`. Unit tests không cần model/API key/vec
 - [ ] Bật lại backend, gửi lại thành công; sort bảng chọn đúng kết quả.
 - [ ] Nhiều request liên tiếp không freeze; queue full báo Failed; unload không còn nhận việc.
 
-Ghi kết quả kèm bản Burp/JDK, thời điểm và JAR đã dùng trong plan handoff. Checklist
-chưa được tích chỉ vì test Swing pass. Repo hiện chưa khởi tạo Git; chưa có commit/tag
-v0.0. Chỉ tạo commit/tag sau khi checklist thủ công bản cuối pass theo quyết định nhóm.
+Ghi kết quả kèm bản Burp/JDK, thời điểm và JAR đã dùng. Checklist chưa được tích chỉ vì
+test Swing pass. Git đã khởi tạo; skeleton đã có commit và đã push lên
+`PinkArmor/Infinite-Monkey`, branch `main`. Chưa ghi nhận tag v0.0 hoặc nghiệm thu GUI
+đầy đủ của bản injection mới. Chỉ tag sau khi checklist thủ công pass theo quyết định nhóm.
+Thêm ca backend timeout → Failed vào nghiệm thu; không chỉ test backend offline.
 
-Trước staging, kiểm tra diff/secret và `.gitignore`, không `git add .` mù. Nếu cần repo
-mới, init/branch theo workflow nhóm rồi commit `feat: stabilize Infinite Monkey v0.0 skeleton`
-và tag `v0.0` sau nghiệm thu. Không tự push nếu chưa có remote và chủ đích publish rõ ràng.
+Trước staging, kiểm tra diff/secret và `.gitignore`, không `git add .` mù.
+`plan/` là ghi chú local, không phải tài liệu bắt buộc để người clone repo làm việc.
 
 ## Giới hạn đã biết
 
-Chưa có ContextCollector/normalizer chuyên sâu, duplicate-preserving model, AI/RAG thật,
+Đã có normalizer và model nội bộ giữ duplicate; header list là bổ sung tương thích
+theo [ADR 001](adr/001-injection-normalization.md). Chưa có ContextCollector, RAG,
 dataset benchmark, persistence/export/cancel/retry UI. Job ID là local Java; data trong
 tab chỉ ở bộ nhớ. Scope guard/redaction đầy đủ chưa có; request do user chọn được gửi
 tới backend cấu hình. Các rule chỉ là baseline observation/hardening, không xác nhận
-injection exploit. Không mở rộng các phần này trong scope ổn định skeleton hôm nay.
+injection exploit. Giới hạn parsing và reflection được ghi trong hướng dẫn injection.

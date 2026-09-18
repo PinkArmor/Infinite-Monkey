@@ -9,12 +9,44 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import model.HttpTransaction;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /** Opt-in: exercises the real Python server using the same fixture as Python tests. */
 @EnabledIfSystemProperty(named = "backend.integration", matches = "true")
 class BackendIntegrationTest {
+  @Test
+  void injectionFeaturesSurviveRealBackendAndJavaFindingParsing() throws Exception {
+    Assumptions.assumeTrue("rule".equals(System.getProperty("backend.mode", "rule")));
+    String json = Files.readString(Path.of("../backend/tests/fixtures/injection_transaction.json"));
+    HttpTransaction transaction = new Gson().fromJson(json, HttpTransaction.class);
+    var config =
+        new ExtensionConfig(
+            URI.create(System.getProperty("backend.url", "http://127.0.0.1:8000/api/v1/analyze")),
+            Duration.ofSeconds(5),
+            100000);
+    try (var client = new AiHttpClient(config)) {
+      var response = client.analyze(transaction);
+      assertEquals("success", response.status());
+      assertEquals(3, response.findings().size());
+      for (var finding : response.findings()) {
+        assertEquals("Reflected input (unverified)", finding.weakness());
+        assertEquals("info", finding.severity());
+        assertNull(finding.cwe());
+        assertTrue(finding.evidence().getFirst().description().contains("context=HTML_ATTRIBUTE"));
+      }
+      assertTrue(
+          response
+              .findings()
+              .get(2)
+              .evidence()
+              .getFirst()
+              .description()
+              .contains("cookie:'q' occurrence=2"));
+    }
+  }
+
   @Test
   void javaToFastApiToMockFinding() throws Exception {
     String json = Files.readString(Path.of("../backend/tests/fixtures/transaction.json"));

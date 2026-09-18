@@ -72,10 +72,61 @@ class AiHttpClientTest {
   void rejectsHttpErrors() throws Exception {
     HttpServer server = serve(500, "{\"status\":\"error\"}", 0);
     try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
-      assertTrue(
-          assertThrows(IOException.class, () -> client.analyze(transaction()))
-              .getMessage()
-              .contains("500"));
+      assertEquals(
+          "UNKNOWN_BACKEND_ERROR",
+          assertThrows(BackendAnalysisException.class, () -> client.analyze(transaction())).code());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void sendsJobIdAndUsesOnlyKnownBackendCodeForSafeMessage() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    java.util.concurrent.atomic.AtomicReference<String> header =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    server.createContext(
+        "/api/v1/analyze",
+        exchange -> {
+          header.set(exchange.getRequestHeaders().getFirst("X-Infinite-Monkey-Job-Id"));
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes =
+              "{\"status\":\"error\",\"error\":{\"code\":\"MODEL_TIMEOUT\",\"message\":\"SECRET TOKEN\"}}"
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(500, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      BackendAnalysisException error =
+          assertThrows(
+              BackendAnalysisException.class,
+              () -> client.analyze(transaction(), "4fc83d64-857a-496e-9dd6-a784735d24b3"));
+      assertEquals("MODEL_TIMEOUT", error.code());
+      assertEquals("AI analysis timed out while waiting for the model.", error.userMessage());
+      assertFalse(error.userMessage().contains("SECRET"));
+      assertEquals("4fc83d64-857a-496e-9dd6-a784735d24b3", header.get());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void unknownBackendCodeAndMessageNeverReachUi() throws Exception {
+    HttpServer server =
+        serve(
+            500,
+            "{\"status\":\"error\",\"error\":{\"code\":\"SECRET\\nVALUE\",\"message\":\"PRIVATE COOKIE\"}}",
+            0);
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      BackendAnalysisException error =
+          assertThrows(BackendAnalysisException.class, () -> client.analyze(transaction()));
+      assertEquals("UNKNOWN_BACKEND_ERROR", error.code());
+      assertEquals(
+          "AI analysis failed due to an unexpected backend response.", error.userMessage());
+      assertFalse(error.getMessage().contains("SECRET"));
+      assertFalse(error.userMessage().contains("PRIVATE"));
     } finally {
       server.stop(0);
     }

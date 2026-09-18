@@ -3,6 +3,13 @@
 Version: **v0.0**. This is the current implementation guide. The local `plan/`
 directory contains working notes and is intentionally excluded from GitHub.
 
+Documentation convention: `docs/` contains shared architecture/contracts, operational
+instructions and the consolidated current state for teammates and their AI agents.
+Put per-step plans, completion reports, test-run logs and review notes in `plan/`.
+Do not create a new numbered AI-step report in `docs/`. Update the shared guide when
+the current implementation changes; published instructions must work without plan/.
+See [AI integration](docs/ai_integration.md) for the current AI boundary.
+
 ## Product boundary
 
 Infinite Monkey is a user-driven Burp extension. A user selects one or more entries
@@ -17,8 +24,19 @@ HTTP History → context menu → AnalysisJob (Java)
 ```
 
 The backend currently uses a deterministic passive `RuleAnalyzer`; `MockAnalyzer` is
-retained for transport tests. There is no LLM, RAG, vector database, prompt engine,
-database, report exporter, or automatic exploit generation in v0.0.
+retained for transport tests. The Ollama adapter, AI input/output models, XSS prompt
+builder, strict source-grounded parser, and Finding mapper exist, but no LLM analysis is
+enabled by default. `LLMAnalyzer` composes those parts, is tested through FastAPI with a
+fake client, and can be selected with `ANALYZER_MODE=llm`. One live Burp/Qwen Academy
+transaction and the Ollama-off error path have passed technical acceptance. This does
+not establish XSS detection accuracy. RAG, vector database, database, report exporter and automatic exploit generation
+are not implemented.
+
+The injection slice adds `HttpNormalizer`, `InjectionFeatureExtractor`, and
+`ReflectionContextClassifier` behind RuleAnalyzer. Reuse these pure components for
+future analyzers. [Injection guide](docs/injection_slice.md) documents their limits;
+[ADR 001](docs/adr/001-injection-normalization.md) records the compatible optional
+`header_entries` wire addition. Reflection findings remain unverified observations.
 
 ## Repository layout
 
@@ -29,10 +47,13 @@ backend/app/
   domain/models/                  # HttpTransaction and Finding wire models
   domain/interfaces/              # Analyzer, LLMClient, Retriever ports
   services/analysis_service.py    # analyzer orchestration
-  infrastructure/analyzers/       # mock, rule, LLM/RAG placeholders
-  infrastructure/llm/             # future model adapters
+  services/http_normalizer.py     # ordered inputs with location/occurrence
+  features/                      # injection reflection and lexical context
+  infrastructure/analyzers/       # mock, rule, implemented LLM, RAG placeholder
+  infrastructure/llm/             # Ollama transport and configuration
   infrastructure/vectorstore/    # future retrieval adapters
-  prompts/                        # future prompt assets
+  prompts/                        # reflected-XSS prompt construction
+  parsers/                        # JSON/schema/source-grounding boundary
   rag/                            # future ingestion/data pipeline
 backend/tests/
 burp-extension/src/main/java/
@@ -100,10 +121,13 @@ or field name in one branch only.
 
 ### AI/LLM member
 
-1. Implement `LLMClient.generate(prompt: str) -> str` in `backend/app/infrastructure/llm/`.
-2. Complete `LLMAnalyzer(Analyzer)` in `backend/app/infrastructure/analyzers/llm_analyzer.py`.
-3. Parse and validate model output into `list[Finding]`; malformed output is an error.
-4. Add fake-client tests for valid output, malformed output, timeout, and provider failure.
+1. Reuse the existing Ollama client, prompt builder, structured-output parser, and mapper.
+2. Never pass raw model text around the parser or into the public Finding model.
+3. Keep LLMAnalyzer as orchestration only; CandidateSelector selects and orders
+   reflected inputs by score, source group, then original normalized index.
+   EvidenceSelector then chooses at most five occurrences per input; prompt,
+   grounding, and public Finding must use the same selected set.
+4. Preserve the preflight model-call limit and fake-client failure/grounding tests.
 
 ### RAG/data member
 
@@ -112,8 +136,8 @@ or field name in one branch only.
 3. Complete `RAGAnalyzer`, injecting both `LLMClient` and `Retriever`.
 4. Test top-k, empty retrieval, malformed documents, and retrieval failures.
 
-The placeholder analyzers deliberately raise `NotImplementedError` and are not enabled.
-At v0.0 `ANALYZER_MODE` accepts only `rule` or `mock`. Neither member should modify
+RAGAnalyzer deliberately raises `NotImplementedError` and is not enabled. At v0.0
+`ANALYZER_MODE` accepts `rule`, `mock`, or `llm`. Neither member should modify
 the router, Java DTOs, or `/api/v1/analyze` to fit a provider-specific response.
 
 ## Java extension responsibilities
@@ -138,6 +162,10 @@ deregisters the menu/tab, and prevents later UI updates.
 - Keep provider SDKs in adapters. Do not import them into domain or API code.
 - Keep PRs focused. A contract change updates OpenAPI, fixtures, both consumers, tests, and documentation together.
 - Small fixes keep v0.0. A milestone that changes product capability may bump the version after team agreement.
+- From AI-07 onward, every AI pipeline step requires a focused test run, the full offline
+  backend suite, lint/format checks, and a review of data flow, failure behavior, resource
+  limits, secret exposure, runtime wiring, and stale tests/docs. Record step-specific
+  decisions and verification in ignored `plan/`; update `docs/` only with consolidated state.
 
 ## Environment and checks
 
@@ -154,7 +182,8 @@ cd burp-extension
 .\mvnw.cmd spotless:check package
 ```
 
-Run with `ANALYZER_MODE=rule` (default) or `mock`; `.env` is not loaded automatically.
+Run with `ANALYZER_MODE=rule` (default), `mock`, or `llm`; `.env` is not loaded automatically.
+The llm mode reads `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_TIMEOUT_SECONDS` at startup.
 The Burp JAR is `target/infinite-monkey-0.0.jar`. Manual Burp smoke testing is
 required before tagging: right-click creates a row, multi-select creates independent
 jobs, offline backend produces Failed, zero findings render clearly, and Burp remains

@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from app.domain.models.finding import Finding
 from app.domain.models.http_transaction import HttpTransaction
 from app.services.analysis_service import AnalysisService
+from app.services.analysis_trace import stage_event
 
 router = APIRouter()
 
@@ -16,7 +17,22 @@ class AnalyzeResponse(BaseModel):
 
 
 class ErrorDetail(BaseModel):
-    code: str
+    code: Literal[
+        "INVALID_HTTP_TRANSACTION",
+        "ANALYSIS_FAILED",
+        "INTERNAL_ERROR",
+        "MODEL_UNAVAILABLE",
+        "MODEL_TIMEOUT",
+        "MODEL_TRANSPORT_ERROR",
+        "MODEL_HTTP_ERROR",
+        "MODEL_OUTPUT_LIMIT",
+        "MODEL_RESPONSE_INVALID",
+        "OUTPUT_JSON_INVALID",
+        "OUTPUT_SIZE_LIMIT",
+        "OUTPUT_SCHEMA_INVALID",
+        "OUTPUT_GROUNDING_FAILED",
+        "ANALYSIS_LIMIT_EXCEEDED",
+    ]
     message: str
 
 
@@ -37,5 +53,9 @@ def get_analysis_service(request: Request) -> AnalysisService:
 def analyze(
     transaction: HttpTransaction,
     service: Annotated[AnalysisService, Depends(get_analysis_service)],
+    request: Request,
 ) -> AnalyzeResponse:
-    return AnalyzeResponse(findings=service.analyze(transaction))
+    findings = service.analyze(transaction)
+    stage_event("analysis_complete", "success", request.state.analysis_started,
+                finding_count=len(findings))
+    return AnalyzeResponse(findings=findings)

@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "http://lab.local/search?q=monkey",
+    "headers": {"Cookie": "q=monkey"},
+    "header_entries": [
+      {"name": "Cookie", "value": "q=monkey"},
+      {"name": "Cookie", "value": "q=monkey"}
+    ],
+    "parameters": {"q": "monkey"},
+    "body": null
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {
+      "Content-Type": "text/html",
+      "Content-Security-Policy": "default-src 'self'",
+      "X-Content-Type-Options": "nosniff"
+    },
+    "body": "<input value=\"monkey\">"
+  }
+}

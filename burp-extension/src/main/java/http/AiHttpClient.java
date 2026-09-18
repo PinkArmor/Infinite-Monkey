@@ -49,16 +49,21 @@ public final class AiHttpClient implements AutoCloseable {
 
   public AnalysisResponse analyze(HttpTransaction transaction)
       throws IOException, InterruptedException {
-    HttpRequest request =
+    return analyze(transaction, null);
+  }
+
+  public AnalysisResponse analyze(HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder builder =
         HttpRequest.newBuilder(endpoint)
             .timeout(timeout)
-            .header("Content-Type", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(transaction)))
-            .build();
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpRequest request =
+        builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(transaction))).build();
     HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
     if (response.statusCode() != 200) {
-      // Do not include backend body/messages: they may contain captured traffic.
-      throw new IOException("Backend returned HTTP " + response.statusCode());
+      throw backendError(response.body());
     }
     try {
       JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
@@ -70,6 +75,58 @@ public final class AiHttpClient implements AutoCloseable {
     } catch (RuntimeException e) {
       throw new IOException("Backend returned an invalid analysis response");
     }
+  }
+
+  private static BackendAnalysisException backendError(String body) {
+    String code = "UNKNOWN_BACKEND_ERROR";
+    try {
+      JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+      if ("error".equals(requiredString(root, "status"))) {
+        code = requiredString(root.getAsJsonObject("error"), "code");
+      }
+    } catch (RuntimeException e) {
+      // Backend text is untrusted and may contain traffic. Never display it.
+    }
+    if (!Set.of(
+            "MODEL_UNAVAILABLE",
+            "MODEL_TIMEOUT",
+            "MODEL_TRANSPORT_ERROR",
+            "MODEL_HTTP_ERROR",
+            "MODEL_OUTPUT_LIMIT",
+            "MODEL_RESPONSE_INVALID",
+            "OUTPUT_JSON_INVALID",
+            "OUTPUT_SIZE_LIMIT",
+            "OUTPUT_SCHEMA_INVALID",
+            "OUTPUT_GROUNDING_FAILED",
+            "ANALYSIS_LIMIT_EXCEEDED",
+            "INVALID_HTTP_TRANSACTION",
+            "ANALYSIS_FAILED",
+            "INTERNAL_ERROR")
+        .contains(code)) {
+      code = "UNKNOWN_BACKEND_ERROR";
+    }
+    return new BackendAnalysisException(code, safeErrorMessage(code));
+  }
+
+  private static String safeErrorMessage(String code) {
+    return switch (code) {
+      case "MODEL_UNAVAILABLE" -> "Local AI model is unavailable. Start Ollama and try again.";
+      case "MODEL_TIMEOUT" -> "AI analysis timed out while waiting for the model.";
+      case "MODEL_TRANSPORT_ERROR" -> "Connection to the local AI model failed.";
+      case "MODEL_HTTP_ERROR" -> "The local AI model returned an HTTP error.";
+      case "MODEL_OUTPUT_LIMIT" -> "The model stopped at its generation limit.";
+      case "MODEL_RESPONSE_INVALID" -> "The local AI model returned an invalid response.";
+      case "OUTPUT_JSON_INVALID" -> "The model returned invalid JSON.";
+      case "OUTPUT_SIZE_LIMIT" -> "The model output exceeded the parser size limit.";
+      case "OUTPUT_SCHEMA_INVALID" -> "The model response did not match the required format.";
+      case "OUTPUT_GROUNDING_FAILED" ->
+          "The model response could not be verified against the transaction.";
+      case "ANALYSIS_LIMIT_EXCEEDED" -> "This transaction exceeds the analysis call limit.";
+      case "INVALID_HTTP_TRANSACTION" -> "The selected HTTP transaction is invalid.";
+      case "ANALYSIS_FAILED" -> "AI analysis could not complete.";
+      case "INTERNAL_ERROR" -> "The backend encountered an unexpected error.";
+      default -> "AI analysis failed due to an unexpected backend response.";
+    };
   }
 
   private static void validateFinding(JsonObject finding) {

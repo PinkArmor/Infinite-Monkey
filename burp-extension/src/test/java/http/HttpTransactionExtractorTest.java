@@ -8,6 +8,8 @@ import burp.api.montoya.http.message.HttpHeader;
 import burp.api.montoya.http.message.params.ParsedHttpParameter;
 import burp.api.montoya.http.message.requests.HttpRequest;
 import burp.api.montoya.http.message.responses.HttpResponse;
+import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +30,13 @@ class HttpTransactionExtractorTest {
     HttpHeader header = mock(HttpHeader.class);
     when(header.name()).thenReturn("Content-Type");
     when(header.value()).thenReturn("text/html");
-    when(request.headers()).thenReturn(List.of());
+    HttpHeader cookie1 = mock(HttpHeader.class);
+    HttpHeader cookie2 = mock(HttpHeader.class);
+    when(cookie1.name()).thenReturn("Cookie");
+    when(cookie1.value()).thenReturn("q=first");
+    when(cookie2.name()).thenReturn("Cookie");
+    when(cookie2.value()).thenReturn("q=second");
+    when(request.headers()).thenReturn(List.of(cookie1, cookie2));
     when(response.headers()).thenReturn(List.of(header));
     ParsedHttpParameter parameter = mock(ParsedHttpParameter.class);
     when(parameter.name()).thenReturn("id");
@@ -40,6 +48,12 @@ class HttpTransactionExtractorTest {
     assertEquals("text/html", transaction.response().headers().get("Content-Type"));
     assertEquals(200, transaction.response().statusCode());
     assertEquals("test", transaction.response().body());
+    assertEquals(2, transaction.request().headerEntries().size());
+    assertEquals("q=first", transaction.request().headerEntries().get(0).value());
+    assertEquals("q=second", transaction.request().headerEntries().get(1).value());
+    var wire = JsonParser.parseString(new Gson().toJson(transaction)).getAsJsonObject();
+    assertEquals(2, wire.getAsJsonObject("request").getAsJsonArray("header_entries").size());
+    assertEquals("text/html", transaction.response().headerEntries().get(0).value());
     assertTrue(new HttpTransactionExtractor(1).extract(request, response).isEmpty());
   }
 

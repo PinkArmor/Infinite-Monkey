@@ -82,6 +82,22 @@
         "properties": {
           "code": {
             "type": "string",
+            "enum": [
+              "INVALID_HTTP_TRANSACTION",
+              "ANALYSIS_FAILED",
+              "INTERNAL_ERROR",
+              "MODEL_UNAVAILABLE",
+              "MODEL_TIMEOUT",
+              "MODEL_TRANSPORT_ERROR",
+              "MODEL_HTTP_ERROR",
+              "MODEL_OUTPUT_LIMIT",
+              "MODEL_RESPONSE_INVALID",
+              "OUTPUT_JSON_INVALID",
+              "OUTPUT_SIZE_LIMIT",
+              "OUTPUT_SCHEMA_INVALID",
+              "OUTPUT_GROUNDING_FAILED",
+              "ANALYSIS_LIMIT_EXCEEDED"
+            ],
             "title": "Code"
           },
           "message": {
@@ -184,6 +200,24 @@
         ],
         "title": "Finding"
       },
+      "HeaderEntry": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "HeaderEntry"
+      },
       "HttpRequestData": {
         "properties": {
           "method": {
@@ -202,6 +236,20 @@
             },
             "type": "object",
             "title": "Headers"
+          },
+          "header_entries": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HeaderEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header Entries"
           },
           "body": {
             "anyOf": [
@@ -243,6 +291,20 @@
             },
             "type": "object",
             "title": "Headers"
+          },
+          "header_entries": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/HeaderEntry"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Header Entries"
           },
           "body": {
             "anyOf": [

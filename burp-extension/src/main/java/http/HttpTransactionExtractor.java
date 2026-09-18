@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import model.HeaderEntry;
 import model.HttpRequestData;
 import model.HttpResponseData;
 import model.HttpTransaction;
@@ -34,9 +35,17 @@ public final class HttpTransactionExtractor {
                 request.url(),
                 headers(request.headers()),
                 request.bodyToString(),
-                parameters),
+                parameters,
+                entries(request.headers())),
             new HttpResponseData(
-                response.statusCode(), headers(response.headers()), response.bodyToString())));
+                response.statusCode(),
+                headers(response.headers()),
+                response.bodyToString(),
+                entries(response.headers()))));
+  }
+
+  private List<HeaderEntry> entries(List<HttpHeader> headers) {
+    return headers.stream().map(h -> new HeaderEntry(h.name(), h.value())).toList();
   }
 
   private Map<String, String> headers(List<HttpHeader> headers) {

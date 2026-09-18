@@ -3,15 +3,27 @@ import re
 from app.domain.interfaces.analyzer import Analyzer
 from app.domain.models.finding import Evidence, Finding, Severity
 from app.domain.models.http_transaction import HttpTransaction
+from app.features.injection_feature_extractor import InjectionFeatureExtractor
+from app.services.http_normalizer import HttpNormalizer
 
 
 class RuleAnalyzer(Analyzer):
     """Passive baseline: observations and hardening checks, not exploit verification."""
 
+    def __init__(
+        self,
+        normalizer: HttpNormalizer | None = None,
+        feature_extractor: InjectionFeatureExtractor | None = None,
+    ):
+        self.normalizer = normalizer or HttpNormalizer()
+        self.feature_extractor = feature_extractor or InjectionFeatureExtractor()
+
     def analyze(self, transaction: HttpTransaction) -> list[Finding]:
-        headers = {k.lower(): v for k, v in transaction.response.headers.items()}
-        body = transaction.response.body or ""
-        html = headers.get("content-type", "").split(";", 1)[0].strip().lower() in {
+        normalized = self.normalizer.normalize(transaction)
+        features = self.feature_extractor.extract(normalized)
+        headers = {h.name.lower(): h.value for h in normalized.response_headers}
+        body = normalized.response_body
+        html = normalized.content_type in {
             "text/html",
             "application/xhtml+xml",
         }
@@ -69,18 +81,37 @@ class RuleAnalyzer(Analyzer):
                 "Consider reducing version details in public response headers.",
             )
         if html:
-            for name, value in transaction.request.parameters.items():
-                if value and len(value) >= 3 and value in body:
-                    offset = body.index(value)
-                    excerpt = body[max(0, offset - 40) : offset + 160]
+            for feature in features.inputs:
+                if feature.reflected:
+                    parameter = feature.input
+                    descriptions = [
+                        f"Input {parameter.location}:{parameter.name!r} "
+                        f"occurrence={parameter.occurrence}, path={parameter.path}; "
+                        f"context={match.context}, character={match.offset}, "
+                        f"length={match.length}: {match.excerpt}"
+                        for match in feature.reflection_locations
+                    ]
                     add(
                         "Reflected input (unverified)",
                         "response.body",
-                        f"Parameter {name!r}, character {offset}: {excerpt}",
+                        "\n".join(descriptions),
                         "Literal reflection only; not confirmed XSS. "
-                        "Encoding, context and script execution are not verified.",
+                        "Context is a lexical hint; encoding safety and script "
+                        "execution "
+                        "are not verified. Offsets are Unicode characters, not bytes."
+                        + (" Reflection list truncated." if feature.truncated else ""),
                         "Review context and apply appropriate output encoding.",
                     )
+        coverage_warnings = [w for w in features.warnings if not w.startswith("Legacy")]
+        if coverage_warnings:
+            add(
+                "Injection analysis coverage limited",
+                "transaction",
+                "\n".join(coverage_warnings),
+                "Some inputs or reflections could not be inspected. "
+                "No findings must not be interpreted as proof of safety.",
+                "Review the original transaction and unsupported formats manually.",
+            )
         marker = re.search(
             r"Traceback \(most recent call last\):|Exception in thread|"
             r"SQLSTATE\[[A-Z0-9]+\]",

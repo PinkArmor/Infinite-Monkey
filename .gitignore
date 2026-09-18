@@ -11,5 +11,9 @@ target/
 .vscode/
 *.iml
 /plan/
+/eval/academy/fixtures/
+/do_it.md
+/.agents/skills/
+/skills-lock.json
 .DS_Store
 Thumbs.db

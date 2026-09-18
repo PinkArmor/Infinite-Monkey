@@ -3,6 +3,7 @@ package service;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.logging.Logging;
 import http.AiHttpClient;
+import http.BackendAnalysisException;
 import http.HttpTransactionExtractor;
 import java.io.IOException;
 import java.util.List;
@@ -78,7 +79,7 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         return;
       }
       tab.showStatus("Analyzing selected transaction...");
-      var result = client.analyze(transaction.get());
+      var result = client.analyze(transaction.get(), job.id());
       tab.updateJob(job.completed(result));
       logging.logToOutput(
           "[Infinite Monkey] Analysis completed; findings=" + result.findings().size());
@@ -94,6 +95,9 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     } catch (InterruptedException e) {
       tab.updateJob(job.failed("Analysis interrupted."));
       Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      tab.updateJob(job.failed(e.userMessage()));
+      report("Backend analysis failed; job_id=" + job.id() + " error_code=" + e.code());
     } catch (IOException e) {
       tab.updateJob(
           job.failed(

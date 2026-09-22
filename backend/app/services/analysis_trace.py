@@ -5,6 +5,8 @@ import re
 import time
 from contextvars import ContextVar
 
+from app.parsers.grounding_reason import GroundingReason
+
 logger = logging.getLogger("uvicorn.error")
 job_id_context: ContextVar[str | None] = ContextVar("analysis_job_id", default=None)
 
@@ -16,6 +18,7 @@ def stage_event(
     *,
     model: str | None = None,
     error_code: str | None = None,
+    reason_code: GroundingReason | None = None,
     finding_count: int | None = None,
     candidate_total: int | None = None,
     candidate_kept: int | None = None,
@@ -42,6 +45,13 @@ def stage_event(
         parts.append(f"model={model}")
     if error_code is not None:
         parts.append(f"error_code={error_code}")
+    if (
+        stage == "grounding"
+        and status == "failed"
+        and error_code == "OUTPUT_GROUNDING_FAILED"
+        and isinstance(reason_code, GroundingReason)
+    ):
+        parts.append(f"reason_code={reason_code.value}")
     if finding_count is not None:
         parts.append(f"finding_count={finding_count}")
     for name, value in (

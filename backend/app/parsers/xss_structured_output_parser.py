@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from app.domain.models.xss_analysis_input import XssAnalysisInput
 from app.domain.models.xss_analysis_result import XssAnalysisResult
+from app.parsers.grounding_reason import GroundingReason
 from app.services.analysis_trace import stage_event
 
 
@@ -26,7 +27,14 @@ class XssOutputSchemaError(XssOutputError):
 
 
 class XssOutputGroundingError(XssOutputError):
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason_code: GroundingReason = GroundingReason.UNSPECIFIED,
+    ):
+        super().__init__(message)
+        self.reason_code = reason_code
 
 
 class _DuplicateJsonKeyError(ValueError):
@@ -107,19 +115,22 @@ class XssStructuredOutputParser:
         parameter_name = source.parameter.name
         if result.parameter is not None and result.parameter != parameter_name:
             raise XssOutputGroundingError(
-                "Model parameter is not the selected source parameter."
+                "Model parameter is not the selected source parameter.",
+                reason_code=GroundingReason.PARAMETER_MISMATCH,
             )
 
         source_contexts = {location.context for location in source.reflection.locations}
         if result.context is not None and result.context not in source_contexts:
             raise XssOutputGroundingError(
-                "Model context is not present in source reflections."
+                "Model context is not present in source reflections.",
+                reason_code=GroundingReason.CONTEXT_MISMATCH,
             )
 
         source_excerpts = {location.excerpt for location in source.reflection.locations}
         if any(item not in source_excerpts for item in result.evidence):
             raise XssOutputGroundingError(
-                "Model evidence is not copied from a source reflection excerpt."
+                "Model evidence is not copied from a source reflection excerpt.",
+                reason_code=GroundingReason.EVIDENCE_NOT_SELECTED,
             )
 
         conclusive_reflection = {
@@ -129,23 +140,28 @@ class XssStructuredOutputParser:
         if result.classification in conclusive_reflection:
             if not source.reflection.found:
                 raise XssOutputGroundingError(
-                    "Reflection classification requires a source reflection."
+                    "Reflection classification requires a source reflection.",
+                    reason_code=GroundingReason.REFLECTION_REQUIRED,
                 )
             if result.xss_type != "reflected":
                 raise XssOutputGroundingError(
-                    "Reflection classification requires xss_type reflected."
+                    "Reflection classification requires xss_type reflected.",
+                    reason_code=GroundingReason.XSS_TYPE_REQUIRED,
                 )
             if result.parameter != parameter_name:
                 raise XssOutputGroundingError(
-                    "Reflection classification requires the selected parameter."
+                    "Reflection classification requires the selected parameter.",
+                    reason_code=GroundingReason.PARAMETER_REQUIRED,
                 )
             if result.context is None or result.context == "UNKNOWN":
                 raise XssOutputGroundingError(
-                    "Reflection classification requires a known source context."
+                    "Reflection classification requires a known source context.",
+                    reason_code=GroundingReason.UNKNOWN_CONTEXT_POLICY,
                 )
             if not result.evidence:
                 raise XssOutputGroundingError(
-                    "Reflection classification requires grounded evidence."
+                    "Reflection classification requires grounded evidence.",
+                    reason_code=GroundingReason.EVIDENCE_REQUIRED,
                 )
             if not any(
                 location.excerpt in result.evidence
@@ -153,7 +169,8 @@ class XssStructuredOutputParser:
                 for location in source.reflection.locations
             ):
                 raise XssOutputGroundingError(
-                    "Reflection needs cited evidence in a matching known context."
+                    "Reflection needs cited evidence in a matching known context.",
+                    reason_code=GroundingReason.EVIDENCE_CONTEXT_MISMATCH,
                 )
 
         if (
@@ -161,20 +178,23 @@ class XssStructuredOutputParser:
             and result.classification != "insufficient_evidence"
         ):
             raise XssOutputGroundingError(
-                "Truncated evidence requires insufficient_evidence classification."
+                "Truncated evidence requires insufficient_evidence classification.",
+                reason_code=GroundingReason.TRUNCATION_POLICY,
             )
         if (
             source.reflection.evidence_sampled
             and result.classification == "harmless_reflection"
         ):
             raise XssOutputGroundingError(
-                "A sampled evidence set cannot support harmless_reflection."
+                "A sampled evidence set cannot support harmless_reflection.",
+                reason_code=GroundingReason.SAMPLING_POLICY,
             )
 
         if result.classification == "no_xss":
             if source.reflection.found:
                 raise XssOutputGroundingError(
-                    "no_xss conflicts with an observed source reflection."
+                    "no_xss conflicts with an observed source reflection.",
+                    reason_code=GroundingReason.NO_XSS_REFLECTION_CONFLICT,
                 )
             if (
                 result.xss_type is not None
@@ -182,5 +202,6 @@ class XssStructuredOutputParser:
                 or result.evidence
             ):
                 raise XssOutputGroundingError(
-                    "no_xss cannot claim reflection type, context, or evidence."
+                    "no_xss cannot claim reflection type, context, or evidence.",
+                    reason_code=GroundingReason.NO_XSS_METADATA_CONFLICT,
                 )

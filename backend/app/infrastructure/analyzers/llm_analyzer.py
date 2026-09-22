@@ -187,7 +187,17 @@ class LLMAnalyzer(Analyzer):
                     if isinstance(exc, XssOutputGroundingError)
                     else "output_parse"
                 )
-                stage_event(stage, "failed", parse_started, error_code=error_code(exc))
+                stage_event(
+                    stage,
+                    "failed",
+                    parse_started,
+                    error_code=error_code(exc),
+                    reason_code=(
+                        exc.reason_code
+                        if isinstance(exc, XssOutputGroundingError)
+                        else None
+                    ),
+                )
                 raise
             findings.append(self.finding_mapper.map(result, analysis_input))
 

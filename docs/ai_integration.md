@@ -229,6 +229,42 @@ loại dự kiến chưa phân loại vẫn là `ANALYSIS_FAILED`. Lỗi lập t
 trả `500 INTERNAL_ERROR`. Backend log stage, duration và code gắn `job_id`, không
 đưa exception detail/raw output vào response. Java dùng thông báo cố định theo code.
 
+### Chẩn đoán grounding failure
+
+Public error vẫn là `OUTPUT_GROUNDING_FAILED`. Nội bộ,
+`XssOutputGroundingError.reason_code` dùng enum `GroundingReason`; analyzer ghi
+reason vào event `stage=grounding status=failed`, cùng job ID. Chỉ nhánh đầu tiên
+reject được ghi; thứ tự và điều kiện acceptance của parser không đổi.
+
+| Reason | Check bị vi phạm |
+|---|---|
+| `PARAMETER_MISMATCH` | Parameter khác input đã chọn. |
+| `CONTEXT_MISMATCH` | Context không có trong source đã chọn. |
+| `EVIDENCE_NOT_SELECTED` | Citation không bằng nguyên văn selected excerpt. |
+| `REFLECTION_REQUIRED` | Kết luận candidate/harmless thiếu source reflection. |
+| `XSS_TYPE_REQUIRED` | Kết luận candidate/harmless thiếu type reflected. |
+| `PARAMETER_REQUIRED` | Kết luận candidate/harmless thiếu selected parameter. |
+| `UNKNOWN_CONTEXT_POLICY` | Kết luận candidate/harmless có context null/UNKNOWN. |
+| `EVIDENCE_REQUIRED` | Kết luận candidate/harmless thiếu evidence. |
+| `EVIDENCE_CONTEXT_MISMATCH` | Citation không khớp context đã khai báo. |
+| `TRUNCATION_POLICY` | Evidence truncated nhưng không trả insufficient. |
+| `SAMPLING_POLICY` | Evidence sampled nhưng trả harmless. |
+| `NO_XSS_REFLECTION_CONFLICT` | no_xss mâu thuẫn source có reflection. |
+| `NO_XSS_METADATA_CONFLICT` | no_xss vẫn khai báo reflection metadata. |
+
+Caller cũ không truyền reason nhận `UNSPECIFIED`: đây là thiếu thông tin chẩn
+đoán, không tự chứng minh model hay parser sai. Cả 13 nhánh production truyền
+reason cụ thể. Logger chỉ nhận reason thuộc enum, không log exception message,
+prompt, raw output, HTTP body, Cookie hay evidence excerpt.
+
+Eval observer có thể đọc trực tiếp `reason_code` rồi re-raise nguyên exception;
+không parse log/message. Một exception chỉ thuộc input fail. Input trước đã
+parse thành công giữ kết quả quan sát; input sau chưa chạy không nhận lỗi đó.
+Public API không thêm field; schema/artifact pilot cũ giữ nguyên. Việc persist
+reason vào result per-input mới thuộc dataset contract tiếp theo. Khi report
+gặp `UNSPECIFIED`, phải flag observability gap thay vì quy một known cause cho
+model. Log mới không khôi phục nguyên nhân của các attempt cũ không lưu subtype.
+
 ## Runtime composition
 
 `main.py:build_analyzer()` chọn `rule`, `mock` hoặc `llm`. Với llm, composition root đọc

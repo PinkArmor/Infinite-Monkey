@@ -265,5 +265,13 @@ trong thư mục đó). Từ `backend/`:
 ```
 
 Lệnh thứ hai in bảng TP/FP/FN/TN, precision/recall/F1 và thời gian xử lý theo từng họ.
+Thêm `--llm module:factory` (và `--retriever module:factory`) để chạy cùng bộ case ở
+chế độ LLM/RAG khi đã có adapter; kết quả ghi `mode` và số lần gọi LLM để so sánh
+rule / LLM / RAG. Chế độ LLM với họ `mfa` cần prompt `mfa_authentication.md`.
+
+Khi phân tích: analyzer lỗi trả finding `Analysis incomplete (<tên>)` thay vì làm hỏng
+cả request (tất cả lỗi → `ANALYSIS_FAILED`); finding chung chung trùng bằng chứng với
+finding có CWE được gộp. Mọi prompt LLM đều che mật khẩu/token/session ở header, URL,
+body, feature (`common/redaction.py`).
 
 Test Java ↔ backend thật mặc định kỳ vọng rule mode. Nếu chạy mock, thêm `"-Dbackend.mode=mock"` bên cạnh `"-Dbackend.integration=true"`.

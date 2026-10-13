@@ -3,6 +3,8 @@ import json
 import pytest
 
 from app.domain.interfaces.analyzer import Analyzer
+from app.domain.interfaces.llm_client import LLMClient
+from app.domain.interfaces.retriever import Retriever
 from app.domain.models.finding import Evidence, Finding, Severity
 from app.evaluation.__main__ import main
 from app.evaluation.cases import CaseFileError, TestCase, load_cases
@@ -149,9 +151,105 @@ def test_cli_prints_table_and_writes_json(tmp_path, capsys):
     out = tmp_path / "results.json"
     assert main(["--cases-dir", str(tmp_path), "--json", str(out), "-v"]) == 0
     assert "sql_injection" in capsys.readouterr().out
-    assert json.loads(out.read_text())["sql_injection"][0]["case_id"] == "S1"
+    payload = json.loads(out.read_text())
+    assert payload["mode"] == "rule"
+    assert payload["families"]["sql_injection"][0]["case_id"] == "S1"
 
 
 def test_cli_without_cases_fails(tmp_path, capsys):
     assert main(["--cases-dir", str(tmp_path)]) == 1
     assert "No test cases" in capsys.readouterr().out
+
+
+DISCLOSURE = "Database error message disclosure"
+
+
+class FakeLlm(LLMClient):
+    def generate(self, prompt: str) -> str:
+        assert "Reference knowledge" in prompt
+        return json.dumps(
+            {
+                "findings": [
+                    {
+                        "weakness": DISCLOSURE,
+                        "cwe": "CWE-209",
+                        "severity": "low",
+                        "confidence": 0.6,
+                        "evidence": [{"location": "response.body", "description": "x"}],
+                        "explanation": "x",
+                        "recommendation": "x",
+                    }
+                ]
+            }
+        )
+
+
+class FakeRetriever(Retriever):
+    def retrieve(self, query: str, top_k: int = 5) -> list[str]:
+        return ["CWE-209: generation of error message containing sensitive info"]
+
+
+def make_llm() -> LLMClient:
+    return FakeLlm()
+
+
+def make_retriever() -> Retriever:
+    return FakeRetriever()
+
+
+def make_wrong_type() -> object:
+    return object()
+
+
+def error_case(tmp_path):
+    data = {
+        **raw("S1", "sql_injection"),
+        "label": "vulnerable",
+        "expected": [DISCLOSURE],
+        "transaction": {
+            "request": {"method": "GET", "url": "http://lab.local/x"},
+            "response": {"status_code": 500, "body": "SQLSTATE[HY000] general error"},
+        },
+    }
+    write_case(tmp_path, "sql_injection", data)
+
+
+@pytest.mark.parametrize(
+    ("extra", "mode"),
+    [
+        (["--llm", f"{__name__}:make_llm"], "llm"),
+        (
+            [
+                "--llm",
+                f"{__name__}:make_llm",
+                "--retriever",
+                f"{__name__}:make_retriever",
+            ],
+            "rag",
+        ),
+    ],
+)
+def test_cli_llm_and_rag_modes(tmp_path, capsys, extra, mode):
+    error_case(tmp_path)
+    out = tmp_path / "r.json"
+    args = ["--cases-dir", str(tmp_path), "--family", "sql_injection", "--json"]
+    assert main([*args, str(out), *extra]) == 0
+    payload = json.loads(out.read_text())
+    assert payload["mode"] == mode
+    assert payload["llm_calls"] == 1
+    assert payload["families"]["sql_injection"][0]["predicted"] == [DISCLOSURE]
+    assert f"mode: {mode}" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--retriever", f"{__name__}:make_retriever"],
+        ["--llm", "no_colon"],
+        ["--llm", f"{__name__}:make_wrong_type"],
+    ],
+)
+def test_cli_rejects_bad_factories(tmp_path, extra):
+    error_case(tmp_path)
+    with pytest.raises(SystemExit):
+        main(["--cases-dir", str(tmp_path), "--family", "sql_injection", *extra])

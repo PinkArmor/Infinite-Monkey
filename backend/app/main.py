@@ -23,7 +23,9 @@ from app.infrastructure.analyzers.llm_context_analyzer import (
     LLMContextAnalyzer,
     max_calls_from_env,
 )
+from app.infrastructure.analyzers.composite_analyzer import CompositeAnalyzer
 from app.infrastructure.analyzers.mock_analyzer import MockAnalyzer
+from app.infrastructure.analyzers.registry import build_family_analyzers
 from app.infrastructure.analyzers.rule_analyzer import RuleAnalyzer
 from app.infrastructure.llm.ollama_client import OllamaClient
 from app.infrastructure.llm.ollama_config import OllamaConfig
@@ -91,7 +93,15 @@ def build_analyzer(mode: str | None = None) -> Analyzer:
             OllamaClient(OllamaConfig.from_env()),
             max_calls=max_calls_from_env(),
         )
-    raise ValueError("ANALYZER_MODE must be rule, mock, llm or llm_context")
+    if selected_mode == "family":
+        # Baseline rules plus the vulnerability-family analyzers;
+        # ANALYZER_FAMILIES (comma-separated registry keys) narrows the set.
+        selected = os.getenv("ANALYZER_FAMILIES", "").strip()
+        families = [f.strip() for f in selected.split(",")] if selected else None
+        return CompositeAnalyzer(
+            [RuleAnalyzer(), *build_family_analyzers(families).values()]
+        )
+    raise ValueError("ANALYZER_MODE must be rule, mock, llm, llm_context or family")
 
 
 def create_app(

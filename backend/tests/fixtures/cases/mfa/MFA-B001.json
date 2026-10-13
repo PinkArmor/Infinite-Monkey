@@ -1,0 +1,30 @@
+{
+  "id": "MFA-B001",
+  "family": "mfa",
+  "label": "benign",
+  "reference": "PortSwigger 2FA labs: normal login",
+  "description": "Normal 6-digit MFA code submitted in POST body",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login2",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Cookie": "session=dummy"
+      },
+      "body": "mfa-code=482913",
+      "parameters": {
+        "mfa-code": "482913"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/my-account"
+      },
+      "body": null
+    }
+  },
+  "expected": []
+}

@@ -243,4 +243,22 @@ JSON không bị gán lỗi thiếu CSP theo rule HTML này. CSP meta, tính hi�
 
 Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Completed với Findings=0. Lịch sử ở bộ nhớ, giữ khoảng 1000 job và ưu tiên giữ job chưa kết thúc; `Clear History` xóa history của extension, unload cũng làm mất history. Các job đang chạy có thể hoàn tất ở worker sau khi xóa nhưng không được thêm lại vào bảng.
 
+## Family analyzers và đánh giá (nhánh jayce-br)
+
+`ANALYZER_MODE=family` chạy RuleAnalyzer cộng các analyzer theo họ lỗ hổng đăng ký trong
+`backend/app/infrastructure/analyzers/registry.py` (hiện có `sql_injection`,
+`nosql_injection`, `mfa`). Giới hạn bằng `ANALYZER_FAMILIES=sql_injection,mfa`.
+Các analyzer chỉ phân tích thụ động transaction được gửi; LLM/RAG chỉ bật khi inject
+`LLMClient`/`Retriever` (chưa có adapter nên runtime hiện chỉ chạy rule).
+
+Testcase có nhãn nằm ở `backend/tests/fixtures/cases/<family>/` (định dạng: README
+trong thư mục đó). Từ `backend/`:
+
+```powershell
+..\.venv\Scripts\python.exe -m pytest tests/test_case_fixtures.py -q
+..\.venv\Scripts\python.exe -m app.evaluation -v --json results.json
+```
+
+Lệnh thứ hai in bảng TP/FP/FN/TN, precision/recall/F1 và thời gian xử lý theo từng họ.
+
 Test Java ↔ backend thật mặc định kỳ vọng rule mode. Nếu chạy mock, thêm `"-Dbackend.mode=mock"` bên cạnh `"-Dbackend.integration=true"`.

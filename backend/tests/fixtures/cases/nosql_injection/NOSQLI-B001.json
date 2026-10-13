@@ -1,0 +1,28 @@
+{
+  "id": "NOSQLI-B001",
+  "family": "nosql_injection",
+  "label": "benign",
+  "reference": "PortSwigger NoSQLi labs: normal login",
+  "description": "Normal JSON login with literal credentials",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/json"
+      },
+      "body": "{\"username\":\"wiener\",\"password\":\"peter\"}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/my-account?id=wiener",
+        "Set-Cookie": "session=dummy"
+      },
+      "body": null
+    }
+  },
+  "expected": []
+}

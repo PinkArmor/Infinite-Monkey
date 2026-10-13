@@ -1,0 +1,157 @@
+import json
+
+import pytest
+
+from app.domain.interfaces.analyzer import Analyzer
+from app.domain.models.finding import Evidence, Finding, Severity
+from app.evaluation.__main__ import main
+from app.evaluation.cases import CaseFileError, TestCase, load_cases
+from app.evaluation.metrics import evaluate, run_case
+
+TRANSACTION = {
+    "request": {"method": "GET", "url": "http://lab.local/"},
+    "response": {"status_code": 200},
+}
+
+
+def finding(weakness: str) -> Finding:
+    return Finding(
+        weakness=weakness,
+        severity=Severity.LOW,
+        confidence=0.5,
+        evidence=[Evidence(location="response.body", description="x")],
+        explanation="x",
+        recommendation="x",
+    )
+
+
+class FixedAnalyzer(Analyzer):
+    def __init__(self, by_url: dict[str, list[str]]):
+        self.by_url = by_url
+
+    def analyze(self, transaction):
+        return [finding(w) for w in self.by_url.get(transaction.request.url, [])]
+
+
+class BrokenAnalyzer(Analyzer):
+    def analyze(self, transaction):
+        raise RuntimeError("boom")
+
+
+def case(case_id, label, expected, url="http://lab.local/", family="demo"):
+    tx = {**TRANSACTION, "request": {**TRANSACTION["request"], "url": url}}
+    return TestCase.model_validate(
+        {
+            "id": case_id,
+            "family": family,
+            "label": label,
+            "transaction": tx,
+            "expected": expected,
+        }
+    )
+
+
+def test_counts_tp_fp_fn_tn_and_scores():
+    cases = [
+        case("V1", "vulnerable", ["A"], "http://lab.local/1"),  # TP
+        case("V2", "vulnerable", ["A", "B"], "http://lab.local/2"),  # TP + FN
+        case("B1", "benign", [], "http://lab.local/3"),  # FP
+        case("B2", "benign", [], "http://lab.local/4"),  # TN
+    ]
+    analyzer = FixedAnalyzer(
+        {
+            "http://lab.local/1": ["A"],
+            "http://lab.local/2": ["A"],
+            "http://lab.local/3": ["C"],
+        }
+    )
+    summary = evaluate(cases, {"demo": analyzer})["demo"]
+    assert (summary.tp, summary.fp, summary.fn, summary.tn) == (2, 1, 1, 1)
+    assert summary.precision == pytest.approx(2 / 3)
+    assert summary.recall == pytest.approx(2 / 3)
+    assert summary.f1 == pytest.approx(2 / 3)
+    assert [r.passed for r in summary.results] == [True, False, False, True]
+
+
+def test_analyzer_error_is_recorded_not_raised():
+    result = run_case(case("V1", "vulnerable", ["A"]), BrokenAnalyzer())
+    assert result.error == "RuntimeError"
+    assert result.false_negatives == 1
+    assert not result.passed
+
+
+def test_timing_uses_clock():
+    ticks = iter([1.0, 1.25])
+    result = run_case(case("B1", "benign", []), FixedAnalyzer({}), lambda: next(ticks))
+    assert result.duration_ms == pytest.approx(250.0)
+
+
+def test_missing_analyzer_for_family_is_an_error():
+    with pytest.raises(ValueError, match="No analyzer"):
+        evaluate([case("B1", "benign", [])], {})
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"), [("benign", ["A"]), ("vulnerable", []), ("maybe", [])]
+)
+def test_label_must_match_expected(label, expected):
+    with pytest.raises(ValueError):
+        case("X", label, expected)
+
+
+def write_case(root, folder, data):
+    path = root / folder / f"{data['id']}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def raw(case_id, family="demo"):
+    return {
+        "id": case_id,
+        "family": family,
+        "label": "benign",
+        "transaction": TRANSACTION,
+        "expected": [],
+    }
+
+
+def test_loader_sorts_and_filters(tmp_path):
+    write_case(tmp_path, "zeta", raw("Z1", "zeta"))
+    write_case(tmp_path, "demo", raw("D2"))
+    write_case(tmp_path, "demo", raw("D1"))
+    assert [c.id for c in load_cases(tmp_path)] == ["D1", "D2", "Z1"]
+    assert [c.id for c in load_cases(tmp_path, ["zeta"])] == ["Z1"]
+
+
+def test_loader_rejects_folder_mismatch(tmp_path):
+    write_case(tmp_path, "other", raw("D1"))
+    with pytest.raises(CaseFileError, match="must match folder"):
+        load_cases(tmp_path)
+
+
+def test_loader_rejects_duplicate_ids(tmp_path):
+    write_case(tmp_path, "demo", raw("D1"))
+    write_case(tmp_path, "zeta", {**raw("D1", "zeta")})
+    (tmp_path / "zeta" / "D1.json").rename(tmp_path / "zeta" / "copy.json")
+    with pytest.raises(CaseFileError, match="duplicate"):
+        load_cases(tmp_path)
+
+
+def test_loader_rejects_invalid_json(tmp_path):
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo" / "bad.json").write_text("{", encoding="utf-8")
+    with pytest.raises(CaseFileError):
+        load_cases(tmp_path)
+
+
+def test_cli_prints_table_and_writes_json(tmp_path, capsys):
+    write_case(tmp_path, "sql_injection", raw("S1", "sql_injection"))
+    out = tmp_path / "results.json"
+    assert main(["--cases-dir", str(tmp_path), "--json", str(out), "-v"]) == 0
+    assert "sql_injection" in capsys.readouterr().out
+    assert json.loads(out.read_text())["sql_injection"][0]["case_id"] == "S1"
+
+
+def test_cli_without_cases_fails(tmp_path, capsys):
+    assert main(["--cases-dir", str(tmp_path)]) == 1
+    assert "No test cases" in capsys.readouterr().out

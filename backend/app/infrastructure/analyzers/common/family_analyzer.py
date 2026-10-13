@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from functools import partial
 from typing import ClassVar
 
 from app.domain.interfaces.analyzer import Analyzer
@@ -9,6 +10,7 @@ from app.domain.models.http_transaction import HttpTransaction
 from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.http import Marker
 from app.infrastructure.analyzers.common.llm_review import LlmReviewer
+from app.infrastructure.analyzers.composite_analyzer import run_isolated
 
 
 def marker_evidence(markers: list[Marker], prefix: str) -> list[Evidence]:
@@ -69,11 +71,19 @@ class FamilyAnalyzer[F](Analyzer):
 
 
 class FamilySuite(Analyzer):
-    """Run several family analyzers over one shared ``TransactionContext``."""
+    """Run family analyzers over one shared ``TransactionContext``.
+
+    A failing family yields an "Analysis incomplete" finding; the rest still run.
+    """
 
     def __init__(self, analyzers: list[FamilyAnalyzer]):
         self.analyzers = analyzers
 
     def analyze(self, transaction: HttpTransaction) -> list[Finding]:
         context = TransactionContext(transaction)
-        return [f for a in self.analyzers for f in a.analyze_context(context)]
+        return run_isolated(
+            [
+                (type(a).__name__, partial(a.analyze_context, context))
+                for a in self.analyzers
+            ]
+        )

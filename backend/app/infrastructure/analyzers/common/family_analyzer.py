@@ -6,6 +6,7 @@ from app.domain.interfaces.llm_client import LLMClient
 from app.domain.interfaces.retriever import Retriever
 from app.domain.models.finding import Evidence, Finding
 from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.http import Marker
 from app.infrastructure.analyzers.common.llm_review import LlmReviewer
 
@@ -17,13 +18,13 @@ def marker_evidence(markers: list[Marker], prefix: str) -> list[Evidence]:
     ]
 
 
-class FamilyAnalyzer(Analyzer):
+class FamilyAnalyzer[F](Analyzer):
     """Template for one vulnerability family: features → rules → optional LLM/RAG.
 
-    Without an ``LLMClient`` the analyzer is deterministic and returns the passive
-    rule findings. With one, relevant transactions are reviewed by the model,
-    whose validated answer replaces the rule candidates. A ``Retriever`` adds
-    knowledge-base context to that prompt.
+    ``F`` is the family's feature dataclass. Without an ``LLMClient`` the analyzer
+    is deterministic and returns the passive rule findings. With one, relevant
+    transactions are reviewed by the model, whose validated answer replaces the
+    rule candidates. A ``Retriever`` adds knowledge-base context to that prompt.
     """
 
     prompt_name: ClassVar[str]
@@ -44,21 +45,35 @@ class FamilyAnalyzer(Analyzer):
         )
 
     def analyze(self, transaction: HttpTransaction) -> list[Finding]:
-        features = self.extract(transaction)
+        return self.analyze_context(TransactionContext(transaction))
+
+    def analyze_context(self, context: TransactionContext) -> list[Finding]:
+        features = self.extract(context)
         findings = self.rule_findings(features)
         if self.reviewer and self.is_relevant(features):
             query = " ".join([self.rag_topic, *(f.weakness for f in findings)])
-            return self.reviewer.review(transaction, features, findings, query)
+            return self.reviewer.review(context.transaction, features, findings, query)
         return findings
 
     @abstractmethod
-    def extract(self, transaction: HttpTransaction) -> object:
-        """Return a dataclass of passive features for this family."""
+    def extract(self, context: TransactionContext) -> F:
+        """Return this family's passive features (use ``context`` caches)."""
 
     @abstractmethod
-    def rule_findings(self, features) -> list[Finding]:
+    def rule_findings(self, features: F) -> list[Finding]:
         """Deterministic findings from the extracted features."""
 
     @abstractmethod
-    def is_relevant(self, features) -> bool:
+    def is_relevant(self, features: F) -> bool:
         """Whether the transaction is worth an LLM call for this family."""
+
+
+class FamilySuite(Analyzer):
+    """Run several family analyzers over one shared ``TransactionContext``."""
+
+    def __init__(self, analyzers: list[FamilyAnalyzer]):
+        self.analyzers = analyzers
+
+    def analyze(self, transaction: HttpTransaction) -> list[Finding]:
+        context = TransactionContext(transaction)
+        return [f for a in self.analyzers for f in a.analyze_context(context)]

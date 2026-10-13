@@ -1,5 +1,5 @@
 from app.domain.models.finding import Evidence, Finding, Severity
-from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
     marker_evidence,
@@ -22,7 +22,7 @@ RECOMMENDATION = (
 )
 
 
-class NoSqlInjectionAnalyzer(FamilyAnalyzer):
+class NoSqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
     """Passive NoSQL (MongoDB-style) injection analysis, optionally LLM-reviewed.
 
     Detects query operators or server-side JS in the request and correlates them
@@ -33,8 +33,8 @@ class NoSqlInjectionAnalyzer(FamilyAnalyzer):
     allowed_cwes = {"CWE-943", "CWE-209"}
     rag_topic = "NoSQL injection MongoDB operator"
 
-    def extract(self, transaction: HttpTransaction) -> InjectionFeatures:
-        return extract_features(transaction)
+    def extract(self, context: TransactionContext) -> InjectionFeatures:
+        return extract_features(context)
 
     def is_relevant(self, features: InjectionFeatures) -> bool:
         return bool(features.nosql_operators or features.nosql_errors)

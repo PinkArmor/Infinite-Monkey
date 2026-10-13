@@ -13,11 +13,11 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from app.domain.errors import AnalysisError
 from app.domain.interfaces.llm_client import LLMClient
 from app.domain.interfaces.retriever import Retriever
 from app.domain.models.finding import Finding
 from app.domain.models.http_transaction import HttpTransaction
-from app.services.analysis_service import AnalysisError
 
 PROMPT_DIR = Path(__file__).resolve().parents[3] / "prompts"
 MAX_BODY_CHARS = 4000
@@ -90,7 +90,9 @@ def build_prompt(
     context: list[str] | None = None,
 ) -> str:
     feature_view = _redact_features(
-        asdict(features) if is_dataclass(features) else features
+        asdict(features)
+        if is_dataclass(features) and not isinstance(features, type)
+        else features
     )
     knowledge = "\n---\n".join(context or []) or "(no knowledge-base context)"
     return (

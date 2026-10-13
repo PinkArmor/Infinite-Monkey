@@ -251,6 +251,11 @@ Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Com
 Các analyzer chỉ phân tích thụ động transaction được gửi; LLM/RAG chỉ bật khi inject
 `LLMClient`/`Retriever` (chưa có adapter nên runtime hiện chỉ chạy rule).
 
+Kiến trúc: `CompositeAnalyzer([RuleAnalyzer, FamilySuite])`. `FamilySuite` tạo một
+`TransactionContext` mỗi request; mọi `FamilyAnalyzer[F]` dùng chung input đã parse và
+feature được memo (SQLi/NoSQLi quét một lần). `AnalysisError` nằm ở `app/domain/errors.py`;
+`tests/test_architecture.py` chặn domain/infrastructure import ngược lên services/api.
+
 Testcase có nhãn nằm ở `backend/tests/fixtures/cases/<family>/` (định dạng: README
 trong thư mục đó). Từ `backend/`:
 

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from urllib.parse import unquote_plus
 
 from app.domain.models.finding import Evidence, Finding, Severity
-from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
     marker_evidence,
@@ -14,8 +14,6 @@ from app.infrastructure.analyzers.common.http import (
     InputValue,
     Marker,
     excerpt,
-    extract_inputs,
-    path_of,
 )
 
 MFA_CODE_LEAK = "MFA code disclosed in response"
@@ -62,15 +60,15 @@ class MfaFeatures:
     status_code: int = 0
 
 
-def extract_mfa_features(transaction: HttpTransaction) -> MfaFeatures:
-    inputs = extract_inputs(transaction)
+def extract_mfa_features(context: TransactionContext) -> MfaFeatures:
+    transaction, inputs = context.transaction, context.inputs
     otp_inputs = [i for i in inputs if OTP_NAME.match(i.name)]
-    if OAUTH_HINT.search(path_of(transaction)) or any(
+    if OAUTH_HINT.search(context.path) or any(
         i.name in {"state", "redirect_uri", "client_id"} for i in inputs
     ):
         # A bare "code" here is an OAuth authorization code, not an MFA code.
         otp_inputs = [i for i in otp_inputs if i.name.lower() != "code"]
-    mfa_endpoint = bool(MFA_PATH.search(path_of(transaction))) or bool(otp_inputs)
+    mfa_endpoint = bool(MFA_PATH.search(context.path)) or bool(otp_inputs)
     body = transaction.response.body or ""
     leaks = [
         Marker("response.body", "code-in-body", excerpt(body, m.start(), m.end()))
@@ -101,7 +99,7 @@ def _input_evidence(items: list[InputValue], what: str) -> list[Evidence]:
     ]
 
 
-class MfaAnalyzer(FamilyAnalyzer):
+class MfaAnalyzer(FamilyAnalyzer[MfaFeatures]):
     """MFA/2FA logic flaws visible in one request/response pair.
 
     Rate limiting and code reuse need several requests and are out of scope for
@@ -112,8 +110,8 @@ class MfaAnalyzer(FamilyAnalyzer):
     allowed_cwes = {"CWE-200", "CWE-287", "CWE-307", "CWE-598", "CWE-602"}
     rag_topic = "multi-factor authentication 2FA bypass"
 
-    def extract(self, transaction: HttpTransaction) -> MfaFeatures:
-        return extract_mfa_features(transaction)
+    def extract(self, context: TransactionContext) -> MfaFeatures:
+        return extract_mfa_features(context)
 
     def is_relevant(self, features: MfaFeatures) -> bool:
         return features.mfa_endpoint or bool(features.client_state)

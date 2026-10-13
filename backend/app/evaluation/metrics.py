@@ -5,7 +5,7 @@ sets are compared. A benign case with no prediction counts as a true negative.
 """
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
 from app.domain.interfaces.analyzer import Analyzer
@@ -113,7 +113,7 @@ def run_case(
 
 
 def evaluate(
-    cases: list[TestCase], analyzers: dict[str, Analyzer]
+    cases: list[TestCase], analyzers: Mapping[str, Analyzer]
 ) -> dict[str, FamilySummary]:
     """Run each case through the analyzer registered for its family."""
     summaries: dict[str, FamilySummary] = {}

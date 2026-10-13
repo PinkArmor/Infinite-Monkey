@@ -11,10 +11,12 @@ from app.api.analyze import ErrorDetail, ErrorResponse, router
 from app.api.triage import router as triage_router
 from app.api.xss_active import router as xss_active_router
 from app.api.xss_bypass import router as xss_bypass_router
+from app.domain.errors import AnalysisError
 from app.domain.interfaces.analyzer import Analyzer
 from app.domain.interfaces.llm_client import LLMClientError
 from app.domain.models.xss_analysis_result import XssAnalysisResult
 from app.features.injection_feature_extractor import InjectionFeatureExtractor
+from app.infrastructure.analyzers.composite_analyzer import CompositeAnalyzer
 from app.infrastructure.analyzers.llm_analyzer import (
     LLMAnalysisLimitError,
     LLMAnalyzer,
@@ -23,9 +25,8 @@ from app.infrastructure.analyzers.llm_context_analyzer import (
     LLMContextAnalyzer,
     max_calls_from_env,
 )
-from app.infrastructure.analyzers.composite_analyzer import CompositeAnalyzer
 from app.infrastructure.analyzers.mock_analyzer import MockAnalyzer
-from app.infrastructure.analyzers.registry import build_family_analyzers
+from app.infrastructure.analyzers.registry import build_family_suite
 from app.infrastructure.analyzers.rule_analyzer import RuleAnalyzer
 from app.infrastructure.llm.ollama_client import OllamaClient
 from app.infrastructure.llm.ollama_config import OllamaConfig
@@ -34,7 +35,7 @@ from app.parsers.xss_structured_output_parser import (
     XssStructuredOutputParser,
 )
 from app.prompts.xss_prompt_builder import XssPromptBuilder
-from app.services.analysis_service import AnalysisError, AnalysisService
+from app.services.analysis_service import AnalysisService
 from app.services.analysis_trace import job_id_context, stage_event
 from app.services.bug_boundary_service import BugBoundaryService
 from app.services.error_codes import error_code
@@ -98,9 +99,7 @@ def build_analyzer(mode: str | None = None) -> Analyzer:
         # ANALYZER_FAMILIES (comma-separated registry keys) narrows the set.
         selected = os.getenv("ANALYZER_FAMILIES", "").strip()
         families = [f.strip() for f in selected.split(",")] if selected else None
-        return CompositeAnalyzer(
-            [RuleAnalyzer(), *build_family_analyzers(families).values()]
-        )
+        return CompositeAnalyzer([RuleAnalyzer(), build_family_suite(families)])
     raise ValueError("ANALYZER_MODE must be rule, mock, llm, llm_context or family")
 
 

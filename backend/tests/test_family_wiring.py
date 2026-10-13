@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from app.domain.errors import AnalysisError
 from app.domain.interfaces.llm_client import LLMClient
 from app.domain.interfaces.retriever import Retriever
 from app.domain.models.http_transaction import HttpTransaction
@@ -19,7 +20,6 @@ from app.infrastructure.analyzers.registry import (
     build_family_analyzers,
 )
 from app.main import build_analyzer, create_app
-from app.services.analysis_service import AnalysisError
 
 FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures" / "transaction.json").read_text()
@@ -74,7 +74,11 @@ def test_family_mode_combines_rules_and_families(monkeypatch):
 def test_family_mode_can_be_narrowed(monkeypatch):
     monkeypatch.setenv("ANALYZER_MODE", "family")
     monkeypatch.setenv("ANALYZER_FAMILIES", "mfa, sql_injection")
-    assert len(build_analyzer().analyzers) == 3
+    _, suite = build_analyzer().analyzers
+    assert [type(a).__name__ for a in suite.analyzers] == [
+        "MfaAnalyzer",
+        "SqlInjectionAnalyzer",
+    ]
     monkeypatch.setenv("ANALYZER_FAMILIES", "nope")
     with pytest.raises(ValueError, match="Unknown analyzer family"):
         build_analyzer()

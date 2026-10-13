@@ -8,12 +8,12 @@ from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, unquote_plus, urlsplit
 
 from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.http import (
     MAX_EXCERPT,
     InputValue,
     Marker,
     excerpt,
-    extract_inputs,
 )
 
 
@@ -203,8 +203,13 @@ def _auth_success(transaction: HttpTransaction) -> list[str]:
     return signals
 
 
-def extract_features(transaction: HttpTransaction) -> InjectionFeatures:
-    inputs = extract_inputs(transaction)
+def extract_features(context: TransactionContext) -> InjectionFeatures:
+    """SQL + NoSQL features; memoised so both injection analyzers share one scan."""
+    return context.memo("injection", lambda: _extract(context))
+
+
+def _extract(context: TransactionContext) -> InjectionFeatures:
+    transaction, inputs = context.transaction, context.inputs
     body = transaction.response.body or ""
     return InjectionFeatures(
         inputs=inputs,
@@ -212,7 +217,7 @@ def extract_features(transaction: HttpTransaction) -> InjectionFeatures:
         sql_errors=_scan_text("response.body", body, SQL_ERROR_PATTERNS),
         nosql_operators=_nosql_operator_markers(transaction, inputs),
         nosql_errors=_scan_text("response.body", body, NOSQL_ERROR_PATTERNS),
-        auth_endpoint=bool(AUTH_PATH.search(urlsplit(transaction.request.url).path)),
+        auth_endpoint=bool(AUTH_PATH.search(context.path)),
         auth_success=_auth_success(transaction),
         status_code=transaction.response.status_code,
     )

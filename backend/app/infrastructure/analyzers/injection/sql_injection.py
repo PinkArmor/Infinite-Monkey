@@ -1,5 +1,5 @@
 from app.domain.models.finding import Evidence, Finding, Severity
-from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
     marker_evidence,
@@ -20,7 +20,7 @@ RECOMMENDATION = (
 )
 
 
-class SqlInjectionAnalyzer(FamilyAnalyzer):
+class SqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
     """Passive SQL injection analysis of one transaction, optionally LLM-reviewed.
 
     Indicators come from payloads the tester already sent (e.g. via Repeater) and
@@ -32,8 +32,8 @@ class SqlInjectionAnalyzer(FamilyAnalyzer):
     allowed_cwes = {"CWE-89", "CWE-209"}
     rag_topic = "SQL injection"
 
-    def extract(self, transaction: HttpTransaction) -> InjectionFeatures:
-        return extract_features(transaction)
+    def extract(self, context: TransactionContext) -> InjectionFeatures:
+        return extract_features(context)
 
     def is_relevant(self, features: InjectionFeatures) -> bool:
         return bool(features.sql_payloads or features.sql_errors)

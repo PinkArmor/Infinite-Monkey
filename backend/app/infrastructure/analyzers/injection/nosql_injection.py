@@ -1,13 +1,13 @@
-from app.domain.interfaces.analyzer import Analyzer
-from app.domain.interfaces.llm_client import LLMClient
 from app.domain.models.finding import Evidence, Finding, Severity
 from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.family_analyzer import (
+    FamilyAnalyzer,
+    marker_evidence,
+)
 from app.infrastructure.analyzers.injection.features import (
     InjectionFeatures,
-    Marker,
     extract_features,
 )
-from app.infrastructure.analyzers.injection.llm_review import LlmReviewer
 
 NOSQLI_ERROR_BASED = "NoSQL Injection (error-based indicator)"
 NOSQLI_AUTH_BYPASS = "NoSQL Injection (possible authentication bypass)"
@@ -22,33 +22,22 @@ RECOMMENDATION = (
 )
 
 
-def _evidence(markers: list[Marker], prefix: str) -> list[Evidence]:
-    return [
-        Evidence(location=m.location, description=f"{prefix} [{m.kind}]: {m.excerpt}")
-        for m in markers
-    ]
-
-
-class NoSqlInjectionAnalyzer(Analyzer):
+class NoSqlInjectionAnalyzer(FamilyAnalyzer):
     """Passive NoSQL (MongoDB-style) injection analysis, optionally LLM-reviewed.
 
     Detects query operators or server-side JS in the request and correlates them
     with database errors or authentication success in the response.
     """
 
-    def __init__(self, llm_client: LLMClient | None = None):
-        self.reviewer = (
-            LlmReviewer(llm_client, "nosql_injection.md", {"CWE-943", "CWE-209"})
-            if llm_client
-            else None
-        )
+    prompt_name = "nosql_injection.md"
+    allowed_cwes = {"CWE-943", "CWE-209"}
+    rag_topic = "NoSQL injection MongoDB operator"
 
-    def analyze(self, transaction: HttpTransaction) -> list[Finding]:
-        features = extract_features(transaction)
-        findings = self.rule_findings(features)
-        if self.reviewer and (features.nosql_operators or features.nosql_errors):
-            return self.reviewer.review(transaction, features, findings)
-        return findings
+    def extract(self, transaction: HttpTransaction) -> InjectionFeatures:
+        return extract_features(transaction)
+
+    def is_relevant(self, features: InjectionFeatures) -> bool:
+        return bool(features.nosql_operators or features.nosql_errors)
 
     def rule_findings(self, features: InjectionFeatures) -> list[Finding]:
         operators, errors = features.nosql_operators, features.nosql_errors
@@ -59,8 +48,8 @@ class NoSqlInjectionAnalyzer(Analyzer):
                     cwe="CWE-943",
                     severity=Severity.HIGH,
                     confidence=0.8,
-                    evidence=_evidence(operators, "NoSQL operator")
-                    + _evidence(errors, "NoSQL error"),
+                    evidence=marker_evidence(operators, "NoSQL operator")
+                    + marker_evidence(errors, "NoSQL error"),
                     explanation=(
                         "A query operator or JavaScript expression in the request "
                         "produced a NoSQL database error, so the input reaches the "
@@ -76,7 +65,7 @@ class NoSqlInjectionAnalyzer(Analyzer):
                     cwe="CWE-943",
                     severity=Severity.HIGH,
                     confidence=0.6,
-                    evidence=_evidence(operators, "NoSQL operator")
+                    evidence=marker_evidence(operators, "NoSQL operator")
                     + [
                         Evidence(location="response", description=signal)
                         for signal in features.auth_success
@@ -97,7 +86,7 @@ class NoSqlInjectionAnalyzer(Analyzer):
                     cwe="CWE-943",
                     severity=Severity.LOW,
                     confidence=0.3,
-                    evidence=_evidence(operators, "NoSQL operator"),
+                    evidence=marker_evidence(operators, "NoSQL operator"),
                     explanation=(
                         "The endpoint accepted a query operator without rejecting "
                         "it. This alone does not prove injection; compare responses "
@@ -113,7 +102,7 @@ class NoSqlInjectionAnalyzer(Analyzer):
                     cwe="CWE-209",
                     severity=Severity.LOW,
                     confidence=0.6,
-                    evidence=_evidence(errors, "NoSQL error"),
+                    evidence=marker_evidence(errors, "NoSQL error"),
                     explanation=(
                         "The response exposes a NoSQL database error. No operator "
                         "injection was found in this request, so injection is not "

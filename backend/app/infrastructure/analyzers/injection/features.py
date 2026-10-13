@@ -3,32 +3,18 @@
 Only the submitted transaction is inspected; nothing here sends probes.
 """
 
-import json
 import re
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, unquote_plus, urlsplit
 
 from app.domain.models.http_transaction import HttpTransaction
-
-MAX_EXCERPT = 160
-
-
-@dataclass(frozen=True)
-class InputValue:
-    """One user-controlled value and where it came from (e.g. ``query.id``)."""
-
-    location: str
-    name: str
-    value: str
-
-
-@dataclass(frozen=True)
-class Marker:
-    """A pattern match: which input or response region, which rule, what text."""
-
-    location: str
-    kind: str
-    excerpt: str
+from app.infrastructure.analyzers.common.http import (
+    MAX_EXCERPT,
+    InputValue,
+    Marker,
+    excerpt,
+    extract_inputs,
+)
 
 
 @dataclass
@@ -152,59 +138,6 @@ NOSQL_ERROR_PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 
-def _excerpt(text: str, start: int, end: int) -> str:
-    left = max(0, start - 40)
-    snippet = text[left : min(len(text), max(end, start) + 80)]
-    snippet = " ".join(snippet.split())
-    return snippet[:MAX_EXCERPT]
-
-
-def _flatten_json(value: object, path: str, out: list[InputValue]) -> None:
-    if isinstance(value, dict):
-        for key, child in value.items():
-            child_path = f"{path}.{key}"
-            if NOSQL_JSON_OPERATOR.match(str(key)):
-                out.append(InputValue(child_path, str(key), json.dumps(child)))
-            _flatten_json(child, child_path, out)
-    elif isinstance(value, list):
-        for index, child in enumerate(value):
-            _flatten_json(child, f"{path}[{index}]", out)
-    elif value is not None:
-        name = path.rsplit(".", 1)[-1]
-        out.append(InputValue(path, name, str(value)))
-
-
-def extract_inputs(transaction: HttpTransaction) -> list[InputValue]:
-    """Collect user-controlled values from parameters, query, and request body."""
-    request = transaction.request
-    found: list[InputValue] = []
-    for name, value in request.parameters.items():
-        found.append(InputValue(f"parameter.{name}", name, value))
-    for name, value in parse_qsl(urlsplit(request.url).query, keep_blank_values=True):
-        found.append(InputValue(f"query.{name}", name, value))
-    body = request.body or ""
-    content_type = next(
-        (v for k, v in request.headers.items() if k.lower() == "content-type"), ""
-    ).lower()
-    stripped = body.lstrip()
-    if "json" in content_type or stripped[:1] in {"{", "["}:
-        try:
-            _flatten_json(json.loads(body), "body", found)
-        except ValueError:
-            pass
-    elif "x-www-form-urlencoded" in content_type or (
-        "=" in body and "\n" not in body.strip()
-    ):
-        for name, value in parse_qsl(body, keep_blank_values=True):
-            found.append(InputValue(f"body.{name}", name, value))
-
-    unique: dict[tuple[str, str], InputValue] = {}
-    for item in found:
-        # Montoya parameters overlap with query/body; keep the first location.
-        unique.setdefault((item.name, unquote_plus(item.value)), item)
-    return list(unique.values())
-
-
 def _scan_inputs(
     inputs: list[InputValue], patterns: dict[str, re.Pattern[str]]
 ) -> list[Marker]:
@@ -225,7 +158,7 @@ def _scan_text(
         match = pattern.search(text)
         if match:
             markers.append(
-                Marker(location, kind, _excerpt(text, match.start(), match.end()))
+                Marker(location, kind, excerpt(text, match.start(), match.end()))
             )
     return markers
 

@@ -1,13 +1,13 @@
-from app.domain.interfaces.analyzer import Analyzer
-from app.domain.interfaces.llm_client import LLMClient
 from app.domain.models.finding import Evidence, Finding, Severity
 from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.family_analyzer import (
+    FamilyAnalyzer,
+    marker_evidence,
+)
 from app.infrastructure.analyzers.injection.features import (
     InjectionFeatures,
-    Marker,
     extract_features,
 )
-from app.infrastructure.analyzers.injection.llm_review import LlmReviewer
 
 SQLI_ERROR_BASED = "SQL Injection (error-based indicator)"
 SQLI_SERVER_ERROR = "Possible SQL Injection (server error after SQL payload)"
@@ -20,14 +20,7 @@ RECOMMENDATION = (
 )
 
 
-def _evidence(markers: list[Marker], prefix: str) -> list[Evidence]:
-    return [
-        Evidence(location=m.location, description=f"{prefix} [{m.kind}]: {m.excerpt}")
-        for m in markers
-    ]
-
-
-class SqlInjectionAnalyzer(Analyzer):
+class SqlInjectionAnalyzer(FamilyAnalyzer):
     """Passive SQL injection analysis of one transaction, optionally LLM-reviewed.
 
     Indicators come from payloads the tester already sent (e.g. via Repeater) and
@@ -35,19 +28,15 @@ class SqlInjectionAnalyzer(Analyzer):
     confirmed from a single pair and is not reported.
     """
 
-    def __init__(self, llm_client: LLMClient | None = None):
-        self.reviewer = (
-            LlmReviewer(llm_client, "sql_injection.md", {"CWE-89", "CWE-209"})
-            if llm_client
-            else None
-        )
+    prompt_name = "sql_injection.md"
+    allowed_cwes = {"CWE-89", "CWE-209"}
+    rag_topic = "SQL injection"
 
-    def analyze(self, transaction: HttpTransaction) -> list[Finding]:
-        features = extract_features(transaction)
-        findings = self.rule_findings(features)
-        if self.reviewer and (features.sql_payloads or features.sql_errors):
-            return self.reviewer.review(transaction, features, findings)
-        return findings
+    def extract(self, transaction: HttpTransaction) -> InjectionFeatures:
+        return extract_features(transaction)
+
+    def is_relevant(self, features: InjectionFeatures) -> bool:
+        return bool(features.sql_payloads or features.sql_errors)
 
     def rule_findings(self, features: InjectionFeatures) -> list[Finding]:
         payloads, errors = features.sql_payloads, features.sql_errors
@@ -66,8 +55,8 @@ class SqlInjectionAnalyzer(Analyzer):
                     cwe="CWE-89",
                     severity=Severity.HIGH,
                     confidence=0.9 if echoed else 0.8,
-                    evidence=_evidence(payloads, "SQL payload")
-                    + _evidence(errors, f"{dbms} error"),
+                    evidence=marker_evidence(payloads, "SQL payload")
+                    + marker_evidence(errors, f"{dbms} error"),
                     explanation=(
                         f"Input containing SQL syntax was followed by a {dbms} error "
                         "in the response, which indicates the value is interpreted "
@@ -84,7 +73,7 @@ class SqlInjectionAnalyzer(Analyzer):
                     cwe="CWE-89",
                     severity=Severity.MEDIUM,
                     confidence=0.4,
-                    evidence=_evidence(payloads, "SQL payload")
+                    evidence=marker_evidence(payloads, "SQL payload")
                     + [
                         Evidence(
                             location="response.status_code",
@@ -107,7 +96,7 @@ class SqlInjectionAnalyzer(Analyzer):
                     cwe="CWE-209",
                     severity=Severity.LOW,
                     confidence=0.6,
-                    evidence=_evidence(errors, f"{dbms} error"),
+                    evidence=marker_evidence(errors, f"{dbms} error"),
                     explanation=(
                         f"The response exposes a {dbms} error message. No SQL "
                         "payload was found in this request, so injection is not "

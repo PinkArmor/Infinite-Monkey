@@ -1,21 +1,22 @@
 """Optional LLM review step: build a family-scoped prompt and parse the answer.
 
 The model receives a redacted, truncated view of the transaction plus the passive
-features and candidate findings, and must answer with JSON matching ``Finding``.
-Malformed output raises ``LlmOutputError``; it is never turned into ``[]``.
+features, candidate findings and (when a Retriever is injected) knowledge-base
+context, and must answer with JSON matching ``Finding``. Malformed output raises
+``LlmOutputError``; it is never turned into ``[]``.
 """
 
 import json
 import re
-from dataclasses import asdict
+from dataclasses import asdict, is_dataclass
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from app.domain.interfaces.llm_client import LLMClient
+from app.domain.interfaces.retriever import Retriever
 from app.domain.models.finding import Finding
 from app.domain.models.http_transaction import HttpTransaction
-from app.infrastructure.analyzers.injection.features import InjectionFeatures
 from app.services.analysis_service import AnalysisError
 
 PROMPT_DIR = Path(__file__).resolve().parents[3] / "prompts"
@@ -69,17 +70,29 @@ def redacted_view(transaction: HttpTransaction) -> dict:
     }
 
 
+def _redact_features(value: object) -> object:
+    """Mask ``value`` of any ``{"name": <sensitive>, "value": ...}`` record."""
+    if isinstance(value, dict):
+        redacted = {k: _redact_features(v) for k, v in value.items()}
+        if SENSITIVE_NAME.search(str(value.get("name", ""))) and "value" in value:
+            redacted["value"] = "[redacted]"
+        return redacted
+    if isinstance(value, list):
+        return [_redact_features(v) for v in value]
+    return value
+
+
 def build_prompt(
     template: str,
     transaction: HttpTransaction,
-    features: InjectionFeatures,
+    features: object,
     candidates: list[Finding],
+    context: list[str] | None = None,
 ) -> str:
-    feature_view = asdict(features)
-    feature_view["inputs"] = [
-        {**i, "value": "[redacted]"} if SENSITIVE_NAME.search(i["name"]) else i
-        for i in feature_view["inputs"]
-    ]
+    feature_view = _redact_features(
+        asdict(features) if is_dataclass(features) else features
+    )
+    knowledge = "\n---\n".join(context or []) or "(no knowledge-base context)"
     return (
         template.replace(
             "{{transaction}}", json.dumps(redacted_view(transaction), indent=2)
@@ -89,6 +102,7 @@ def build_prompt(
             "{{candidates}}",
             json.dumps([c.model_dump(mode="json") for c in candidates], indent=2),
         )
+        .replace("{{context}}", knowledge)
     )
 
 
@@ -114,18 +128,34 @@ def parse_findings(text: str, allowed_cwes: set[str]) -> list[Finding]:
 
 
 class LlmReviewer:
-    def __init__(self, llm_client: LLMClient, prompt_name: str, allowed_cwes: set[str]):
+    def __init__(
+        self,
+        llm_client: LLMClient,
+        prompt_name: str,
+        allowed_cwes: set[str],
+        retriever: Retriever | None = None,
+        top_k: int = 4,
+    ):
         self.llm_client = llm_client
         self.template = load_prompt(prompt_name)
         self.allowed_cwes = allowed_cwes
+        self.retriever = retriever
+        self.top_k = top_k
 
     def review(
         self,
         transaction: HttpTransaction,
-        features: InjectionFeatures,
+        features: object,
         candidates: list[Finding],
+        rag_query: str = "",
     ) -> list[Finding]:
-        prompt = build_prompt(self.template, transaction, features, candidates)
+        context: list[str] = []
+        if self.retriever and rag_query:
+            try:
+                context = self.retriever.retrieve(rag_query, self.top_k)
+            except Exception as exc:
+                raise AnalysisError("Knowledge-base retrieval failed.") from exc
+        prompt = build_prompt(self.template, transaction, features, candidates, context)
         try:
             answer = self.llm_client.generate(prompt)
         except Exception as exc:

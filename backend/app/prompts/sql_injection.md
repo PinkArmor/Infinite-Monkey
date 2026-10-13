@@ -22,6 +22,9 @@ Answer with JSON only, no prose, exactly in this shape:
   "explanation": "...", "recommendation": "..."}]}
 Return {"findings": []} when nothing is supported by the evidence.
 
+Reference knowledge (OWASP/CWE/PortSwigger excerpts; may be empty):
+{{context}}
+
 Transaction (secrets redacted, bodies truncated):
 {{transaction}}
 

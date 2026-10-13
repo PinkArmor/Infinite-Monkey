@@ -18,11 +18,16 @@ from app.domain.interfaces.llm_client import LLMClient
 from app.domain.interfaces.retriever import Retriever
 from app.domain.models.finding import Finding
 from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.redaction import (
+    redact_body,
+    redact_features,
+    redact_headers,
+    redact_mapping,
+    redact_url,
+)
 
 PROMPT_DIR = Path(__file__).resolve().parents[3] / "prompts"
 MAX_BODY_CHARS = 4000
-SENSITIVE_HEADERS = {"authorization", "cookie", "set-cookie", "proxy-authorization"}
-SENSITIVE_NAME = re.compile(r"pass|pwd|secret|token|api[-_]?key|otp", re.IGNORECASE)
 CODE_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
 
@@ -40,46 +45,24 @@ def _truncate(text: str | None) -> str | None:
     return text[:MAX_BODY_CHARS] + f"... [truncated {len(text) - MAX_BODY_CHARS}]"
 
 
-def _redact_headers(headers: dict[str, str]) -> dict[str, str]:
-    return {
-        k: "[redacted]" if k.lower() in SENSITIVE_HEADERS else v
-        for k, v in headers.items()
-    }
-
-
 def redacted_view(transaction: HttpTransaction) -> dict:
-    """Transaction view for the prompt; secrets and large bodies are cut."""
+    """Transaction view for the prompt; secrets masked, large bodies cut."""
     request = transaction.request
     response = transaction.response
     return {
         "request": {
             "method": request.method,
-            "url": request.url,
-            "headers": _redact_headers(request.headers),
-            "parameters": {
-                k: "[redacted]" if SENSITIVE_NAME.search(k) else v
-                for k, v in request.parameters.items()
-            },
-            "body": _truncate(request.body),
+            "url": redact_url(request.url),
+            "headers": redact_headers(request.headers),
+            "parameters": redact_mapping(request.parameters),
+            "body": _truncate(redact_body(request.body)),
         },
         "response": {
             "status_code": response.status_code,
-            "headers": _redact_headers(response.headers),
-            "body": _truncate(response.body),
+            "headers": redact_headers(response.headers),
+            "body": _truncate(redact_body(response.body)),
         },
     }
-
-
-def _redact_features(value: object) -> object:
-    """Mask ``value`` of any ``{"name": <sensitive>, "value": ...}`` record."""
-    if isinstance(value, dict):
-        redacted = {k: _redact_features(v) for k, v in value.items()}
-        if SENSITIVE_NAME.search(str(value.get("name", ""))) and "value" in value:
-            redacted["value"] = "[redacted]"
-        return redacted
-    if isinstance(value, list):
-        return [_redact_features(v) for v in value]
-    return value
 
 
 def build_prompt(
@@ -89,7 +72,7 @@ def build_prompt(
     candidates: list[Finding],
     context: list[str] | None = None,
 ) -> str:
-    feature_view = _redact_features(
+    feature_view = redact_features(
         asdict(features)
         if is_dataclass(features) and not isinstance(features, type)
         else features
@@ -102,7 +85,10 @@ def build_prompt(
         .replace("{{features}}", json.dumps(feature_view, indent=2))
         .replace(
             "{{candidates}}",
-            json.dumps([c.model_dump(mode="json") for c in candidates], indent=2),
+            json.dumps(
+                redact_features([c.model_dump(mode="json") for c in candidates]),
+                indent=2,
+            ),
         )
         .replace("{{context}}", knowledge)
     )

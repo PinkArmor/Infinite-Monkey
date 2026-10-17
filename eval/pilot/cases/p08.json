@@ -1,0 +1,7 @@
+{
+  "case_id": "p08", "source_type": "local", "stage": "pilot",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://127.0.0.1:9000/?q=IMK_ABSENT_08"},
+    "response": {"status_code": 200, "headers": {"Content-Type": "text/html"}, "body": "<html><body><p>No matching result.</p></body></html>"}
+  }
+}

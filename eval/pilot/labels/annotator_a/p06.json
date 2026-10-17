@@ -1,0 +1,37 @@
+{
+  "case_id": "p06",
+  "rubric_version": "EVAL-01-RUBRIC-0.1",
+  "fixture_sha256": "5bd1a14ba8a0b78f8cbdd4e0ca4fc65857c80d52d50f8f5b06873acd4097798f",
+  "draft_metadata": {
+    "prepared_by": "assistant",
+    "annotation_origin": "ai_assisted_human_review",
+    "independent_annotation": false,
+    "official_submission": false,
+    "prepared_at": "2026-09-21T17:49:10.253700+07:00",
+    "review_status": "accepted",
+    "reviewed_by": "maintainer (annotator_a)",
+    "reviewed_at": "2026-09-22T09:15:21.614840+07:00",
+    "review_time_basis": "confirmation_recorded_at; not an estimate of when file editing finished",
+    "review_source": "Maintainer review table and explicit P05/P06 acceptance in conversation on 2026-09-22",
+    "reviewer_type": "human",
+    "ai_assistance": true
+  },
+  "annotations": [
+    {
+      "input_index": 0,
+      "reflection_form": "encoded",
+      "label_status": "labeled",
+      "final_label": "harmless_reflection",
+      "reason": "Input sau URL decode là IMK<P06. Response chứa IMK&lt;P06 trong text của p. Ký tự < có thể mở markup được biểu diễn bằng &lt; trong HTML text, nên giá trị capture hiển thị dưới dạng text ở vị trí này. Chỉ kết luận cho transaction đã lưu, không khẳng định endpoint luôn an toàn với mọi input. Capture này chưa cho biết cách xử lý payload khác hoặc khả năng bypass.",
+      "expected_context": "HTML_TEXT",
+      "spans": [
+        {
+          "offset": 15,
+          "length": 10,
+          "provenance": "TRUE_REFLECTION",
+          "expected_context": "HTML_TEXT"
+        }
+      ]
+    }
+  ]
+}

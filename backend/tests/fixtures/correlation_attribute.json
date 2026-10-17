@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://lab.test/?q=monkey",
+    "headers": {},
+    "parameters": {},
+    "body": null
+  },
+  "response": {
+    "status_code": 200,
+    "headers": {},
+    "header_entries": [{"name": "Content-Type", "value": "text/html"}],
+    "body": "<input value=\"monkey\">"
+  }
+}

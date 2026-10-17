@@ -1,0 +1,7 @@
+{
+  "case_id": "p04", "source_type": "local", "stage": "pilot",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://127.0.0.1:9000/?q=IMK_URL_04"},
+    "response": {"status_code": 200, "headers": {"Content-Type": "text/html"}, "body": "<html><body><a href=\"/next?ref=IMK_URL_04\">Next</a></body></html>"}
+  }
+}

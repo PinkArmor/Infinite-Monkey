@@ -17,7 +17,7 @@ Mock vẫn dùng để kiểm tra transport; mock không chạy pipeline injecti
 
 - `services/http_normalizer.py`: pure transformation, không network/model/database.
 - `domain/models/normalized_http_transaction.py`: model nội bộ; tách khỏi wire DTO.
-- `features/injection_feature_extractor.py`: features dùng lại cho rule/LLM/RAG sau này.
+- `features/injection_feature_extractor.py`: features dùng lại cho rule/LLM sau này (RAG không thuộc luồng XSS).
 - `features/reflection_context_classifier.py`: phân loại vị trí chuỗi trong HTML.
 - `infrastructure/analyzers/rule_analyzer.py`: chuyển evidence thành `Finding`.
 
@@ -70,8 +70,9 @@ Malformed JSON, quá giới hạn hoặc body type chưa hỗ trợ có warning 
 finding `Injection analysis coverage limited` để UI không thể hiện như đã kiểm tra đủ.
 Legacy-origin warning nằm trong normalized/features; evidence ghi rõ `unknown`.
 Chưa hỗ trợ XML, multipart, GraphQL, browser DOM, resource collection, transformed
-reflection, active probes hoặc RAG. Local LLM đã có ở mode `llm` riêng;
-mode mặc định vẫn là `rule`. Không tự fetch URL trong transaction.
+reflection, active probes hoặc retrieval. Local LLM đã có ở mode `llm` riêng;
+mode mặc định vẫn là `rule`. Không tự fetch URL trong transaction. RAG thuộc module
+Authentication/Authorization, không thuộc XSS.
 
 ## Kiểm tra API và Burp
 
@@ -96,7 +97,7 @@ Reflected input. Evidence phải có HTML_TEXT, HTML_ATTRIBUTE, URL, JAVASCRIPT.
 Server tĩnh này cố ý trả marker cố định; đây là benign reflection fixture, **không phải
 lab có lỗ hổng XSS đã xác nhận**. Có thể có thêm các hardening finding của HTTP server.
 
-Tiếp tục checklist [handoff](team_handoff.md) cho multi-select, offline, timeout,
+Tiếp tục checklist [handoff](team_handoff.md) cho chặn multi-select, offline, timeout,
 zero findings, sort, unload. Automated tests không thay thế nghiệm thu GUI Burp thật.
 
 ## Tiếp theo
@@ -109,4 +110,5 @@ Giữ UI/shared core ổn định. LLM baseline, candidate selection và evidenc
 selection hiện đã tồn tại ở
 mode `llm`; bước đánh giá chất lượng cần dataset positive/negative có nhãn và
 provenance độc lập. Các fixture hiện tại là test kỹ thuật, chưa phải dataset đánh
-giá XSS. DOM context và RAG vẫn là hướng phát triển sau.
+giá XSS. DOM context vẫn là hướng phát triển sau; RAG thuộc module
+Authentication/Authorization (hai thành viên còn lại), không thuộc luồng XSS.

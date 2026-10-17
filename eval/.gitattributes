@@ -1,0 +1,6 @@
+# These bytes are sealed by the pilot ground-truth lock, including on Windows.
+pilot/cases/*.json text eol=lf
+pilot/labels/**/*.json text eol=lf
+pilot/manifest.json text eol=lf
+pilot/ground_truth.lock.json text eol=lf
+rubric/README.md text eol=lf

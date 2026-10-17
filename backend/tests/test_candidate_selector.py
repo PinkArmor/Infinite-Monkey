@@ -95,6 +95,51 @@ def test_no_literal_reflection_has_no_candidates():
     assert selection.kept == ()
 
 
+def test_static_navigation_route_does_not_become_xss_candidate():
+    features = _features(
+        "https://lab.test/dvwa/vulnerabilities/xss_r/?name=ngay+29%2F09",
+        (
+            "<li onclick=\"window.location='../../vulnerabilities/xss_r/'\">"
+            '<a href="../../vulnerabilities/xss_r/">XSS reflected</a></li>'
+            "<pre>Hello ngay 29/09</pre>"
+        ),
+    )
+    selection = CandidateSelector().select(features)
+    kept = [features.inputs[item.input_index].input for item in selection.kept]
+
+    assert [(item.location, item.name) for item in kept] == [
+        (InputLocation.QUERY, "name")
+    ]
+
+
+def test_path_reflected_in_html_text_is_still_a_candidate():
+    features = _features(
+        "https://lab.test/users/marker123",
+        '<a href="/users/marker123">profile</a><h1>marker123</h1>',
+    )
+    selection = CandidateSelector().select(features)
+    kept = [features.inputs[item.input_index].input for item in selection.kept]
+
+    assert any(
+        item.location == InputLocation.PATH and item.value == "marker123"
+        for item in kept
+    )
+
+
+def test_path_reflected_only_in_script_is_still_a_candidate():
+    features = _features(
+        "https://lab.test/users/marker123",
+        '<script>const selected = "marker123";</script>',
+    )
+    selection = CandidateSelector().select(features)
+    kept = [features.inputs[item.input_index].input for item in selection.kept]
+
+    assert any(
+        item.location == InputLocation.PATH and item.value == "marker123"
+        for item in kept
+    )
+
+
 def test_tied_scores_put_primary_inputs_first_then_preserve_original_order():
     features = InjectionFeatures(
         inputs=[

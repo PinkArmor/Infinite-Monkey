@@ -1,5 +1,18 @@
 package model;
 
+import com.google.gson.annotations.SerializedName;
 import java.util.List;
 
-public record AnalysisResponse(String status, List<Finding> findings) {}
+public record AnalysisResponse(
+    String status,
+    List<Finding> findings,
+    @SerializedName("analysis_scope") AnalysisScope analysisScope,
+    List<TechnologyHint> technologies) {
+  public AnalysisResponse(String status, List<Finding> findings) {
+    this(status, findings, null, null);
+  }
+
+  public AnalysisResponse(String status, List<Finding> findings, AnalysisScope analysisScope) {
+    this(status, findings, analysisScope, null);
+  }
+}

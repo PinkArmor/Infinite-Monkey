@@ -1,0 +1,7 @@
+{
+  "case_id": "p10", "source_type": "local", "stage": "pilot",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://127.0.0.1:9000/?q=IMK_MULTI_10", "headers": {"X-Noise": "unrelated"}},
+    "response": {"status_code": 200, "headers": {"Content-Type": "text/html"}, "body": "<html><body><p>IMK_MULTI_10</p><input value=\"IMK_MULTI_10\"><script>const label = \"IMK_MULTI_10\";</script><a href=\"/next?ref=IMK_MULTI_10\">Next</a></body></html>"}
+  }
+}

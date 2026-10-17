@@ -1,0 +1,12 @@
+package ui;
+
+public enum JobAction {
+  RETRY_TRIAGE,
+  RUN_XSS,
+  ANALYZE_XSS_ANYWAY,
+  RETRY_XSS,
+  CREATE_ACTIVE_PLAN,
+  CANCEL_ACTIVE,
+  VERIFY_IN_BROWSER,
+  RUN_BYPASS_LOOP
+}

@@ -100,11 +100,14 @@ def test_failure_stops_without_retry_and_negative_control_requires_connection(
     assert report["integration"] == "FAIL"
     assert report["calls_attempted"] == 1
     assert report["runs"][0][stage] == "FAIL"
-    assert report["runs"][0]["api_error"] == {
-        "json": "OUTPUT_JSON_INVALID",
-        "grounding": "OUTPUT_GROUNDING_FAILED",
-        "connection": "MODEL_UNAVAILABLE",
-    }[failure]
+    assert (
+        report["runs"][0]["api_error"]
+        == {
+            "json": "OUTPUT_JSON_INVALID",
+            "grounding": "OUTPUT_GROUNDING_FAILED",
+            "connection": "MODEL_UNAVAILABLE",
+        }[failure]
+    )
     assert "PRIVATE" not in json.dumps(report)
     negative = run_acceptance(provider, negative_control=True)
     assert negative["negative_control"] == (

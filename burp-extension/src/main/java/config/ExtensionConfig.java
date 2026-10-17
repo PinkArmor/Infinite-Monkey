@@ -23,7 +23,7 @@ public record ExtensionConfig(URI backendUrl, Duration requestTimeout, int maxBo
     Map<String, String> env = System.getenv();
     return new ExtensionConfig(
         URI.create(env.getOrDefault("AI_BACKEND_URL", "http://127.0.0.1:8000/api/v1/analyze")),
-        Duration.ofSeconds(Long.parseLong(env.getOrDefault("AI_REQUEST_TIMEOUT_SECONDS", "10"))),
+        Duration.ofSeconds(Long.parseLong(env.getOrDefault("AI_REQUEST_TIMEOUT_SECONDS", "150"))),
         Integer.parseInt(env.getOrDefault("AI_MAX_BODY_BYTES", "100000")));
   }
 }

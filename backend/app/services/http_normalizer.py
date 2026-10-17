@@ -2,6 +2,7 @@ import json
 from collections import Counter
 from urllib.parse import parse_qsl, unquote, urlsplit
 
+from app.domain.models.bug_boundary import BugTriageRequest
 from app.domain.models.http_transaction import (
     HeaderEntry,
     HttpRequestData,
@@ -44,7 +45,9 @@ class HttpNormalizer:
         self.max_inputs = max_inputs
         self.max_body_chars = max_body_chars
 
-    def normalize(self, transaction: HttpTransaction) -> NormalizedHttpTransaction:
+    def normalize(
+        self, transaction: HttpTransaction | BugTriageRequest
+    ) -> NormalizedHttpTransaction:
         request = transaction.request
         inputs: list[NormalizedInput] = []
         warnings: list[str] = []
@@ -166,7 +169,11 @@ class HttpNormalizer:
                 add(name, value, InputLocation.UNKNOWN)
                 warn("Legacy parameters have unknown origin; duplicates may be lost.")
 
-        response_headers = header_entries(transaction.response)
+        response_headers = (
+            header_entries(transaction.response)
+            if transaction.response is not None
+            else []
+        )
         response_type = media_type(response_headers)
         if not response_type and any(
             h.name.lower() == "content-type" for h in response_headers
@@ -176,9 +183,15 @@ class HttpNormalizer:
             method=request.method,
             url=request.url,
             inputs=inputs,
-            response_status=transaction.response.status_code,
+            response_status=(
+                transaction.response.status_code
+                if transaction.response is not None
+                else None
+            ),
             response_headers=response_headers,
-            response_body=transaction.response.body or "",
+            response_body=(transaction.response.body or "")
+            if transaction.response
+            else "",
             content_type=response_type,
             warnings=warnings,
         )

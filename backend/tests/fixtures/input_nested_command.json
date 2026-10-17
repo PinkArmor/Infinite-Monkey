@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "https://lab.test/api/jobs",
+    "header_entries": [{"name": "Content-Type", "value": "application/json"}],
+    "body": "{\"job\":{\"cmd\":\"status\"}}"
+  },
+  "response": {
+    "status_code": 202,
+    "header_entries": [{"name": "Content-Type", "value": "application/json"}],
+    "body": "{\"accepted\":true}"
+  }
+}

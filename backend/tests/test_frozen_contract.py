@@ -18,7 +18,12 @@ FIXTURE = Path(__file__).parent / "fixtures/transaction.json"
 
 def test_openapi_matches_frozen_v00_contract():
     expected = json.loads(CONTRACT.read_text(encoding="utf-8"))
-    assert create_app(MockAnalyzer()).openapi() == expected
+    current = create_app(MockAnalyzer()).openapi()
+    # Allow new endpoints while freezing Analyze and its schemas.
+    assert current["info"] == expected["info"]
+    assert current["paths"]["/api/v1/analyze"] == expected["paths"]["/api/v1/analyze"]
+    for name, schema in expected["components"]["schemas"].items():
+        assert current["components"]["schemas"][name] == schema
 
 
 def test_all_enabled_analyzers_obey_the_same_wire_contract():

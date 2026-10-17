@@ -124,7 +124,7 @@ def test_bad_llm_environment_fails_during_startup_before_client_creation(monkeyp
 
 def test_invalid_mode_lists_all_supported_modes(monkeypatch):
     monkeypatch.setenv("ANALYZER_MODE", "rag")
-    with pytest.raises(ValueError, match="rule, mock or llm"):
+    with pytest.raises(ValueError, match="rule, mock, llm or llm_context"):
         create_app()
 
 

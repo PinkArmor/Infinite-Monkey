@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "families": [
+    {
+      "rule_id": "boundary.xss.reflection",
+      "domain": "injection",
+      "family": "xss",
+      "support_status": "supported_now",
+      "kind": "correlation",
+      "confidence": "medium",
+      "action": "run_xss_analysis",
+      "allowed_locations": ["QUERY", "FORM", "JSON", "PATH"],
+      "allowed_contexts": ["HTML_TEXT", "HTML_ATTRIBUTE", "JAVASCRIPT", "URL", "UNKNOWN"],
+      "require_complete_scan": true,
+      "require_unambiguous": true,
+      "max_observed_occurrences": 8,
+      "max_evidence": 4,
+      "reason": "A user-controlled input was correlated with response output; review its rendering context.",
+      "path_semantic_tags": ["SEARCH_LIKE", "CONTENT_LIKE", "HTML_LIKE", "TEMPLATE_LIKE", "URL_LIKE"]
+    },
+    {
+      "rule_id": "boundary.sqli.input",
+      "domain": "injection",
+      "family": "sqli",
+      "support_status": "triage_only",
+      "kind": "semantic",
+      "confidence": "low",
+      "action": "review_hint",
+      "semantic_tags": ["IDENTIFIER_LIKE", "SEARCH_LIKE", "FILTER_LIKE", "SORT_LIKE", "ORDER_LIKE"],
+      "reason": "An input name or shape may be relevant to database-query review; no SQL injection is confirmed."
+    },
+    {
+      "rule_id": "boundary.os_command.input",
+      "domain": "injection",
+      "family": "os_command_injection",
+      "support_status": "triage_only",
+      "kind": "semantic",
+      "confidence": "low",
+      "action": "review_hint",
+      "semantic_tags": ["COMMAND_LIKE", "HOST_LIKE"],
+      "reason": "An input name may be relevant to command-execution review; no command execution is confirmed."
+    },
+    {
+      "rule_id": "boundary.ssti.input",
+      "domain": "injection",
+      "family": "ssti",
+      "support_status": "triage_only",
+      "kind": "semantic",
+      "confidence": "low",
+      "action": "review_hint",
+      "semantic_tags": ["TEMPLATE_LIKE", "PAGE_LIKE"],
+      "reason": "An input name may be relevant to template-rendering review; no template evaluation is confirmed."
+    },
+    {
+      "rule_id": "boundary.ssrf.input",
+      "domain": "injection",
+      "family": "ssrf",
+      "support_status": "triage_only",
+      "kind": "semantic",
+      "confidence": "low",
+      "action": "review_hint",
+      "semantic_tags": ["URL_LIKE", "HOST_LIKE", "CALLBACK_LIKE"],
+      "reason": "A URL- or host-related input may warrant server-side fetch review; no fetch behavior is confirmed."
+    },
+    {
+      "rule_id": "boundary.authentication.login_path",
+      "domain": "authentication",
+      "family": "login_flow",
+      "support_status": "future",
+      "kind": "path",
+      "confidence": "low",
+      "action": "review_hint",
+      "path_segments": ["login", "signin", "auth"],
+      "reason": "The endpoint path suggests an authentication flow; no authentication issue is confirmed."
+    },
+    {
+      "rule_id": "boundary.authorization.object_id",
+      "domain": "authorization",
+      "family": "object_access",
+      "support_status": "future",
+      "kind": "semantic",
+      "confidence": "low",
+      "action": "review_hint",
+      "semantic_tags": ["IDENTIFIER_LIKE"],
+      "input_names": ["user_id", "order_id", "account_id"],
+      "reason": "An object identifier may warrant access-control review; no authorization issue is confirmed."
+    }
+  ]
+}

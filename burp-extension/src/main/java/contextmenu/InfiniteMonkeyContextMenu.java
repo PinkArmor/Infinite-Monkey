@@ -1,8 +1,10 @@
 package contextmenu;
 
+import burp.api.montoya.core.ToolType;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.ui.contextmenu.ContextMenuEvent;
 import burp.api.montoya.ui.contextmenu.ContextMenuItemsProvider;
+import burp.api.montoya.ui.contextmenu.InvocationType;
 import java.awt.Component;
 import java.util.List;
 import java.util.function.Consumer;
@@ -18,10 +20,27 @@ public final class InfiniteMonkeyContextMenu implements ContextMenuItemsProvider
 
   @Override
   public List<Component> provideMenuItems(ContextMenuEvent event) {
-    List<HttpRequestResponse> selection = List.copyOf(event.selectedRequestResponses());
-    if (selection.isEmpty()) return List.of();
+    if (event.toolType() != ToolType.PROXY) return List.of();
+    List<HttpRequestResponse> selected = event.selectedRequestResponses();
+    if (selected.size() > 1) return List.of();
+    InvocationType type = event.invocationType();
+    HttpRequestResponse pair;
+    if (type == InvocationType.PROXY_HISTORY) {
+      if (selected.size() != 1) return List.of();
+      pair = selected.getFirst();
+    } else if (type == InvocationType.MESSAGE_VIEWER_REQUEST
+        || type == InvocationType.MESSAGE_VIEWER_RESPONSE
+        || type == InvocationType.MESSAGE_EDITOR_REQUEST
+        || type == InvocationType.MESSAGE_EDITOR_RESPONSE) {
+      pair =
+          event
+              .messageEditorRequestResponse()
+              .map(editor -> editor.requestResponse())
+              .orElseGet(() -> selected.size() == 1 ? selected.getFirst() : null);
+    } else return List.of();
+    if (pair == null || pair.request() == null) return List.of();
     JMenuItem send = new JMenuItem("Send to Infinite Monkey");
-    send.addActionListener(ignored -> submit.accept(selection));
+    send.addActionListener(ignored -> submit.accept(List.of(pair)));
     return List.of(send);
   }
 }

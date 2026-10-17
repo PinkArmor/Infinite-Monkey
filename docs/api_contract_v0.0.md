@@ -5,6 +5,8 @@ enum, envelope hoặc endpoint nếu chưa thảo luận với nhóm. Snapshot c
 [`contracts/analyze-v0.0.openapi.json`](contracts/analyze-v0.0.openapi.json).
 `backend/tests/test_frozen_contract.py` phát hiện drift; không tự cập nhật snapshot
 chỉ để làm test pass.
+Snapshot này khóa operation `/api/v1/analyze` và các schema mà nó dùng. Endpoint
+`/api/v1/triage` được bổ sung riêng; xem [Bug Boundary](bug_boundary.md).
 
 ## Request
 
@@ -40,6 +42,26 @@ Fixture request: `backend/tests/fixtures/transaction.json`, được cả Java v
 
 HTTP 200: `{"status":"success","findings":[...]}`. Danh sách rỗng là hợp lệ.
 
+Mode thử nghiệm `ANALYZER_MODE=llm_context` bổ sung field optional
+`analysis_scope` vào response thành công. Các mode `rule`, `mock`, `llm` cũ
+tiếp tục không trả field này. Scope gồm `eligible_candidates`,
+`analyzed_candidates`, `omitted_candidates` (số nguyên không âm), `truncated`
+(boolean) và `reason` (`MODEL_CALL_BUDGET` hoặc null). Luôn có
+`eligible = analyzed + omitted`; `truncated` đúng khi `omitted > 0`. Đây là
+partial success, không phải lỗi model. Snapshot OpenAPI ở trên được cập nhật có
+chủ đích theo quyết định LLM-01.
+
+Từ 2026-09-28, response thành công có thêm field optional `technologies` khi
+fingerprint từ HTTP transaction có kết quả. Mỗi phần tử gồm `technology`,
+`category`, `confidence`, `version` (string hoặc null), `version_state`
+(`OBSERVED`, `UNKNOWN`, `CONFLICT`), `source` (`DIRECT`, `DERIVED`),
+`evidence_rule_ids` và `version_evidence_rule_ids`. Tối đa 32 phần tử, chỉ
+chứa tên/rule ID có giới hạn; không gửi raw header, cookie hoặc body excerpt.
+Không có fingerprint thì field vắng mặt, nên response cũ vẫn đọc được.
+Version là banner/metadata quan sát được, không xác nhận phần mềm hay lỗ hổng.
+Burp hiển thị dữ liệu này trong tab Technology ngay cả khi `findings` rỗng.
+Snapshot OpenAPI được cập nhật cùng backend và Java parser theo yêu cầu này.
+
 | Finding field | Kiểu |
 |---|---|
 | weakness | String, bắt buộc |
@@ -58,6 +80,14 @@ Khi thêm LLM/RAG, parse/validate output thành `Finding` trước khi return. K
 raw model text hoặc chain-of-thought về Burp, không trả `[]` để che lỗi model.
 
 ## Error
+
+Trong `llm_context`, backend đặt confidence cố định từ assessment đã qua
+grounding: 0.70 cho `reflected_xss_candidate`, 0.65 cho `harmless_reflection`,
+0.25 cho `insufficient_evidence`. Evidence sampling hoặc body scan một phần
+chặn giá trị trên 0.55. Con số thể hiện mức hỗ trợ của evidence thụ động cho
+assessment, không phải xác suất exploit. Giải thích và bước test tiếp theo từ
+model đi qua schema/grounding/giới hạn độ dài rồi hiển thị như text; evidence
+do backend resolve từ ID, không lấy excerpt do model tự viết.
 
 Envelope: `{"status":"error","error":{"code":"...","message":"..."}}`.
 
@@ -98,7 +128,9 @@ không có capability này vẫn dùng `generate(prompt)` và phải vượt qua
 
 `top_k` dương; retriever trả tối đa top_k đoạn text theo độ liên quan. Contract tối
 thiểu này chưa có citation metadata. Thêm `RetrievedDocument` hoặc thay `AnalysisContext`
-phải có trao đổi nhóm riêng, không tự thay trong PR implementation.
+phải có trao đổi nhóm riêng, không tự thay trong PR implementation. RAG (và `Retriever`)
+phục vụ module Authentication/Authorization, **không thuộc luồng Injection/XSS**; xem
+[ADR 002](adr/002-rag-scope-and-next-injection-family.md).
 
 Thay implementation qua constructor DI ở composition root. Không sửa router, service
 hay DTO Java để thích nghi với response riêng của từng model.

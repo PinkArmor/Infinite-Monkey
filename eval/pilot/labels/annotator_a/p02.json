@@ -1,0 +1,37 @@
+{
+  "case_id": "p02",
+  "rubric_version": "EVAL-01-RUBRIC-0.1",
+  "fixture_sha256": "a0cd9b6ac54fe82e1df61ddf3ab004d50500d7a799d518fe5529553b0f3478bc",
+  "draft_metadata": {
+    "prepared_by": "assistant",
+    "annotation_origin": "ai_assisted_human_review",
+    "independent_annotation": false,
+    "official_submission": false,
+    "prepared_at": "2026-09-21T17:49:10.253700+07:00",
+    "review_status": "accepted",
+    "reviewed_by": "maintainer (annotator_a)",
+    "reviewed_at": "2026-09-22T09:15:21.614840+07:00",
+    "review_time_basis": "confirmation_recorded_at; not an estimate of when file editing finished",
+    "review_source": "Maintainer review table and explicit P05/P06 acceptance in conversation on 2026-09-22",
+    "reviewer_type": "human",
+    "ai_assistance": true
+  },
+  "annotations": [
+    {
+      "input_index": 0,
+      "reflection_form": "literal",
+      "label_status": "labeled",
+      "final_label": "insufficient_evidence",
+      "reason": "Marker IMK_ATTR_02 xuất hiện nguyên văn tại attribute value có dấu nháy kép trong fixture có kiểm soát. Marker chỉ gồm chữ, số và dấu gạch dưới; capture chưa cho thấy cách xử lý ký tự có thể đổi cú pháp tại context này. Chưa đủ căn cứ chọn XSS candidate hoặc harmless_reflection. Context là vị trí xuất hiện, không phải bằng chứng tự nó xác nhận lỗ hổng.",
+      "expected_context": "HTML_ATTRIBUTE",
+      "spans": [
+        {
+          "offset": 26,
+          "length": 11,
+          "provenance": "TRUE_REFLECTION",
+          "expected_context": "HTML_ATTRIBUTE"
+        }
+      ]
+    }
+  ]
+}

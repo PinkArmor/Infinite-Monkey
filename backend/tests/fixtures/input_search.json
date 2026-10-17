@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://lab.test/search?q=monkey",
+    "header_entries": []
+  },
+  "response": {
+    "status_code": 200,
+    "header_entries": [{"name": "Content-Type", "value": "text/html"}],
+    "body": "<p>Search results for monkey</p>"
+  }
+}

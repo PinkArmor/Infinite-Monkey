@@ -23,6 +23,41 @@ class AiHttpClientTest {
   }
 
   @Test
+  void triageUsesSeparateEndpointAndAcceptsRequestOnly() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    java.util.concurrent.atomic.AtomicReference<String> captured =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    server.createContext(
+        "/api/v1/triage",
+        exchange -> {
+          captured.set(
+              new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+          byte[] response =
+              ("{\"status\":\"success\",\"technologies\":[],\"family_catalog\":[],\"bug_boundary\":{"
+                      + "\"review_hints\":[],\"evidence\":[],\"actions\":{"
+                      + "\"run_xss_analysis\":{\"state\":\"disabled\",\"reason_code\":\"no_response\","
+                      + "\"reason\":\"Capture a response.\",\"requires_confirmation\":false,\"evidence_ids\":[]},"
+                      + "\"analyze_xss_anyway\":{\"state\":\"disabled\",\"reason_code\":\"no_response\","
+                      + "\"reason\":\"Capture a response.\",\"requires_confirmation\":true,\"evidence_ids\":[]}}},"
+                      + "\"backend_capabilities\":{\"analyzer_mode\":\"rule\",\"xss_analysis_supported\":true}}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var requestOnly = new HttpTransaction(transaction().request(), null);
+      var triage = client.triage(requestOnly, "4fc83d64-857a-496e-9dd6-a784735d24b3");
+      assertEquals("rule", triage.backendCapabilities().analyzerMode());
+      assertEquals("disabled", triage.bugBoundary().actions().runXssAnalysis().state());
+      assertTrue(captured.get().contains("\"response\":null"));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
   void serializesSnakeCaseAndAcceptsEmptyFindings() throws Exception {
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     java.util.concurrent.atomic.AtomicReference<String> captured =
@@ -44,6 +79,205 @@ class AiHttpClientTest {
       assertTrue(captured.get().contains("\"status_code\":200"));
       assertTrue(captured.get().contains("\"body\":null"));
       assertFalse(captured.get().contains("statusCode"));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void acceptsExplicitPartialAnalysisScopeAndRejectsInvalidCounts() throws Exception {
+    String valid =
+        "{\"status\":\"success\",\"findings\":[],\"analysis_scope\":{"
+            + "\"eligible_candidates\":7,\"analyzed_candidates\":3,"
+            + "\"omitted_candidates\":4,\"truncated\":true,"
+            + "\"reason\":\"MODEL_CALL_BUDGET\"}}";
+    HttpServer server = serve(200, valid, 0);
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var scope = client.analyze(transaction()).analysisScope();
+      assertNotNull(scope);
+      assertEquals(7, scope.eligibleCandidates());
+      assertEquals(4, scope.omittedCandidates());
+    } finally {
+      server.stop(0);
+    }
+    HttpServer invalid =
+        serve(200, valid.replace("\"omitted_candidates\":4", "\"omitted_candidates\":3"), 0);
+    try (AiHttpClient client = new AiHttpClient(config(invalid, Duration.ofSeconds(2)))) {
+      assertThrows(IOException.class, () -> client.analyze(transaction()));
+    } finally {
+      invalid.stop(0);
+    }
+  }
+
+  @Test
+  void acceptsTechnologyVersionsAndRejectsInconsistentMetadata() throws Exception {
+    String valid =
+        "{\"status\":\"success\",\"findings\":[],\"technologies\":[{"
+            + "\"technology\":\"nginx\",\"category\":\"WEB_SERVER\",\"confidence\":\"HIGH\","
+            + "\"version\":\"1.24.0\",\"version_state\":\"OBSERVED\",\"source\":\"DIRECT\","
+            + "\"evidence_rule_ids\":[\"nginx.server\"],"
+            + "\"version_evidence_rule_ids\":[\"nginx.server\"]}]}";
+    HttpServer server = serve(200, valid, 0);
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var technologies = client.analyze(transaction()).technologies();
+      assertEquals(1, technologies.size());
+      assertEquals("nginx", technologies.getFirst().technology());
+      assertEquals("1.24.0", technologies.getFirst().version());
+      assertEquals("OBSERVED", technologies.getFirst().versionState());
+    } finally {
+      server.stop(0);
+    }
+    HttpServer invalid =
+        serve(
+            200,
+            valid.replace("\"version_state\":\"OBSERVED\"", "\"version_state\":\"UNKNOWN\""),
+            0);
+    try (AiHttpClient client = new AiHttpClient(config(invalid, Duration.ofSeconds(2)))) {
+      assertThrows(IOException.class, () -> client.analyze(transaction()));
+    } finally {
+      invalid.stop(0);
+    }
+  }
+
+  @Test
+  void acceptsHttpMetadataFallbackTechnologies() throws Exception {
+    String valid =
+        "{\"status\":\"success\",\"findings\":[],\"technologies\":[{"
+            + "\"technology\":\"Captured response time: 231 ms\","
+            + "\"category\":\"HTTP_RESPONSE_METADATA\",\"confidence\":\"INFO\","
+            + "\"version\":null,\"version_state\":\"NOT_APPLICABLE\","
+            + "\"source\":\"HTTP_METADATA\","
+            + "\"evidence_rule_ids\":[\"http.response.time.captured\"],"
+            + "\"version_evidence_rule_ids\":[]}]}";
+    HttpServer server = serve(200, valid, 0);
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var technologies = client.analyze(transaction()).technologies();
+      assertEquals("Captured response time: 231 ms", technologies.getFirst().technology());
+      assertEquals("HTTP_METADATA", technologies.getFirst().source());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void activeEndpointsUseDedicatedPathsAndParseRunLifecycle() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var paths = new java.util.ArrayList<String>();
+    server.createContext(
+        "/api/v1/xss/active/plan",
+        exchange -> {
+          paths.add(exchange.getRequestURI().getPath());
+          exchange.getRequestBody().readAllBytes();
+          byte[] response =
+              ("{\"status\":\"success\",\"plan_id\":\"p1\",\"expires_in_seconds\":600,"
+                      + "\"candidates\":[{\"candidate_id\":\"c1\",\"source\":\"query\","
+                      + "\"name\":\"q\",\"occurrence\":1,\"path\":null,"
+                      + "\"masked_value_preview\":\"seed\",\"original_value_hash\":\"abc\","
+                      + "\"eligible_probe_families\":[\"marker_probe\"],"
+                      + "\"initial_observation\":\"ok\"}],"
+                      + "\"payload_catalog\":[{\"payload_id\":\"marker_probe\","
+                      + "\"family\":\"marker_probe\",\"purpose\":\"test\"}],"
+                      + "\"allowed_actions\":[\"STOP\"],\"preview\":\"ok\"}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/xss/active/runs",
+        exchange -> {
+          paths.add(exchange.getRequestURI().getPath());
+          exchange.getRequestBody().readAllBytes();
+          byte[] response = activeRunJson("RUNNING").getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/xss/active/runs/r1",
+        exchange -> {
+          paths.add(exchange.getRequestURI().getPath());
+          byte[] response = activeRunJson("COMPLETED").getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/xss/active/runs/r1/cancel",
+        exchange -> {
+          paths.add(exchange.getRequestURI().getPath());
+          byte[] response =
+              "{\"status\":\"success\",\"run_id\":\"r1\",\"state\":\"CANCELLED\"}"
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var plan = client.createXssActivePlan(transaction(), "job");
+      assertEquals("p1", plan.planId());
+      var run = client.startXssActiveRun("p1", "c1", "job");
+      assertEquals("RUNNING", run.state());
+      assertFalse(run.terminal());
+      assertTrue(client.getXssActiveRun("r1").terminal());
+      client.cancelXssActiveRun("r1");
+      assertEquals(
+          java.util.List.of(
+              "/api/v1/xss/active/plan",
+              "/api/v1/xss/active/runs",
+              "/api/v1/xss/active/runs/r1",
+              "/api/v1/xss/active/runs/r1/cancel"),
+          paths);
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void browserVerificationEndpointsUseDedicatedPathsAndParseLifecycle() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var paths = new java.util.ArrayList<String>();
+    java.util.concurrent.atomic.AtomicReference<String> captured =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    server.createContext(
+        "/api/v1/xss/browser-verifications",
+        exchange -> {
+          paths.add(exchange.getRequestURI().getPath());
+          captured.set(
+              new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+          byte[] response =
+              browserVerificationJson("running", null).getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/xss/browser-verifications/v1",
+        exchange -> {
+          paths.add(exchange.getRequestURI().getPath());
+          byte[] response =
+              browserVerificationJson("completed", "confirmed_xss")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var created = client.startXssBrowserVerification("run-1", "cand-1", "job");
+      assertEquals("v1", created.verificationId());
+      assertFalse(created.terminal());
+      assertTrue(captured.get().contains("\"source_active_run_id\":\"run-1\""));
+      assertTrue(captured.get().contains("\"candidate_id\":\"cand-1\""));
+      var completed = client.getXssBrowserVerification("v1");
+      assertTrue(completed.terminal());
+      assertEquals("confirmed_xss", completed.verdict());
+      assertEquals(1, completed.payloadAttempts().size());
+      assertEquals(
+          java.util.List.of(
+              "/api/v1/xss/browser-verifications", "/api/v1/xss/browser-verifications/v1"),
+          paths);
     } finally {
       server.stop(0);
     }
@@ -152,11 +386,73 @@ class AiHttpClientTest {
     }
   }
 
+  @Test
+  void bypassReadyForConfirmVerdictIsAccepted() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/api/v1/xss/bypass-runs/bypass-1",
+        exchange -> {
+          byte[] bytes =
+              """
+              {"status":"success","bypass_run_id":"bypass-1","source_active_run_id":"run-1","source_plan_id":"plan-1","candidate_id":"cand-1","state":"completed","target_parameter":"search","rounds":[],"payload_attempts":[{"attempt_number":1,"payload_id":"lab_sheet_attribute_angle","payload_source":"lab_sheet","target_parameter":"search","expected_signal":"dialog_marker","payload_template_preview":"\\"onmouseover=\\"alert(1)","payload_hash":null,"encoded_payload_preview":null,"policy_status":"accepted","reject_reason":null,"skipped_reason":null,"executed":true}],"baseline_signals":[],"attack_signals":[],"verdict":"ready_for_confirm","confidence":1.0,"confirmed_by":"fallback","qwen_success":false,"stopped_reason":null,"evidence":[],"limitations":[],"error":null,"created_at":"2026-10-17T00:00:00Z","updated_at":"2026-10-17T00:00:00Z"}
+              """
+                  .strip()
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var run = client.getXssBypassRun("bypass-1");
+      assertEquals("ready_for_confirm", run.verdict());
+      assertEquals("completed", run.state());
+      assertTrue(run.payloadAttempts().get(0).executed());
+    } finally {
+      server.stop(0);
+    }
+  }
+
   private static ExtensionConfig config(HttpServer server, Duration timeout) {
     return new ExtensionConfig(
         URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1/analyze"),
         timeout,
         100000);
+  }
+
+  private static String activeRunJson(String state) {
+    return "{\"status\":\"success\",\"run_id\":\"r1\",\"plan_id\":\"p1\",\"state\":\""
+        + state
+        + "\",\"stage\":\"COMPLETED\",\"request_budget_used\":1,\"request_budget_total\":5,"
+        + "\"model_decisions_used\":0,\"model_decisions_total\":2,"
+        + "\"selected_candidate\":{\"candidate_id\":\"c1\",\"source\":\"query\","
+        + "\"name\":\"q\",\"occurrence\":1,\"path\":null,\"masked_value_preview\":\"seed\","
+        + "\"original_value_hash\":\"abc\",\"eligible_probe_families\":[\"marker_probe\"],"
+        + "\"initial_observation\":\"ok\"},\"steps\":[],\"evidence\":[],"
+        + "\"evidence_summary\":{\"reflection_status\":\"not_observed\","
+        + "\"transformation_status\":\"unknown\",\"structural_status\":\"structure_absent\","
+        + "\"differential_status\":\"not_tested\",\"verification_status\":\"not_run\"},"
+        + "\"decision_trace\":[],\"result\":null,\"error\":null}";
+  }
+
+  private static String browserVerificationJson(String state, String verdict) {
+    String verdictValue = verdict == null ? "null" : "\"" + verdict + "\"";
+    return "{\"status\":\"success\",\"verification_id\":\"v1\","
+        + "\"source_active_run_id\":\"run-1\",\"source_plan_id\":\"plan-1\","
+        + "\"candidate_id\":\"cand-1\",\"state\":\""
+        + state
+        + "\",\"mode\":\"headless\",\"target_parameter\":\"q\","
+        + "\"payload_attempts\":[{\"attempt_number\":1,\"payload_id\":\"p1\","
+        + "\"payload_source\":\"qwen\",\"target_parameter\":\"q\","
+        + "\"expected_signal\":\"console_marker\","
+        + "\"payload_template_preview\":\"console.log('__TOKEN__')\","
+        + "\"payload_hash\":\"abc\",\"encoded_payload_preview\":\"console.log('im')\","
+        + "\"policy_status\":\"accepted\",\"reject_reason\":null,\"executed\":true}],"
+        + "\"baseline_signals\":[],\"attack_signals\":[],\"verdict\":"
+        + verdictValue
+        + ",\"confidence\":1.0,\"evidence\":[],\"limitations\":[],\"error\":null,"
+        + "\"created_at\":\"2026-10-02T00:00:00Z\","
+        + "\"updated_at\":\"2026-10-02T00:00:00Z\"}";
   }
 
   private static HttpServer serve(int status, String body, int delayMillis) throws IOException {

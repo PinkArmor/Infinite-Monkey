@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://lab.test/search?q=monkey&api_key=demo-key-123",
+    "header_entries": [
+      {"name": "Host", "value": "lab.test"},
+      {"name": "Authorization", "value": "Bearer demo-token-456"},
+      {"name": "Cookie", "value": "JSESSIONID=demo-session-789"}
+    ]
+  },
+  "response": {
+    "status_code": 200,
+    "header_entries": [
+      {"name": "Content-Type", "value": "text/html"},
+      {"name": "X-Powered-By", "value": "Express"},
+      {"name": "Server", "value": "cloudflare"},
+      {"name": "Set-Cookie", "value": "connect.sid=demo-response-session"}
+    ],
+    "body": "<html><script src='/_next/static/app.js'></script><script id='__NEXT_DATA__' type='application/json'>{}</script><p>debugToken=demo-token-456</p></html>"
+  }
+}

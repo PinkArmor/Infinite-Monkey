@@ -1,0 +1,7 @@
+{
+  "case_id": "p09", "source_type": "local", "stage": "pilot",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://127.0.0.1:9000/?q=a", "headers": {"X-Noise": "a"}},
+    "response": {"status_code": 200, "headers": {"Content-Type": "text/html"}, "body": "<html><body><p>A page about data and bananas.</p><a href=\"/catalog\">Catalog</a></body></html>"}
+  }
+}

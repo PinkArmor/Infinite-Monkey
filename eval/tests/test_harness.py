@@ -3,10 +3,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-
 from app.domain.interfaces.llm_client import ConstrainedLLMClient
 from app.domain.models.http_transaction import HttpTransaction
 from app.infrastructure.analyzers.llm_analyzer import LLMAnalyzer
+
 from eval.harness.runner import run_case, transaction_digest, verify_ready
 from eval.schemas.models import (
     BaselineManifest,
@@ -61,11 +61,14 @@ def _case() -> EvaluationCase:
                 input_index=0,
                 reflection_form="literal",
                 final_label="insufficient_evidence",
+                label_status="labeled",
                 label_locked_at=datetime.now(timezone.utc),
             ),
             InputAnnotation(
                 input_index=1,
                 reflection_form="none",
+                label_status="unknown",
+                adjudication_reason="No response reflection in the fixture.",
                 label_locked_at=datetime.now(timezone.utc),
             ),
         ],

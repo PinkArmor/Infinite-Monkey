@@ -5,6 +5,8 @@ __pycache__/
 *.py[cod]
 .env
 .tools/
+.codegraph/
+.codegraph-wsl/
 target/
 *.log
 .idea/
@@ -14,6 +16,8 @@ target/
 /eval/academy/fixtures/
 /do_it.md
 /.agents/skills/
+/AGENTS.md
+/.codex/
 /skills-lock.json
 .DS_Store
 Thumbs.db

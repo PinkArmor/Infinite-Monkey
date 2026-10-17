@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.infrastructure.analyzers.llm_analyzer import LLMAnalyzer
 from app.main import build_analyzer
+
 from eval.harness.runner import run_case, verify_ready
 from eval.schemas.models import (
     BaselineManifest,

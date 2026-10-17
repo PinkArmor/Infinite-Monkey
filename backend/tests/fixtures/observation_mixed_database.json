@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://lab.test/api/items?q=monkey",
+    "header_entries": [
+      {"name": "Host", "value": "lab.test"}
+    ]
+  },
+  "response": {
+    "status_code": 500,
+    "header_entries": [
+      {"name": "Content-Type", "value": "text/plain"},
+      {"name": "X-Powered-By", "value": "Express"},
+      {"name": "Server", "value": "Vercel"},
+      {"name": "Set-Cookie", "value": "session=server-secret-123; HttpOnly; Secure"}
+    ],
+    "body": "MongoServerError: connection failed; debug: server-secret-123"
+  }
+}

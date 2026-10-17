@@ -3,9 +3,8 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-
 from app.domain.models.http_transaction import HttpTransaction
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Classification = Literal[
     "reflected_xss_candidate", "harmless_reflection", "insufficient_evidence"
@@ -34,6 +33,7 @@ class InputAnnotation(StrictModel):
     annotator_a_label: Classification | None = None
     annotator_b_label: Classification | None = None
     final_label: Classification | None = None
+    label_status: Literal["labeled", "unknown"] | None = None
     adjudication_reason: str | None = None
     adjudicator: str | None = None
     label_locked_at: datetime | None = None
@@ -42,6 +42,12 @@ class InputAnnotation(StrictModel):
 
     @model_validator(mode="after")
     def validate_label(self) -> "InputAnnotation":
+        if self.label_status == "labeled" and self.final_label is None:
+            raise ValueError("Labeled input requires final_label")
+        if self.label_status == "unknown" and self.final_label is not None:
+            raise ValueError("Unknown input must have null final_label")
+        if self.label_status == "unknown" and not self.adjudication_reason:
+            raise ValueError("Unknown input requires a reason")
         if self.reflection_form == "none" and any(
             label is not None
             for label in (
@@ -55,6 +61,8 @@ class InputAnnotation(StrictModel):
         if len(span_keys) != len(set(span_keys)):
             raise ValueError("Evidence spans must have unique offsets and lengths")
         if self.label_locked_at is not None:
+            if self.label_status is None:
+                raise ValueError("Locked input requires label_status")
             if self.label_locked_at.utcoffset() is None:
                 raise ValueError("Annotation lock time must include timezone")
             if (
@@ -113,6 +121,7 @@ class CaseFixture(StrictModel):
 class CaseAnnotations(StrictModel):
     case_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]{2,63}$")
     rubric_version: str = Field(min_length=1)
+    fixture_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     annotations: list[InputAnnotation]
 
 
@@ -191,6 +200,10 @@ class CaseResult(StrictModel):
         default=None, pattern=r"^[0-9a-f]{64}$"
     )
     evaluation_code_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+    annotation_method: Literal["independent_ab", "ai_assisted_human_review"] | None = (
+        None
+    )
+    ground_truth_sha256: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     attempts: list[BenchmarkAttempt] = Field(min_length=1)
 
     @model_validator(mode="after")

@@ -1,0 +1,7 @@
+{
+  "case_id": "p07", "source_type": "local", "stage": "pilot",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://127.0.0.1:9000/?q=IMK_WEAK_07"},
+    "response": {"status_code": 206, "headers": {"Content-Type": "text/plain"}, "body": "Partial capture: IMK_WEAK_07"}
+  }
+}

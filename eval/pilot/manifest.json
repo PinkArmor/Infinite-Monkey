@@ -1,0 +1,69 @@
+{
+  "rubric_version": "EVAL-01-RUBRIC-0.1",
+  "baseline_commit": "c24788c66971d25054d4966328792f74bf970875",
+  "status": "locked",
+  "annotation_method": "ai_assisted_human_review",
+  "expected_input_count": 12,
+  "cases": [
+    {
+      "case_id": "p01",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p01.json",
+      "fixture_sha256": "63c9f16e2fac5541facd1cb7cb8944c46c0c043a44763fa9a056cec67445549c"
+    },
+    {
+      "case_id": "p02",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p02.json",
+      "fixture_sha256": "a0cd9b6ac54fe82e1df61ddf3ab004d50500d7a799d518fe5529553b0f3478bc"
+    },
+    {
+      "case_id": "p03",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p03.json",
+      "fixture_sha256": "9055b69a23d566c760a6f68e2cfc47d21ce357e37b52bd02bbcaabc452d2ed71"
+    },
+    {
+      "case_id": "p04",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p04.json",
+      "fixture_sha256": "362578446761373c52a2cbc39646a86b924426ff40c2787cf3b9c081df08c4cd"
+    },
+    {
+      "case_id": "p05",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p05.json",
+      "fixture_sha256": "f71515abd8509f92453a0c92817bc3b5c1deb4eb406c9aa3505810b2b130f59f"
+    },
+    {
+      "case_id": "p06",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p06.json",
+      "fixture_sha256": "5bd1a14ba8a0b78f8cbdd4e0ca4fc65857c80d52d50f8f5b06873acd4097798f"
+    },
+    {
+      "case_id": "p07",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p07.json",
+      "fixture_sha256": "450ab3ad4ce35963819258b5195b7ec993023f7ceaffe508c75f2d8de066c793"
+    },
+    {
+      "case_id": "p08",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p08.json",
+      "fixture_sha256": "7b1ae70873d4c62b195b2f08f88b483b1013c85c9beaa211762ec2aa54c69716"
+    },
+    {
+      "case_id": "p09",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p09.json",
+      "fixture_sha256": "9da87d3a1051f900b523ff81f48675317de0cae93d718cbb3068caf2dbd7ca58"
+    },
+    {
+      "case_id": "p10",
+      "source_type": "local",
+      "fixture_path": "eval/pilot/cases/p10.json",
+      "fixture_sha256": "ed3fa7a9be01053fe7b083199c0b025b1f03ec57d3d27022e64be4d7a32e3362"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://lab.test/go?redirect_url=https%3A%2F%2Fexample.com",
+    "header_entries": []
+  },
+  "response": {
+    "status_code": 302,
+    "header_entries": [{"name": "Location", "value": "https://example.com"}],
+    "body": ""
+  }
+}

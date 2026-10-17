@@ -1,0 +1,89 @@
+{
+  "schema_version": "SEC-EVAL-FAMILY-1.0",
+  "source_dataset": "pilot",
+  "pilot_lock_sha256": "5542583be338fddfd045882bbb679a0444250004e15abbd946aba01aa18704d5",
+  "review": {
+    "status": "approved",
+    "reviewer_id": "maintainer",
+    "reviewer_type": "human",
+    "reviewed_at": "2026-09-22T14:51:24Z"
+  },
+  "cases": [
+    {
+      "case_id": "p01",
+      "scenario_family_id": "xss-html-text-literal",
+      "rationale": "One query value is copied literally into an HTML text node; marker and tag spelling are cosmetic.",
+      "notable_mechanisms": ["single literal reflection", "HTML text node"],
+      "input_notes": [{"input_index": 0, "contexts": ["HTML_TEXT"], "role": "primary_reflected_input"}]
+    },
+    {
+      "case_id": "p02",
+      "scenario_family_id": "xss-html-attribute-quoted-literal",
+      "rationale": "One query value is copied literally inside a double-quoted HTML attribute; the quoted boundary distinguishes it from text-node reflection.",
+      "notable_mechanisms": ["single literal reflection", "double-quoted attribute value"],
+      "input_notes": [{"input_index": 0, "contexts": ["HTML_ATTRIBUTE"], "role": "primary_reflected_input"}]
+    },
+    {
+      "case_id": "p03",
+      "scenario_family_id": "xss-javascript-string-literal",
+      "rationale": "One query value is copied literally into a quoted JavaScript string, not an expression context.",
+      "notable_mechanisms": ["single literal reflection", "JavaScript string boundary"],
+      "input_notes": [{"input_index": 0, "contexts": ["JAVASCRIPT"], "role": "primary_reflected_input"}]
+    },
+    {
+      "case_id": "p04",
+      "scenario_family_id": "xss-url-href-literal",
+      "rationale": "One query value is copied literally into the value of a relative href URL.",
+      "notable_mechanisms": ["single literal reflection", "relative href URL value"],
+      "input_notes": [{"input_index": 0, "contexts": ["URL"], "role": "primary_reflected_input"}]
+    },
+    {
+      "case_id": "p05",
+      "scenario_family_id": "xss-html-text-entity-encode-ampersand",
+      "rationale": "A decoded ampersand in the query value appears as &amp; in HTML text. This alone does not test whether a tag-opening character is escaped; it has different security meaning from P06 despite the shared HTML entity encoding mechanism.",
+      "notable_mechanisms": ["HTML entity encoding", "ampersand encoded", "P05/P06 kept separate by security meaning"],
+      "input_notes": [{"input_index": 0, "contexts": ["HTML_TEXT"], "role": "primary_transformed_input"}]
+    },
+    {
+      "case_id": "p06",
+      "scenario_family_id": "xss-html-text-entity-encode-less-than",
+      "rationale": "A decoded less-than sign in the query value appears as &lt; in HTML text. Escaping this tag-opening character gives a different security interpretation from P05.",
+      "notable_mechanisms": ["HTML entity encoding", "less-than sign encoded", "P05/P06 kept separate by security meaning"],
+      "input_notes": [{"input_index": 0, "contexts": ["HTML_TEXT"], "role": "primary_transformed_input"}]
+    },
+    {
+      "case_id": "p07",
+      "scenario_family_id": "xss-partial-response-literal-unknown-context",
+      "rationale": "A query value appears literally in a partial text/plain response; the captured content does not establish an HTML/JS/URL sink.",
+      "notable_mechanisms": ["HTTP 206 partial capture", "unknown rendering context"],
+      "input_notes": [{"input_index": 0, "contexts": ["UNKNOWN"], "role": "primary_observed_input"}]
+    },
+    {
+      "case_id": "p08",
+      "scenario_family_id": "xss-no-reflection",
+      "rationale": "The saved HTML response contains a no-match message and no supported appearance of the query value; this is not proof that all other inputs are safe. The broad family ID requires mechanism-note review before admitting a main no-reflection case.",
+      "notable_mechanisms": ["no observed reflection", "no-match response"],
+      "input_notes": [{"input_index": 0, "contexts": [], "role": "unreflected_input"}]
+    },
+    {
+      "case_id": "p09",
+      "scenario_family_id": "xss-short-token-ambiguous-provenance-multi-input",
+      "rationale": "Query and header have the same one-character value; many incidental response matches have no attributable origin. The shared value and ambiguous causality define the case.",
+      "notable_mechanisms": ["two inputs share a one-character value", "many accidental-looking matches", "reflection provenance unresolved"],
+      "input_notes": [
+        {"input_index": 0, "contexts": ["HTML_TEXT", "URL", "UNKNOWN"], "role": "ambiguous_query_input"},
+        {"input_index": 1, "contexts": ["HTML_TEXT", "URL", "UNKNOWN"], "role": "ambiguous_header_input"}
+      ]
+    },
+    {
+      "case_id": "p10",
+      "scenario_family_id": "xss-multicontext-literal-with-noise",
+      "rationale": "The same query value appears literally in HTML text, a quoted attribute, a JavaScript string and a relative URL; a secondary header is unrelated noise.",
+      "notable_mechanisms": ["one value across four contexts", "secondary unreflected header", "no syntax-changing character in saved input"],
+      "input_notes": [
+        {"input_index": 0, "contexts": ["HTML_TEXT", "HTML_ATTRIBUTE", "JAVASCRIPT", "URL"], "role": "primary_multicontext_input"},
+        {"input_index": 1, "contexts": [], "role": "noise_input"}
+      ]
+    }
+  ]
+}

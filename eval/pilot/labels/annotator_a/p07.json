@@ -1,0 +1,37 @@
+{
+  "case_id": "p07",
+  "rubric_version": "EVAL-01-RUBRIC-0.1",
+  "fixture_sha256": "450ab3ad4ce35963819258b5195b7ec993023f7ceaffe508c75f2d8de066c793",
+  "draft_metadata": {
+    "prepared_by": "assistant",
+    "annotation_origin": "ai_assisted_human_review",
+    "independent_annotation": false,
+    "official_submission": false,
+    "prepared_at": "2026-09-21T17:49:10.253700+07:00",
+    "review_status": "accepted",
+    "reviewed_by": "maintainer (annotator_a)",
+    "reviewed_at": "2026-09-22T09:15:21.614840+07:00",
+    "review_time_basis": "confirmation_recorded_at; not an estimate of when file editing finished",
+    "review_source": "Maintainer review table and explicit P05/P06 acceptance in conversation on 2026-09-22",
+    "reviewer_type": "human",
+    "ai_assistance": true
+  },
+  "annotations": [
+    {
+      "input_index": 0,
+      "reflection_form": "literal",
+      "label_status": "labeled",
+      "final_label": "insufficient_evidence",
+      "reason": "Marker IMK_WEAK_07 xuất hiện nguyên văn, nhưng response có status 206, Content-Type text/plain và chỉ chứa Partial capture: cùng marker. Thiếu context đầy đủ để kết luận XSS candidate hoặc harmless. Không gán HTML_TEXT cho plain text khi fixture không cung cấp HTML context.",
+      "expected_context": "UNKNOWN",
+      "spans": [
+        {
+          "offset": 17,
+          "length": 11,
+          "provenance": "TRUE_REFLECTION",
+          "expected_context": "UNKNOWN"
+        }
+      ]
+    }
+  ]
+}

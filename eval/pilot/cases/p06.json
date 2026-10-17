@@ -1,0 +1,7 @@
+{
+  "case_id": "p06", "source_type": "local", "stage": "pilot",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://127.0.0.1:9000/?q=IMK%3CP06"},
+    "response": {"status_code": 200, "headers": {"Content-Type": "text/html"}, "body": "<html><body><p>IMK&lt;P06</p></body></html>"}
+  }
+}

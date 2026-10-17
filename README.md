@@ -5,32 +5,30 @@ Current version: **v0.0**. Chỉ bump version cho milestone lớn; thay đổi n
 **Bàn giao team:** [team_handoff.md](docs/team_handoff.md). Contract v0.0 được freeze tại
 [api_contract_v0.0.md](docs/api_contract_v0.0.md), có OpenAPI snapshot và test chống drift.
 
-**Trạng thái AI:** đã có OllamaClient độc lập, XssAnalysisInput/builder,
-XssAnalysisResult schema, XssPromptBuilder, strict source-grounded parser và
-XssFindingMapper. LLMAnalyzer đã ghép pipeline và có fake-client/API integration tests;
-runtime đã hỗ trợ `rule|mock|llm`. Luồng Burp → backend → Qwen đã được kiểm tra
-trên một Academy transaction thật, gồm cả lỗi khi Ollama tắt; đây chưa phải
-benchmark độ chính xác XSS. LLM mode hiện lọc/xếp hạng input phản chiếu trước
-Qwen bằng `CandidateSelector`; regression trên fixture Academy giữ `search=a`,
-loại header nhiễu và hoàn tất một model call. `EvidenceSelector` tiếp tục chọn
-tối đa 5 occurrence theo context và điểm deterministic; prompt, grounding và
-Finding dùng cùng tập được chọn. Fixture Academy đã qua Qwen thật với 5 evidence;
-Burp UI hiển thị Finding và vẫn phản hồi trong lúc model chạy khoảng 52 giây.
-Người tiếp quản đọc
-[AI integration](docs/ai_integration.md)
-để biết contract, cách chạy và phần còn thiếu.
+**Trạng thái AI:** runtime hỗ trợ `rule|mock|llm|llm_context`; mặc định vẫn là
+`rule`. Mode `llm_context` thử nghiệm đã nối Burp → FastAPI → Qwen local → Finding,
+nhưng literal reflection còn có false positive và chưa đo độ chính xác XSS.
+LLM-02 planner V1 đã có trong backend/eval để chọn test hypothesis có cấu trúc từ
+evidence LLM-01 đã ground; nó chưa chạy trong `/api/v1/analyze` hoặc Burp UI.
+Fingerprint công nghệ/version quan sát được đã đi vào packet Qwen `llm_context`
+dưới dạng hint giới hạn và hiển thị trong tab Technology của từng job Burp.
+Mode `llm` cũ vẫn được bộ eval sử dụng. Xem [AI integration](docs/ai_integration.md)
+để biết luồng hiện tại, điểm vào code và cách kiểm tra.
 
 `docs/` lưu hướng dẫn chung và trạng thái đã chốt. `plan/` lưu kế hoạch, báo cáo hoàn
 thành và kết quả recheck từng bước ở máy local; không publish lên GitHub.
 
 Extension points đã có: `LLMClient`, `Retriever`, `LLMAnalyzer`, `RAGAnalyzer`.
 LLMAnalyzer đã implement và có runtime mode `llm`; RAGAnalyzer vẫn là skeleton
-`NotImplementedError`. Mode mặc định `rule` không cần model, vector DB hoặc API key.
-Member 2 giữ AI/LLM, Member 3 implement RAG/data; maintainer giữ integration và shared contract.
+`NotImplementedError` và **không thuộc luồng XSS chính**. Mode mặc định `rule` không cần
+model, vector DB hoặc API key. Hướng mới: module Injection/XSS (maintainer) dùng system
+prompt + đánh giá của LLM, không retrieval; **RAG được hai thành viên còn lại áp dụng
+vào module `Authentication` và `Authorization`**. Bug kế tiếp sau XSS trong module
+Injection là **SQLi**. Quyết định: [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
 
-Chọn một/nhiều request trong HTTP History → right-click → **Send to Infinite Monkey** → backend → kết quả trong tab **Infinite Monkey**. Không tự phân tích traffic.
+Chọn đúng một request trong Proxy → HTTP History, hoặc right-click trong Request/Response viewer của item đó → **Send to Infinite Monkey** → `/api/v1/triage` → xem Bug Boundary → bấm **Run Security Test...** và chọn XSS → `/api/v1/analyze` → kết quả trong tab **Infinite Monkey**. Nếu triage không gợi ý mạnh XSS, cần xác nhận chạy thủ công. Không tự phân tích traffic và không gửi hàng loạt khi multi-select.
 
-Backend mặc định dùng RuleAnalyzer (5 rule baseline); có thể chọn MockAnalyzer qua ANALYZER_MODE=mock. Menu chỉ enqueue; extraction/network chạy worker, UI cập nhật EDT. Bảng job hiển thị Method / URL / Status / Findings. Mỗi lần gửi có ID riêng: Queued → Analyzing → Completed hoặc Failed. Chọn job để xem danh sách finding và chi tiết; Completed với 0 finding là kết quả hợp lệ.
+Backend mặc định dùng RuleAnalyzer (5 rule baseline); có thể chọn MockAnalyzer qua ANALYZER_MODE=mock. Menu chỉ enqueue; extraction/network chạy worker, UI cập nhật EDT. Bảng job hiển thị Method / URL / Status / Findings. Mỗi lần gửi có ID riêng: Queued → Triage Running → Waiting Confirmation → XSS Analyzing → Completed, hoặc trạng thái lỗi riêng của triage/XSS để Retry. Chọn job để xem Request, Response, Technology, Bug Boundary và kết quả XSS. `Clear` xóa job đang chọn khỏi bảng và hủy task Java của job đó; chuột phải vào dòng rồi chọn `Delete selected` cũng làm vậy. `Clear History` hỏi xác nhận rồi xóa mọi job trong bộ nhớ và hủy các task tương ứng. Request chưa có response vẫn được triage nhưng nút chạy test bị tắt; `/analyze` vẫn yêu cầu response. Completed với 0 finding vẫn hợp lệ. Chi tiết contract: [Bug Boundary](docs/bug_boundary.md).
 
 **Injection slice:** đã có `HttpNormalizer` → `InjectionFeatureExtractor` →
 `ReflectionContextClassifier`, giữ duplicate/location và hiển thị context reflection
@@ -49,12 +47,13 @@ backend/
     services/analysis_service.py
     services/http_normalizer.py    # query/form/JSON/cookie/header/path
     features/                      # literal reflection + lexical context
-    infrastructure/analyzers/      # mock, rule; llm/rag placeholders
-    infrastructure/llm/            # member AI implements adapter here
-    infrastructure/vectorstore/    # member RAG implements retriever here
-    prompts/
+    infrastructure/analyzers/      # rule, mock, llm, llm_context; RAG skeleton
+    infrastructure/llm/            # Ollama adapter hiện có
+    observation/                    # request/response observation
+    classification/                 # input semantics + bug candidates
+    correlation/                    # response reflection + context
+    prompts/                        # prompt cho hai mode LLM
     parsers/                        # strict JSON/schema/source grounding
-    rag/                           # ingestion/data pipeline placeholder
   tests/
   requirements.txt
 burp-extension/
@@ -76,9 +75,14 @@ docs/
   contracts/analyze-v0.0.openapi.json
 ```
 
+RAG phục vụ module `Authentication`/`Authorization`, không nằm trong luồng XSS chính.
+Khi triển khai, tạo `backend/app/infrastructure/vectorstore/` và
+`backend/app/rag/` theo `INFINITE_MONKEY_RULES.md`. Hiện hai thư mục này chưa có
+code nên không giữ thư mục rỗng trong repo.
+
 ## 1. Chạy backend
 
-Yêu cầu Python **3.12**, Java **JDK 21+** để build. Extension compile với Java release 21, Montoya API **2025.2**. Cần Burp hỗ trợ API này và chạy trên Java 21+; việc load trên bản Burp cụ thể cần kiểm tra theo bước 5.
+Yêu cầu Python **3.12**, Java **JDK 21+** để build. Extension compile với Java release 21 hoặc 24, Montoya API **2025.2**. Cần Burp hỗ trợ API này và chạy trên Java 21+; việc load trên bản Burp cụ thể cần kiểm tra theo bước 5.
 
 PowerShell, từ thư mục gốc `do_an`:
 
@@ -169,10 +173,10 @@ Test này dùng Java `AiHttpClient` thật và cùng fixture với Python tests,
 3. Unload bản extension cũ để listener cũ ngừng hoạt động. Load `infinite-monkey-0.0.jar` tại **Extensions → Installed → Add → Java**.
 4. Dùng browser của Burp, Intercept off, truy cập `http://127.0.0.1:9000/transaction.json`. Chỉ duyệt web phải **không** tạo finding hay gọi backend.
 5. Vào **Proxy → HTTP History**, chọn dòng vừa có response → right-click → **Send to Infinite Monkey** (có thể nằm trong submenu Extensions tùy Burp).
-6. Mở tab **Infinite Monkey**: thấy job chuyển Queued → Analyzing → Completed; chọn job để xem kết quả. Click hàng để xem evidence và chi tiết. Output cũng ghi số finding.
-7. Chọn ba dòng có response bằng Ctrl/Shift, gửi cùng lúc: nhận ba job riêng, mỗi job có số finding của nó. Backend vẫn nhận ba POST riêng.
-8. Tắt backend và gửi lại một dòng: thấy status lỗi/Errors, UI vẫn thao tác được. Bật lại backend, chủ động gửi lại để có kết quả; refresh trang không tự chạy analysis.
-9. Dòng chưa có response/body quá giới hạn chuyển Failed. Queue đầy báo số rejected, không tự retry. Unload đóng worker/client và ngăn UI update tiếp.
+6. Mở tab **Infinite Monkey**: thấy job chuyển Queued → Triage Running → Waiting Confirmation. Chọn job, mở **Bug Boundary** để xem review hints và backend analyzer mode. Chưa có `/analyze` call ở bước này.
+7. Bấm **Run Security Test...**, chọn XSS trong **Choose a Security Test** rồi bấm **Run Selected Test**. Các family chưa hỗ trợ chỉ hiển thị trạng thái và không thể chọn. Nếu Bug Boundary không gợi ý mạnh XSS, xác nhận chạy thủ công. Job chuyển XSS Analyzing → Completed; chọn finding để xem evidence. Nếu lỗi, dùng Retry XSS trên cùng job.
+8. Chọn nhiều dòng HTTP History rồi mở context menu: Infinite Monkey không gửi hàng loạt; phải chọn đúng một item. Tắt backend rồi gửi một item: Triage Failed; bật lại backend và bấm Retry Triage. UI vẫn phản hồi.
+9. Dòng chưa có response vẫn triage được nhưng không bật nút XSS. Body quá giới hạn chuyển Triage Failed. Queue đầy báo rejected. Unload đóng worker/client và ngăn UI update tiếp.
 
 Không ghi URL đầy đủ, raw request/response hoặc evidence vào log, vì query string cũng có thể chứa token. URL vẫn được gửi trong DTO và trả về ở evidence theo contract của plan.
 
@@ -193,9 +197,11 @@ v0.0 không dùng host allowlist hoặc scope guard; thao tác gửi thủ công
 Từ thư mục gốc:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest backend/tests -q
-.\.venv\Scripts\python.exe -m ruff check backend
-.\.venv\Scripts\python.exe -m ruff format --check backend
+Push-Location backend
+..\.venv\Scripts\python.exe -m pytest tests -q
+..\.venv\Scripts\python.exe -m ruff check .
+..\.venv\Scripts\python.exe -m ruff format --check .
+Pop-Location
 ```
 
 Từ `burp-extension/`:
@@ -235,6 +241,6 @@ Mặc định `ANALYZER_MODE=rule`. Có thể chọn `mock` hoặc `llm` trướ
 
 JSON không bị gán lỗi thiếu CSP theo rule HTML này. CSP meta, tính hiệu quả của policy, encoding safety và script execution chưa được xác minh. Context chỉ là lexical hint; chi tiết: [injection slice](docs/injection_slice.md).
 
-Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Completed với Findings=0. Lịch sử ở bộ nhớ, giữ khoảng 1000 job và ưu tiên giữ job chưa kết thúc; unload mất lịch sử.
+Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Completed với Findings=0. Lịch sử ở bộ nhớ, giữ khoảng 1000 job và ưu tiên giữ job chưa kết thúc; `Clear History` xóa history của extension, unload cũng làm mất history. Các job đang chạy có thể hoàn tất ở worker sau khi xóa nhưng không được thêm lại vào bảng.
 
 Test Java ↔ backend thật mặc định kỳ vọng rule mode. Nếu chạy mock, thêm `"-Dbackend.mode=mock"` bên cạnh `"-Dbackend.integration=true"`.

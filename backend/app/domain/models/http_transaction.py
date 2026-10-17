@@ -20,6 +20,10 @@ class HttpResponseData(BaseModel):
     headers: dict[str, str] = Field(default_factory=dict)
     header_entries: list[HeaderEntry] | None = None
     body: str | None = None
+    response_time_ms: int | None = Field(default=None, ge=0)
+    time_to_first_byte_ms: int | None = Field(default=None, ge=0)
+    request_sent_at: str | None = None
+    response_time_source: str | None = None
 
 
 class HttpTransaction(BaseModel):

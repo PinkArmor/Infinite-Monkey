@@ -28,7 +28,7 @@ class NormalizedHttpTransaction:
     method: str
     url: str
     inputs: list[NormalizedInput]
-    response_status: int
+    response_status: int | None
     response_headers: list[HeaderEntry]
     response_body: str
     content_type: str

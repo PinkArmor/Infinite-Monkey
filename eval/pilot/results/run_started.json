@@ -1,0 +1,19 @@
+{
+  "started_at": "2026-09-22T02:36:12.699815+00:00",
+  "annotation_method": "ai_assisted_human_review",
+  "ground_truth_sha256": "5542583be338fddfd045882bbb679a0444250004e15abbd946aba01aa18704d5",
+  "baseline_manifest_sha256": "3622f5da340755bcaf028f44c6e0cc459c1e8685637926f3a4c5643bd1245083",
+  "evaluation_code_sha256": "d08e79852067506fd85715595cd6ba6bf6af4a608ae4008c648102f034139a11",
+  "case_ids": [
+    "p01",
+    "p02",
+    "p03",
+    "p04",
+    "p05",
+    "p06",
+    "p07",
+    "p08",
+    "p09",
+    "p10"
+  ]
+}

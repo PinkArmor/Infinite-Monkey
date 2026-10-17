@@ -1,87 +1,99 @@
 {
-  "openapi": "3.1.0",
-  "info": {
-    "title": "Infinite Monkey Backend",
-    "version": "0.0"
-  },
-  "paths": {
-    "/api/v1/analyze": {
-      "post": {
-        "summary": "Analyze",
-        "operationId": "analyze_api_v1_analyze_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/HttpTransaction"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AnalyzeResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Unprocessable Entity",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  },
   "components": {
     "schemas": {
+      "AnalysisScope": {
+        "additionalProperties": false,
+        "properties": {
+          "analyzed_candidates": {
+            "minimum": 0.0,
+            "title": "Analyzed Candidates",
+            "type": "integer"
+          },
+          "eligible_candidates": {
+            "minimum": 0.0,
+            "title": "Eligible Candidates",
+            "type": "integer"
+          },
+          "omitted_candidates": {
+            "minimum": 0.0,
+            "title": "Omitted Candidates",
+            "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "const": "MODEL_CALL_BUDGET",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eligible_candidates",
+          "analyzed_candidates",
+          "omitted_candidates",
+          "truncated"
+        ],
+        "title": "AnalysisScope",
+        "type": "object"
+      },
       "AnalyzeResponse": {
         "properties": {
-          "status": {
-            "type": "string",
-            "const": "success",
-            "title": "Status",
-            "default": "success"
+          "analysis_scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "findings": {
             "items": {
               "$ref": "#/components/schemas/Finding"
             },
-            "type": "array",
-            "title": "Findings"
+            "title": "Findings",
+            "type": "array"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          },
+          "technologies": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TechnologyHint"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technologies"
           }
         },
-        "type": "object",
         "required": [
           "findings"
         ],
-        "title": "AnalyzeResponse"
+        "title": "AnalyzeResponse",
+        "type": "object"
       },
       "ErrorDetail": {
         "properties": {
           "code": {
-            "type": "string",
             "enum": [
               "INVALID_HTTP_TRANSACTION",
               "ANALYSIS_FAILED",
@@ -98,61 +110,64 @@
               "OUTPUT_GROUNDING_FAILED",
               "ANALYSIS_LIMIT_EXCEEDED"
             ],
-            "title": "Code"
+            "title": "Code",
+            "type": "string"
           },
           "message": {
-            "type": "string",
-            "title": "Message"
+            "title": "Message",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "code",
           "message"
         ],
-        "title": "ErrorDetail"
+        "title": "ErrorDetail",
+        "type": "object"
       },
       "ErrorResponse": {
         "properties": {
-          "status": {
-            "type": "string",
-            "const": "error",
-            "title": "Status",
-            "default": "error"
-          },
           "error": {
             "$ref": "#/components/schemas/ErrorDetail"
+          },
+          "status": {
+            "const": "error",
+            "default": "error",
+            "title": "Status",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "error"
         ],
-        "title": "ErrorResponse"
+        "title": "ErrorResponse",
+        "type": "object"
       },
       "Evidence": {
         "properties": {
-          "location": {
-            "type": "string",
-            "title": "Location"
-          },
           "description": {
-            "type": "string",
-            "title": "Description"
+            "title": "Description",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "location",
           "description"
         ],
-        "title": "Evidence"
+        "title": "Evidence",
+        "type": "object"
       },
       "Finding": {
         "properties": {
-          "weakness": {
-            "type": "string",
-            "title": "Weakness"
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
           },
           "cwe": {
             "anyOf": [
@@ -165,32 +180,29 @@
             ],
             "title": "Cwe"
           },
-          "severity": {
-            "$ref": "#/components/schemas/Severity"
-          },
-          "confidence": {
-            "type": "number",
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Confidence"
-          },
           "evidence": {
             "items": {
               "$ref": "#/components/schemas/Evidence"
             },
-            "type": "array",
-            "title": "Evidence"
+            "title": "Evidence",
+            "type": "array"
           },
           "explanation": {
-            "type": "string",
-            "title": "Explanation"
+            "title": "Explanation",
+            "type": "string"
           },
           "recommendation": {
-            "type": "string",
-            "title": "Recommendation"
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "weakness": {
+            "title": "Weakness",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "weakness",
           "severity",
@@ -198,44 +210,39 @@
           "explanation",
           "recommendation"
         ],
-        "title": "Finding"
+        "title": "Finding",
+        "type": "object"
       },
       "HeaderEntry": {
         "properties": {
           "name": {
-            "type": "string",
-            "title": "Name"
+            "title": "Name",
+            "type": "string"
           },
           "value": {
-            "type": "string",
-            "title": "Value"
+            "title": "Value",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "name",
           "value"
         ],
-        "title": "HeaderEntry"
+        "title": "HeaderEntry",
+        "type": "object"
       },
       "HttpRequestData": {
         "properties": {
-          "method": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Method"
-          },
-          "url": {
-            "type": "string",
-            "minLength": 1,
-            "title": "Url"
-          },
-          "headers": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Headers"
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
           },
           "header_entries": {
             "anyOf": [
@@ -251,46 +258,50 @@
             ],
             "title": "Header Entries"
           },
-          "body": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Body"
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "object"
+          },
+          "method": {
+            "minLength": 1,
+            "title": "Method",
+            "type": "string"
           },
           "parameters": {
             "additionalProperties": {
               "type": "string"
             },
-            "type": "object",
-            "title": "Parameters"
+            "title": "Parameters",
+            "type": "object"
+          },
+          "url": {
+            "minLength": 1,
+            "title": "Url",
+            "type": "string"
           }
         },
-        "type": "object",
         "required": [
           "method",
           "url"
         ],
-        "title": "HttpRequestData"
+        "title": "HttpRequestData",
+        "type": "object"
       },
       "HttpResponseData": {
         "properties": {
-          "status_code": {
-            "type": "integer",
-            "maximum": 599.0,
-            "minimum": 100.0,
-            "title": "Status Code"
-          },
-          "headers": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Headers"
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
           },
           "header_entries": {
             "anyOf": [
@@ -306,23 +317,25 @@
             ],
             "title": "Header Entries"
           },
-          "body": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Body"
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "object"
+          },
+          "status_code": {
+            "maximum": 599.0,
+            "minimum": 100.0,
+            "title": "Status Code",
+            "type": "integer"
           }
         },
-        "type": "object",
         "required": [
           "status_code"
         ],
-        "title": "HttpResponseData"
+        "title": "HttpResponseData",
+        "type": "object"
       },
       "HttpTransaction": {
         "properties": {
@@ -333,15 +346,14 @@
             "$ref": "#/components/schemas/HttpResponseData"
           }
         },
-        "type": "object",
         "required": [
           "request",
           "response"
         ],
-        "title": "HttpTransaction"
+        "title": "HttpTransaction",
+        "type": "object"
       },
       "Severity": {
-        "type": "string",
         "enum": [
           "info",
           "low",
@@ -349,7 +361,124 @@
           "high",
           "critical"
         ],
-        "title": "Severity"
+        "title": "Severity",
+        "type": "string"
+      },
+      "TechnologyHint": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "string"
+          },
+          "evidence_rule_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Rule Ids",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "technology": {
+            "title": "Technology",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "version_evidence_rule_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Version Evidence Rule Ids",
+            "type": "array"
+          },
+          "version_state": {
+            "title": "Version State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "technology",
+          "category",
+          "confidence",
+          "version",
+          "version_state",
+          "source",
+          "evidence_rule_ids",
+          "version_evidence_rule_ids"
+        ],
+        "title": "TechnologyHint",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Infinite Monkey Backend",
+    "version": "0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/analyze": {
+      "post": {
+        "operationId": "analyze_api_v1_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpTransaction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyzeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Analyze"
       }
     }
   }

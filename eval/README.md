@@ -1,77 +1,78 @@
-# EVAL-01 evaluation infrastructure
+# EVAL-01: passive reflected-XSS evaluation
 
-This package evaluates saved, selected HTTP transactions against the frozen
-production reflected-XSS analyzer. It does not browse, probe, or send requests
-to a target. The complete design and acceptance rules are in
-`../plan/eval_01_xss_evaluation_baseline.md` (local-only plan).
+The production baseline is commit `c24788c66971d25054d4966328792f74bf970875`.
+The Burp UI Exit Gate passed on 2026-09-18. Ten local pilot fixtures, rubric
+`EVAL-01-RUBRIC-0.1`, a fixture hash manifest, blind-state guard, and a guarded
+pilot runner are prepared. **The canonical pilot completed on 2026-09-22;
+no main Qwen run has occurred.** There are 10 case attempts, 7 Qwen calls,
+6 valid outputs, one grounding failure (P02) and a classification mismatch
+(P10). See [canonical pilot results](pilot/results/README.md). The
+runtime baseline manifest remains local at `../plan/eval_01_baseline_manifest.json`.
 
-Current state: schemas, guarded single-case replay, and aggregate metrics are
-available. **No pilot or main benchmark has been run.** The fresh Burp UI Exit
-Gate passed on 2026-09-18. Pilot execution still requires a reviewed baseline
-checkpoint commit and its runtime manifest.
-The tracked [draft rubric](rubric/README.md) explains the annotation rules;
-the local plan records the full Q1–Q25 design discussion.
+As of 2026-09-22, the maintainer has reviewed and accepted assistant-prepared
+labels for all 12 inputs across the ten cases. These are consolidated in
+[annotator_a](pilot/labels/annotator_a/README.md) with explicit assisted
+provenance. Review, ground-truth locking and the first pilot execution are complete.
+The runner now supports both `independent_ab` and `ai_assisted_human_review`.
+This pilot selects the assisted protocol; it does not measure inter-human or
+independent inter-annotator agreement. A common ground-truth lock seals the
+accepted annotation sources before either method can run.
 
-Layout:
+The pilot contains controlled saved transactions. It does not browse targets,
+send probes, or confirm exploitability. The preferred two sanitized Academy
+cases were deferred because a second suitable capture is not available; this
+limits pilot representativeness. Academy transaction bodies belong in ignored
+`academy/fixtures/` or local `plan/`, never tracked here.
 
-- `pilot/`: 8–10 rubric-calibration cases, excluded from final scores.
-- `local/cases/`: controlled synthetic transactions and annotations.
-- `main/`: final case references/annotations after rubric freeze.
-- `academy/metadata/`: non-sensitive metadata and SHA-256 only. Academy
-  transaction bodies belong in ignored `academy/fixtures/`.
-- `rubric/`: locked labeling instructions once pilot is complete.
-- `schemas/`, `harness/`, `metrics.py`: evaluation-only code.
-- `reports/`: run artifacts and summary reports.
+Read [the rubric](rubric/README.md) and [annotation handoff](pilot/ANNOTATION.md)
+before labeling. Under the independent protocol, A/B label separately and the
+maintainer adjudicates before Qwen output. Under the assisted protocol, the
+maintainer explicitly reviews and accepts the AI-assisted annotations. A response match alone
+does not prove that an input caused it. Each normalized input needs a label;
+unknown ground truth uses `label_status: unknown`, `final_label: null`, and a
+reason. Unknown is dataset metadata, not a fourth model class.
 
-Keep a `CaseFixture` JSON (saved `HttpTransaction`) separate from a
-`CaseAnnotations` JSON (locked adjudicated labels). The harness assembles them
-only when replaying. Annotation files must cover **every normalized input**.
-The `input_index` is the position returned by the
-production `HttpNormalizer`, not the query-string position. For Academy cases,
-`sanitized_sha256` hashes canonical UTF-8 JSON of the *sanitized transaction*
-(`transaction_digest` in `harness/runner.py`); original raw traffic is never
-hashed into the report. An unknown classification is `final_label: null` with
-`label_locked_at` set, not a fifth model label. Each selected span without a
-ground-truth provenance label remains `UNKNOWN` and is excluded from evidence
-precision while counted in the unknown rate.
+The pilot manifest pins SHA-256 hashes of fixture file bytes. Its public fields
+do not contain the fixture design intent. Case annotations must reference the
+same fixture hash. The guard checks hashes, case count, every normalized input,
+response span bounds, rubric version, protocol-specific review metadata,
+timezone-aware timestamps, absence of model output fields, and an empty results
+directory. `pilot/ground_truth.lock.json` seals the manifest, rubric, fixtures
+and source label bytes, so later edits fail the gate.
 
-Only after UI Exit Gate and checkpoint commit, create a manifest with
-`ui_exit_gate_passed: true`, the reviewed `checkpoint_commit`, the frozen
-baseline `rubric_version`, branch, `model`, Ollama endpoint/timeout/version, Burp caller
-timeout, machine summary, and `recorded_at`. The guard also requires
-`rubric_frozen: true` for a main benchmark case (pilot uses the draft rubric) and
-checks the production source tree against that commit and rejects untracked
-production code. The manifest is a human-reviewed acceptance record; merely
-setting its boolean does not constitute a real UI check.
-
-From the repository root in PowerShell, for a reviewed case:
+From the repo root in PowerShell:
 
 ```powershell
 $env:PYTHONPATH = "backend;."
-.\.venv\Scripts\python.exe -m eval.harness.run --manifest eval/baseline.json --fixture eval/local/cases/example.json --annotations eval/local/labels/example.json --output eval/reports/example.attempt1.json
+.\.venv\Scripts\python.exe -m eval.pilot.blind
+.\.venv\Scripts\python.exe -m eval.pilot.blind --lock
+.\.venv\Scripts\python.exe -m eval.pilot.blind --require-locked
 ```
 
-The command uses the production FastAPI route in process and the configured
-local Ollama client. It never reads the target URL over the network. The
-result file is created exclusively (`x` mode) so an attempt cannot be silently
-overwritten. It records only safe counts, labels, offsets, contexts, and
-timings; no request body, model text, or response body is serialized. The
-evaluation wrappers delegate to the original client/parser and restore the
-analyzer afterward. Case annotations and fixtures remain read-only.
-
-The benchmark protocol, cold/warm separation, annotation adjudication and
-final report are **not** automated by this single-case runner. Do not call
-EVAL-01 complete merely because the harness works.
-
-After all main cases have immutable attempt artifacts, aggregate them without
-calling the model again:
+Run `--lock` only once after the selected protocol's reviews are complete.
+After `--require-locked` passes and local Ollama has the baseline model/config,
+run one canonical attempt per case:
 
 ```powershell
 $env:PYTHONPATH = "backend;."
-.\.venv\Scripts\python.exe -m eval.harness.report --case-result eval/reports/case1.attempt1.json --case-result eval/reports/case2.attempt1.json --output eval/reports/summary.json
+$env:LLM_BASE_URL = "http://127.0.0.1:11434"
+$env:LLM_MODEL = "qwen3.5:2b"
+$env:LLM_TIMEOUT_SECONDS = "120"
+.\.venv\Scripts\python.exe -m eval.pilot.run_pilot
 ```
 
-The aggregator rejects pilot cases, duplicate case IDs, and mixed production,
-rubric, or harness versions. A class with fewer than five model-call cases is
-marked ineligible for a three-class headline metric. Check the denominators
-and limitations before interpreting any score.
+The runner calls the production FastAPI composition in process. It writes
+results with exclusive create mode, never overwrites an attempt, and records
+only safe counts, labels, offsets, contexts, and timings. It does not serialize
+request or response bodies, model text, or prompts. A timeout, malformed output,
+schema rejection, or grounding failure remains the canonical first attempt.
+Run and attempt reservations are written before model execution; an interrupted
+or completed run blocks an automatic restart. Never delete these files to retry
+for a better result. After model execution begins, the pre-run guard intentionally
+rejects the populated results directory. Results record the annotation method
+and ground-truth lock digest as well as the runtime and evaluation-code digests.
+
+`schemas/`, `harness/`, and `metrics.py` support the later main benchmark.
+The main rubric and dataset are not frozen. The report aggregator refuses pilot
+cases, duplicate IDs, or mixed baselines. A class with fewer than five
+model-call cases cannot support a three-class headline metric.

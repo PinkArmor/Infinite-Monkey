@@ -12,7 +12,7 @@ See [AI integration](docs/ai_integration.md) for the current AI boundary.
 
 ## Product boundary
 
-Infinite Monkey is a user-driven Burp extension. A user selects one or more entries
+Infinite Monkey is a user-driven Burp extension. A user selects one entry
 in HTTP History, right-clicks **Send to Infinite Monkey**, and explicitly submits the
 selected request/response to the local backend. The extension does not analyze every
 history entry automatically and does not send probes in v0.0.
@@ -26,8 +26,8 @@ HTTP History → context menu → AnalysisJob (Java)
 The backend currently uses a deterministic passive `RuleAnalyzer`; `MockAnalyzer` is
 retained for transport tests. The Ollama adapter, AI input/output models, XSS prompt
 builder, strict source-grounded parser, and Finding mapper exist, but no LLM analysis is
-enabled by default. `LLMAnalyzer` composes those parts, is tested through FastAPI with a
-fake client, and can be selected with `ANALYZER_MODE=llm`. One live Burp/Qwen Academy
+enabled by default. `LLMAnalyzer` is the earlier `llm` baseline; the newer candidate-scoped
+XSS pipeline is selected with `ANALYZER_MODE=llm_context`. One live Burp/Qwen Academy
 transaction and the Ollama-off error path have passed technical acceptance. This does
 not establish XSS detection accuracy. RAG, vector database, database, report exporter and automatic exploit generation
 are not implemented.
@@ -51,10 +51,8 @@ backend/app/
   features/                      # injection reflection and lexical context
   infrastructure/analyzers/       # mock, rule, implemented LLM, RAG placeholder
   infrastructure/llm/             # Ollama transport and configuration
-  infrastructure/vectorstore/    # future retrieval adapters
   prompts/                        # reflected-XSS prompt construction
   parsers/                        # JSON/schema/source-grounding boundary
-  rag/                            # future ingestion/data pipeline
 backend/tests/
 burp-extension/src/main/java/
   extension/                       # Montoya bootstrap and lifecycle
@@ -129,27 +127,44 @@ or field name in one branch only.
    grounding, and public Finding must use the same selected set.
 4. Preserve the preflight model-call limit and fake-client failure/grounding tests.
 
-### RAG/data member
+### Authentication and Authorization members (RAG scope)
 
-1. Implement `Retriever.retrieve(query: str, top_k: int = 5) -> list[str]` in `backend/app/infrastructure/vectorstore/`.
-2. Put ingestion, chunking, and corpus code under `backend/app/rag/`.
-3. Complete `RAGAnalyzer`, injecting both `LLMClient` and `Retriever`.
+The two remaining members own the **Authentication** and **Authorization** modules.
+Following `plan/plan1.md`: **Member 2 — Authorization/BFLA** (HTTP method/parameter
+manipulation, Maker-Checker bypass) and **Member 3 — Authentication** (JWT, OTP/MFA,
+login-step skipping).
+
+The Injection/XSS module (maintainer) does **not** use retrieval; it drives the local
+model with a system prompt and evaluates the constrained output. RAG belongs to these
+two modules, which apply it (corpus, ingestion, chunking, retrieval):
+
+1. Create `backend/app/infrastructure/vectorstore/` and implement `Retriever.retrieve(query: str, top_k: int = 5) -> list[str]` there.
+2. Create `backend/app/rag/` for ingestion, chunking, and corpus code.
+3. Complete `RAGAnalyzer`, injecting both `LLMClient` and `Retriever`, when a module needs it.
 4. Test top-k, empty retrieval, malformed documents, and retrieval failures.
 
-RAGAnalyzer deliberately raises `NotImplementedError` and is not enabled. At v0.0
-`ANALYZER_MODE` accepts `rule`, `mock`, or `llm`. Neither member should modify
-the router, Java DTOs, or `/api/v1/analyze` to fit a provider-specific response.
+RAGAnalyzer deliberately raises `NotImplementedError` and is not enabled; there is no
+runtime RAG mode. Authentication and Authorization are `future` in the Bug Boundary
+catalog. Neither member should modify the router, Java DTOs, or `/api/v1/analyze` to fit a
+provider-specific response. The next injection family after XSS is **SQLi**. See
+[ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
+
+At v0.0 `ANALYZER_MODE` accepts `rule`, `mock`, `llm`, or `llm_context`.
 
 ## Java extension responsibilities
 
-`InfiniteMonkeyContextMenu` receives the exact selection, including multi-select.
-`AnalysisSubmissionService` creates a UUID `AnalysisJob` for each pair and updates
+`InfiniteMonkeyContextMenu` accepts exactly one Proxy HTTP History pair, including
+right-clicks in its Request/Response viewer. Multi-select does not submit.
+`AnalysisSubmissionService` creates a UUID `AnalysisJob` for the pair and updates
 `QUEUED → ANALYZING → COMPLETED|FAILED`. Queue-full, missing-response, body-limit,
 timeout, transport, and invalid-response conditions belong to that job and must not
 freeze or crash Burp.
 
 `InfiniteMonkeyTab` displays Method, URL, Status, Findings, then the selected job's
-finding list and detail. `Completed` with zero findings is valid and must say so.
+Request/Response viewers, finding list and detail. `Clear` resets the current view;
+`Clear History` confirms and deletes all in-memory jobs. A request without a captured
+response stays visible but cannot be sent to the current backend contract and is Failed.
+`Completed` with zero findings is valid and must say so.
 The table is in-memory and bounded. Unload stops the worker, closes the client,
 deregisters the menu/tab, and prevents later UI updates.
 
@@ -175,9 +190,11 @@ Python: 3.12. Java: JDK 21+. Montoya API: 2025.2. Maven is supplied by
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m pytest backend/tests -q
-.\.venv\Scripts\python.exe -m ruff check backend
-.\.venv\Scripts\python.exe -m ruff format --check backend
+Push-Location backend
+..\.venv\Scripts\python.exe -m pytest tests -q
+..\.venv\Scripts\python.exe -m ruff check .
+..\.venv\Scripts\python.exe -m ruff format --check .
+Pop-Location
 cd burp-extension
 .\mvnw.cmd spotless:check package
 ```
@@ -185,8 +202,9 @@ cd burp-extension
 Run with `ANALYZER_MODE=rule` (default), `mock`, or `llm`; `.env` is not loaded automatically.
 The llm mode reads `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_TIMEOUT_SECONDS` at startup.
 The Burp JAR is `target/infinite-monkey-0.0.jar`. Manual Burp smoke testing is
-required before tagging: right-click creates a row, multi-select creates independent
-jobs, offline backend produces Failed, zero findings render clearly, and Burp remains
+required before tagging: right-click in History or its message viewers creates one row,
+multi-select creates none, Clear and Clear History have distinct behavior, offline
+backend produces Failed, zero findings render clearly, and Burp remains
 responsive.
 
 ## Changes requiring team review

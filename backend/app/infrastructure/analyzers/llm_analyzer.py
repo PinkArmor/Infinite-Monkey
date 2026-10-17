@@ -5,6 +5,7 @@ from app.domain.interfaces.analyzer import Analyzer
 from app.domain.interfaces.llm_client import ConstrainedLLMClient, LLMClient
 from app.domain.models.finding import Finding
 from app.domain.models.http_transaction import HttpTransaction
+from app.domain.models.xss_analysis_input import XssAnalysisInput
 from app.domain.models.xss_analysis_result import XssAnalysisResult
 from app.features.candidate_selector import CandidateSelector
 from app.features.evidence_selector import EvidenceSelector
@@ -24,28 +25,39 @@ class LLMAnalysisLimitError(RuntimeError):
     """The transaction would require more model calls than this analyzer allows."""
 
 
-def _schema_for_truncated_reflections() -> dict:
-    """Constrain only conclusions already ruled out by incomplete source coverage."""
+def _schema_for_analysis_input(analysis_input: XssAnalysisInput) -> dict:
+    """Constrain citations to excerpts supplied for this selected input."""
     schema = deepcopy(XssAnalysisResult.model_json_schema())
     properties = schema["properties"]
-    properties["classification"] = {"type": "string", "const": "insufficient_evidence"}
-    for name in ("xss_type", "parameter", "context"):
-        properties[name] = {"type": "null"}
-    properties["evidence"] = {
-        "type": "array",
-        "items": {"type": "string"},
-        "maxItems": 0,
-    }
-    return schema
-
-
-def _schema_for_sampled_reflections() -> dict:
-    """Allow evidence-backed suspicion but not a negative sampled verdict."""
-    schema = deepcopy(XssAnalysisResult.model_json_schema())
-    schema["properties"]["classification"] = {
-        "type": "string",
-        "enum": ["reflected_xss_candidate", "insufficient_evidence"],
-    }
+    excerpts = list(
+        dict.fromkeys(item.excerpt for item in analysis_input.reflection.locations)
+    )
+    if excerpts:
+        properties["evidence"]["items"] = {
+            "type": "string",
+            "enum": excerpts,
+        }
+        properties["evidence"]["maxItems"] = len(excerpts)
+    else:
+        properties["evidence"]["maxItems"] = 0
+    if analysis_input.reflection.truncated or (
+        analysis_input.reflection.locations
+        and all(
+            item.context == "UNKNOWN" for item in analysis_input.reflection.locations
+        )
+    ):
+        properties["classification"] = {
+            "type": "string",
+            "const": "insufficient_evidence",
+        }
+        for name in ("xss_type", "parameter", "context"):
+            properties[name] = {"type": "null"}
+        properties["evidence"]["maxItems"] = 0
+    elif analysis_input.reflection.evidence_sampled:
+        properties["classification"] = {
+            "type": "string",
+            "enum": ["reflected_xss_candidate", "insufficient_evidence"],
+        }
     return schema
 
 
@@ -149,19 +161,9 @@ class LLMAnalyzer(Analyzer):
             model = getattr(getattr(self.llm_client, "config", None), "model", None)
             try:
                 if isinstance(self.llm_client, ConstrainedLLMClient):
-                    if analysis_input.reflection.truncated or all(
-                        location.context == "UNKNOWN"
-                        for location in analysis_input.reflection.locations
-                    ):
-                        raw_response = self.llm_client.generate_with_schema(
-                            prompt, _schema_for_truncated_reflections()
-                        )
-                    elif analysis_input.reflection.evidence_sampled:
-                        raw_response = self.llm_client.generate_with_schema(
-                            prompt, _schema_for_sampled_reflections()
-                        )
-                    else:
-                        raw_response = self.llm_client.generate(prompt)
+                    raw_response = self.llm_client.generate_with_schema(
+                        prompt, _schema_for_analysis_input(analysis_input)
+                    )
                 else:
                     raw_response = self.llm_client.generate(prompt)
             except Exception as exc:

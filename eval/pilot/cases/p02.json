@@ -1,0 +1,7 @@
+{
+  "case_id": "p02", "source_type": "local", "stage": "pilot",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://127.0.0.1:9000/?q=IMK_ATTR_02"},
+    "response": {"status_code": 200, "headers": {"Content-Type": "text/html"}, "body": "<html><body><input value=\"IMK_ATTR_02\"></body></html>"}
+  }
+}

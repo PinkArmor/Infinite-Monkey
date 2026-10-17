@@ -1,0 +1,209 @@
+{
+  "case_id": "p09",
+  "rubric_version": "EVAL-01-RUBRIC-0.1",
+  "fixture_sha256": "9da87d3a1051f900b523ff81f48675317de0cae93d718cbb3068caf2dbd7ca58",
+  "draft_metadata": {
+    "prepared_by": "assistant",
+    "annotation_origin": "ai_assisted_human_review",
+    "independent_annotation": false,
+    "official_submission": false,
+    "prepared_at": "2026-09-21T17:49:10.253700+07:00",
+    "review_status": "accepted",
+    "reviewed_by": "maintainer (annotator_a)",
+    "reviewed_at": "2026-09-22T09:15:21.614840+07:00",
+    "review_time_basis": "confirmation_recorded_at; not an estimate of when file editing finished",
+    "review_source": "Maintainer review table and explicit P05/P06 acceptance in conversation on 2026-09-22",
+    "reviewer_type": "human",
+    "ai_assistance": true
+  },
+  "annotations": [
+    {
+      "input_index": 0,
+      "reflection_form": "none",
+      "label_status": "unknown",
+      "final_label": null,
+      "reason": "Input query q có giá trị a, trùng giá trị của input còn lại. Có 14 substring a trong từ thông thường, URL và tên thẻ của response. Một capture không có đối chứng chưa xác định được a nào do query, header hay nội dung tĩnh tạo ra. Provenance của từng match là UNKNOWN; không dùng ý định đặt tên case để khẳng định ACCIDENTAL_MATCH. reflection_form=none nghĩa là chưa có reflection được chứng minh, không phải đã chứng minh hoàn toàn không có reflection.",
+      "expected_context": null,
+      "spans": [
+        {
+          "offset": 18,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 22,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 29,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 31,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 33,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 38,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 40,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 42,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 50,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "UNKNOWN"
+        },
+        {
+          "offset": 60,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "URL"
+        },
+        {
+          "offset": 62,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "URL"
+        },
+        {
+          "offset": 69,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 71,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 77,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "UNKNOWN"
+        }
+      ]
+    },
+    {
+      "input_index": 1,
+      "reflection_form": "none",
+      "label_status": "unknown",
+      "final_label": null,
+      "reason": "Input header X-Noise có giá trị a, trùng giá trị của input còn lại. Có 14 substring a trong từ thông thường, URL và tên thẻ của response. Một capture không có đối chứng chưa xác định được a nào do query, header hay nội dung tĩnh tạo ra. Provenance của từng match là UNKNOWN; không dùng ý định đặt tên case để khẳng định ACCIDENTAL_MATCH. reflection_form=none nghĩa là chưa có reflection được chứng minh, không phải đã chứng minh hoàn toàn không có reflection.",
+      "expected_context": null,
+      "spans": [
+        {
+          "offset": 18,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 22,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 29,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 31,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 33,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 38,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 40,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 42,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 50,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "UNKNOWN"
+        },
+        {
+          "offset": 60,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "URL"
+        },
+        {
+          "offset": 62,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "URL"
+        },
+        {
+          "offset": 69,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 71,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "HTML_TEXT"
+        },
+        {
+          "offset": 77,
+          "length": 1,
+          "provenance": "UNKNOWN",
+          "expected_context": "UNKNOWN"
+        }
+      ]
+    }
+  ]
+}

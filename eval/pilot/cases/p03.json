@@ -1,0 +1,7 @@
+{
+  "case_id": "p03", "source_type": "local", "stage": "pilot",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://127.0.0.1:9000/?q=IMK_JS_03"},
+    "response": {"status_code": 200, "headers": {"Content-Type": "text/html"}, "body": "<html><body><script>const label = \"IMK_JS_03\";</script></body></html>"}
+  }
+}

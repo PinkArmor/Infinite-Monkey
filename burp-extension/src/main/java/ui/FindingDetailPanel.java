@@ -3,17 +3,21 @@ package ui;
 import java.awt.BorderLayout;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
+import javax.swing.JTextPane;
 
-/** Plain text rendering keeps captured evidence from being interpreted as HTML. */
+/** Styled text keeps captured evidence from being interpreted as HTML. */
 public final class FindingDetailPanel extends JPanel {
-  private final JTextArea text = new JTextArea();
+  private final JTextPane text =
+      new JTextPane() {
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+          return true;
+        }
+      };
 
   public FindingDetailPanel() {
     super(new BorderLayout());
     text.setEditable(false);
-    text.setLineWrap(true);
-    text.setWrapStyleWord(true);
     add(new JScrollPane(text), BorderLayout.CENTER);
     showFinding(null);
   }
@@ -21,7 +25,7 @@ public final class FindingDetailPanel extends JPanel {
   public void showFinding(FindingTableModel.Row row) {
     FindingTableModel.requireEdt();
     if (row == null) {
-      text.setText("Select a finding to view evidence and details.");
+      ColoredText.show(text, "Select a finding to view evidence and details.");
       return;
     }
     var finding = row.finding();
@@ -35,7 +39,7 @@ public final class FindingDetailPanel extends JPanel {
             .append(finding.weakness())
             .append("\nSeverity: ")
             .append(finding.severity())
-            .append("\nConfidence: ")
+            .append("\nAssessment confidence (not exploit probability): ")
             .append(finding.confidence())
             .append("\nCWE: ")
             .append(finding.cwe() == null ? "—" : finding.cwe())
@@ -49,8 +53,7 @@ public final class FindingDetailPanel extends JPanel {
         .append(finding.explanation())
         .append("\n\nRecommendation:\n")
         .append(finding.recommendation());
-    text.setText(detail.toString());
-    text.setCaretPosition(0);
+    ColoredText.show(text, detail.toString());
   }
 
   String detailText() {
@@ -59,7 +62,6 @@ public final class FindingDetailPanel extends JPanel {
 
   public void showMessage(String message) {
     FindingTableModel.requireEdt();
-    text.setText(message);
-    text.setCaretPosition(0);
+    ColoredText.show(text, message);
   }
 }

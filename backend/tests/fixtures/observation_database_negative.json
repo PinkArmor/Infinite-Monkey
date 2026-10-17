@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "url": "https://lab.test/blog/database-guide",
+    "header_entries": [
+      {"name": "Host", "value": "lab.test"}
+    ]
+  },
+  "response": {
+    "status_code": 200,
+    "header_entries": [
+      {"name": "Content-Type", "value": "text/html"}
+    ],
+    "body": "<html><meta name='generator' content='WordPress 6'><p>We support PostgreSQL, MySQL and MongoDB. SQLSTATE[23000] is a generic database status.</p></html>"
+  }
+}

@@ -35,6 +35,17 @@ def _observed_spread_ratio(feature: InputFeature, body_length: int) -> float | N
     return (max(offsets) - min(offsets)) / body_length
 
 
+def _path_navigation_only(feature: InputFeature) -> bool:
+    """A route repeated only in links/navigation is not XSS evidence."""
+    if feature.input.location != InputLocation.PATH:
+        return False
+    contexts = {match.context for match in feature.reflection_locations}
+    return ReflectionContext.URL in contexts and contexts <= {
+        ReflectionContext.URL,
+        ReflectionContext.JAVASCRIPT,
+    }
+
+
 @dataclass(frozen=True)
 class CandidateScore:
     location_score: int
@@ -97,6 +108,8 @@ class CandidateSelector:
         kept: list[CandidateDecision] = []
         for index, feature in enumerate(features.inputs):
             if not feature.reflected:
+                continue
+            if _path_navigation_only(feature):
                 continue
             primary = feature.input.location in _PRIMARY_LOCATIONS
             value_length = len(feature.input.value)

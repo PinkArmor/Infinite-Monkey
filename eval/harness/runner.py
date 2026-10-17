@@ -13,14 +13,14 @@ from subprocess import run
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi.testclient import TestClient
-
 from app.domain.interfaces.llm_client import ConstrainedLLMClient
 from app.domain.models.xss_analysis_input import XssAnalysisInput
 from app.domain.models.xss_analysis_result import XssAnalysisResult
 from app.infrastructure.analyzers.llm_analyzer import LLMAnalyzer
 from app.main import create_app
 from app.parsers.xss_structured_output_parser import XssStructuredOutputParser
+from fastapi.testclient import TestClient
+
 from eval.schemas.models import (
     BaselineManifest,
     BenchmarkAttempt,
@@ -43,11 +43,21 @@ def transaction_digest(case: EvaluationCase) -> str:
 
 
 def verify_ready(
-    case: EvaluationCase, manifest: BaselineManifest, repo_root: Path
+    case: EvaluationCase,
+    manifest: BaselineManifest,
+    repo_root: Path,
+    *,
+    pilot_lock_verified: bool = False,
 ) -> None:
     """Fail closed until the human UI gate and reviewed commit are recorded."""
     if not manifest.ui_exit_gate_passed:
         raise ValueError("UI Exit Gate has not passed")
+    if case.stage == "pilot" and not pilot_lock_verified:
+        from eval.pilot.blind import load_locked_cases
+
+        locked = {item.case_id: item for item in load_locked_cases(repo_root)}
+        if locked.get(case.case_id) != case:
+            raise ValueError("Supplied pilot case differs from locked ground truth")
     if case.stage == "main" and not manifest.rubric_frozen:
         raise ValueError("Main benchmark requires a frozen rubric")
     endpoint = urlsplit(manifest.llm_base_url)

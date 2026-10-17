@@ -1,0 +1,55 @@
+{
+  "case_id": "p02",
+  "source_type": "local",
+  "stage": "pilot",
+  "rubric_version": "EVAL-01-RUBRIC-0.1",
+  "baseline_commit": "c24788c66971d25054d4966328792f74bf970875",
+  "baseline_manifest_sha256": "3622f5da340755bcaf028f44c6e0cc459c1e8685637926f3a4c5643bd1245083",
+  "evaluation_code_sha256": "d08e79852067506fd85715595cd6ba6bf6af4a608ae4008c648102f034139a11",
+  "annotation_method": "ai_assisted_human_review",
+  "ground_truth_sha256": "5542583be338fddfd045882bbb679a0444250004e15abbd946aba01aa18704d5",
+  "attempts": [
+    {
+      "attempt": 1,
+      "started_at": "2026-09-22T02:37:03.876111Z",
+      "http_status": 500,
+      "error_code": "OUTPUT_GROUNDING_FAILED",
+      "analysis_latency_ms": 21106,
+      "inputs": [
+        {
+          "input_index": 0,
+          "reflected_ground_truth": true,
+          "selected": true,
+          "expected_classification": "insufficient_evidence",
+          "actual_classification": null,
+          "expected_context": "HTML_ATTRIBUTE",
+          "actual_context": null,
+          "model_called": true,
+          "valid_output": false,
+          "model_latency_ms": 21093,
+          "error_code": "OUTPUT_GROUNDING_FAILED",
+          "observed_spans": [
+            {
+              "offset": 26,
+              "length": 11,
+              "actual_context": "HTML_ATTRIBUTE",
+              "expected_context": "HTML_ATTRIBUTE",
+              "provenance": "TRUE_REFLECTION"
+            }
+          ],
+          "selected_spans": [
+            {
+              "offset": 26,
+              "length": 11,
+              "actual_context": "HTML_ATTRIBUTE",
+              "expected_context": "HTML_ATTRIBUTE",
+              "provenance": "TRUE_REFLECTION"
+            }
+          ]
+        }
+      ],
+      "environment_failure": false,
+      "rerun_reason": null
+    }
+  ]
+}

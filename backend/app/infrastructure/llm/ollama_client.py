@@ -88,11 +88,7 @@ class OllamaClient(ConstrainedLLMClient):
                         "stream": False,
                         "think": False,
                         "options": generation_options(),
-                        **(
-                            {"format": schema}
-                            if schema is not None
-                            else {}
-                        ),
+                        **({"format": schema} if schema is not None else {}),
                     },
                 )
         except httpx.TimeoutException:

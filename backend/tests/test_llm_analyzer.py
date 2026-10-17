@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.domain.interfaces.llm_client import LLMClient
+from app.domain.interfaces.llm_client import ConstrainedLLMClient, LLMClient
 from app.domain.models.http_transaction import HttpTransaction
 from app.infrastructure.analyzers.llm_analyzer import (
     LLMAnalysisLimitError,
@@ -123,6 +123,80 @@ def test_no_reflection_returns_empty_without_calling_model(transaction):
 
     assert findings == []
     assert client.prompts == []
+
+
+def test_static_navigation_path_does_not_produce_second_finding():
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "GET",
+                "url": (
+                    "https://lab.test/dvwa/vulnerabilities/xss_r/?name=ngay+29%2F09"
+                ),
+            },
+            "response": {
+                "status_code": 200,
+                "headers": {"Content-Type": "text/html"},
+                "body": (
+                    "<li onclick=\"window.location='../../vulnerabilities/xss_r/'\">"
+                    '<a href="../../vulnerabilities/xss_r/">XSS reflected</a></li>'
+                    "<pre>Hello ngay 29/09</pre>"
+                ),
+            },
+        }
+    )
+    client = FakeLLMClient([inconclusive_output()])
+
+    findings = LLMAnalyzer(client).analyze(transaction)
+
+    assert len(client.prompts) == 1
+    assert len(findings) == 1
+    assert "query:'name'" in findings[0].evidence[0].description
+
+
+def test_sampled_ollama_schema_constrains_evidence_to_selected_excerpts():
+    class SchemaAwareModel(ConstrainedLLMClient):
+        def __init__(self):
+            self.schema = None
+
+        def generate(self, prompt: str) -> str:
+            raise AssertionError("Constrained model must use the per-input schema")
+
+        def generate_with_schema(self, prompt: str, schema: dict) -> str:
+            self.schema = schema
+            selected = schema["properties"]["evidence"]["items"].get("enum")
+            return json.dumps(
+                {
+                    "classification": "reflected_xss_candidate",
+                    "xss_type": "reflected",
+                    "parameter": "q",
+                    "context": "HTML_TEXT",
+                    "confidence": 0.5,
+                    "evidence": [selected[0] if selected else "paraphrased evidence"],
+                    "explanation": "Review the captured reflection.",
+                    "recommendation": "Test contextual encoding.",
+                }
+            )
+
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {"method": "GET", "url": "https://lab.test/?q=monkey"},
+            "response": {
+                "status_code": 200,
+                "headers": {"Content-Type": "text/html"},
+                "body": "<p>monkey</p>" * 8,
+            },
+        }
+    )
+    model = SchemaAwareModel()
+
+    findings = LLMAnalyzer(model).analyze(transaction)
+
+    assert len(findings) == 1
+    assert model.schema is not None
+    allowed = model.schema["properties"]["evidence"]["items"]["enum"]
+    assert len(allowed) <= 5
+    assert all("monkey" in item for item in allowed)
 
 
 def test_model_call_limit_is_checked_before_first_inference(transaction):

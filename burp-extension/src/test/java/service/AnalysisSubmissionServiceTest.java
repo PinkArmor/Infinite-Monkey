@@ -10,85 +10,408 @@ import burp.api.montoya.http.message.responses.HttpResponse;
 import burp.api.montoya.logging.Logging;
 import http.AiHttpClient;
 import http.HttpTransactionExtractor;
+import java.awt.Component;
+import java.awt.Container;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
+import javax.swing.JButton;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
-import model.AnalysisResponse;
-import model.HttpRequestData;
-import model.HttpResponseData;
-import model.HttpTransaction;
+import model.*;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import ui.InfiniteMonkeyTab;
+import ui.JobAction;
 
 class AnalysisSubmissionServiceTest {
-  @Test
-  void clickReturnsWhileBackendWaitsAndFailureDoesNotStopNextSelection() throws Exception {
-    var extractor = mock(HttpTransactionExtractor.class);
-    var client = mock(AiHttpClient.class);
-    var tab = mock(InfiniteMonkeyTab.class);
-    var logging = mock(Logging.class);
-    var request = mock(HttpRequest.class);
-    var response = mock(HttpResponse.class);
-    var pair = mock(HttpRequestResponse.class);
-    when(pair.request()).thenReturn(request);
-    when(pair.response()).thenReturn(response);
-    var transaction =
-        new HttpTransaction(
-            new HttpRequestData("GET", "https://arbitrary.test/api", Map.of(), null, Map.of()),
-            new HttpResponseData(200, Map.of(), "ok"));
-    CountDownLatch entered = new CountDownLatch(1);
-    CountDownLatch release = new CountDownLatch(1);
-    when(extractor.extract(request, response))
-        .thenAnswer(
-            call -> {
-              assertFalse(SwingUtilities.isEventDispatchThread());
-              return Optional.of(transaction);
-            });
-    when(client.analyze(eq(transaction), anyString()))
-        .thenAnswer(
-            call -> {
-              assertFalse(SwingUtilities.isEventDispatchThread());
-              entered.countDown();
-              assertTrue(release.await(5, TimeUnit.SECONDS));
-              throw new IOException("unavailable");
-            })
-        .thenReturn(new AnalysisResponse("success", List.of()));
-    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
-      SwingUtilities.invokeAndWait(() -> service.submit(List.of(pair, pair)));
-      assertTrue(entered.await(5, TimeUnit.SECONDS));
-      release.countDown();
-      verify(tab, timeout(5000))
-          .updateJob(argThat(job -> job.status() == model.AnalysisStatus.COMPLETED));
-      verify(logging, timeout(5000)).logToError(contains("Backend request failed"));
-      verify(client, times(2)).analyze(eq(transaction), anyString());
-    } finally {
-      release.countDown();
+  private static JButton findButton(Container parent, String title) {
+    for (Component child : parent.getComponents()) {
+      if (child instanceof JButton button && title.equals(button.getText())) return button;
+      if (child instanceof Container container) {
+        JButton found = findButton(container, title);
+        if (found != null) return found;
+      }
     }
-    verify(client).close();
+    return null;
+  }
+
+  private static <T> T find(Container parent, Class<T> type) {
+    for (Component child : parent.getComponents()) {
+      if (type.isInstance(child)) return type.cast(child);
+      if (child instanceof Container container) {
+        T found = find(container, type);
+        if (found != null) return found;
+      }
+    }
+    return null;
+  }
+
+  private static HttpTransaction transaction(boolean responsePresent) {
+    return new HttpTransaction(
+        new HttpRequestData("GET", "https://lab.test/search?q=monkey", Map.of(), null, Map.of()),
+        responsePresent ? new HttpResponseData(200, Map.of(), "<p>monkey</p>") : null);
+  }
+
+  private static TriageResponse triageResponse(boolean suggested) {
+    var run =
+        new TriageActionState(
+            suggested ? "enabled" : "disabled",
+            suggested ? "xss_correlation_found" : "weak_correlation",
+            "Evidence review",
+            false,
+            suggested ? List.of("b1") : List.of());
+    var override =
+        new TriageActionState(
+            "enabled", "manual_override_available", "Manual review", true, List.of());
+    return new TriageResponse(
+        "success",
+        List.of(),
+        List.of(new FamilyCapability("injection", "xss", "supported_now")),
+        new BugBoundaryResult(List.of(), List.of(), new BugBoundaryResult.Actions(run, override)),
+        new TriageResponse.BackendCapabilities("rule", true));
+  }
+
+  @SuppressWarnings("unchecked")
+  private static AtomicReference<BiConsumer<String, JobAction>> captureActions(
+      InfiniteMonkeyTab tab) {
+    var listener = new AtomicReference<BiConsumer<String, JobAction>>();
+    doAnswer(
+            call -> {
+              listener.set(call.getArgument(0));
+              return null;
+            })
+        .when(tab)
+        .setJobActionListener(any());
+    return listener;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static AtomicReference<BiConsumer<String, String>> captureActiveRuns(
+      InfiniteMonkeyTab tab) {
+    var listener = new AtomicReference<BiConsumer<String, String>>();
+    doAnswer(
+            call -> {
+              listener.set(call.getArgument(0));
+              return null;
+            })
+        .when(tab)
+        .setActiveRunListener(any());
+    return listener;
+  }
+
+  private static XssActiveCandidate activeCandidate() {
+    return new XssActiveCandidate(
+        "cand-1", "query", "q", 1, null, "monkey", "hash", List.of("html_text"), "observed");
+  }
+
+  private static XssActivePlan activePlan(XssActiveCandidate candidate) {
+    return new XssActivePlan(
+        "success",
+        "plan-1",
+        600,
+        List.of(candidate),
+        List.of(new XssPayloadOption("marker_probe", "marker_probe", "Confirm marker")),
+        List.of("SEND_CONTEXT_PROBE", "REQUEST_VERIFICATION"),
+        "preview");
+  }
+
+  private static XssActiveRun eligibleActiveRun(XssActiveCandidate candidate) {
+    var summary =
+        new XssEvidenceSummary(
+            "observed", "none", "risky_context_observed", "not_tested", "passed");
+    return new XssActiveRun(
+        "success",
+        "run-1",
+        "plan-1",
+        "COMPLETED",
+        "COMPLETED",
+        2,
+        5,
+        1,
+        2,
+        candidate,
+        List.of(),
+        List.of(),
+        summary,
+        List.of(),
+        new XssActiveRunResult(
+            "possible_xss_needs_browser_verify", 0.7, "Needs browser verify.", List.of(), summary),
+        null);
+  }
+
+  private static BrowserVerificationResponse browserVerification(String state) {
+    return new BrowserVerificationResponse(
+        "success",
+        "verify-1",
+        "run-1",
+        "plan-1",
+        "cand-1",
+        state,
+        "headless",
+        "q",
+        List.of(
+            new BrowserPayloadAttempt(
+                1,
+                "qwen_payload_1",
+                "qwen",
+                "q",
+                "im-browser-token",
+                "<svg/onload=console.log('__TOKEN__')>",
+                "hash",
+                "%3Csvg...",
+                "accepted",
+                null,
+                null,
+                true)),
+        List.of(),
+        List.of(
+            new BrowserVerificationSignal(
+                "s1", "attack", "console", "im-browser-token", true, "console", "marker", null)),
+        "browser_signal_observed",
+        0.9,
+        List.of(
+            new BrowserVerificationEvidence("be1", List.of("s1"), "Console marker", "Observed")),
+        List.of(),
+        null,
+        "2026-10-02T00:00:00Z",
+        "2026-10-02T00:00:01Z");
+  }
+
+  private static HttpRequestResponse pair(boolean responsePresent) {
+    var pair = mock(HttpRequestResponse.class);
+    var request = mock(HttpRequest.class);
+    when(pair.request()).thenReturn(request);
+    when(request.method()).thenReturn("GET");
+    when(request.url()).thenReturn("https://lab.test/search?q=monkey");
+    when(request.toString()).thenReturn("GET /search?q=monkey HTTP/1.1");
+    if (responsePresent) {
+      var response = mock(HttpResponse.class);
+      when(pair.response()).thenReturn(response);
+      when(response.toString()).thenReturn("HTTP/1.1 200 OK");
+    }
+    return pair;
   }
 
   @Test
-  void missingResponseSkipsBackendAndClosedServiceRejectsNewWork() throws Exception {
+  void clearingRunningTriageCancelsItAndLetsNextQueuedJobProceed() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    var entered = new CountDownLatch(1);
+    var interrupted = new CountDownLatch(1);
+    when(client.triage(eq(transaction), anyString()))
+        .thenAnswer(
+            ignored -> {
+              entered.countDown();
+              try {
+                new CountDownLatch(1).await(5, TimeUnit.SECONDS);
+              } catch (InterruptedException e) {
+                interrupted.countDown();
+                throw e;
+              }
+              return triageResponse(true);
+            })
+        .thenReturn(triageResponse(true));
+    var tabRef = new AtomicReference<InfiniteMonkeyTab>();
+    SwingUtilities.invokeAndWait(() -> tabRef.set(new InfiniteMonkeyTab()));
+    var tab = tabRef.get();
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      service.submit(List.of(pair));
+      assertTrue(entered.await(3, TimeUnit.SECONDS));
+      SwingUtilities.invokeAndWait(
+          () -> {
+            var table = find(tab, JTable.class);
+            assertEquals(2, table.getRowCount());
+            table.setRowSelectionInterval(0, 0);
+            findButton(tab, "Clear").doClick();
+            assertEquals(1, table.getRowCount());
+          });
+      assertTrue(interrupted.await(3, TimeUnit.SECONDS));
+      verify(client, timeout(3000).times(2)).triage(eq(transaction), anyString());
+      SwingUtilities.invokeAndWait(() -> assertEquals(1, find(tab, JTable.class).getRowCount()));
+    } finally {
+      tab.close();
+    }
+  }
+
+  @Test
+  void triageWaitsForUserBeforeCallingAnalyzeAndKeepsOneJob() throws Exception {
     var extractor = mock(HttpTransactionExtractor.class);
     var client = mock(AiHttpClient.class);
     var tab = mock(InfiniteMonkeyTab.class);
     var logging = mock(Logging.class);
-    var pair = mock(HttpRequestResponse.class);
-    when(extractor.extract(null, null)).thenReturn(Optional.empty());
-    var service = new AnalysisSubmissionService(extractor, client, tab, logging);
-    try {
+    var pair = pair(true);
+    var transaction = transaction(true);
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triageResponse(true));
+    when(client.analyze(eq(transaction), anyString()))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    var actions = captureActions(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
       service.submit(List.of(pair));
-      verify(logging, timeout(5000)).logToError(contains("Skipped selection"));
-      verify(client, never()).analyze(any());
-    } finally {
-      service.close();
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.WAITING_CONFIRMATION
+                          && job.triage() != null
+                          && job.transaction().equals(transaction)));
+      verify(client, never()).analyze(any(), anyString());
+      actions.get().accept(id, JobAction.RUN_XSS);
+      verify(client, timeout(3000)).analyze(eq(transaction), eq(id));
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
+      verify(tab, times(1)).addJob(any());
     }
+  }
+
+  @Test
+  void requestOnlyTriageDoesNotRunXssEvenIfActionIsInvoked() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(false);
+    var transaction = transaction(false);
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triageResponse(false));
+    var actions = captureActions(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(added.getValue().id(), JobAction.ANALYZE_XSS_ANYWAY);
+      actions.get().accept(added.getValue().id(), JobAction.RUN_XSS);
+      verify(client, never()).analyze(any(), anyString());
+    }
+  }
+
+  @Test
+  void failedTriageAndXssCanRetryWithoutLosingTheCapturedTransaction() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString()))
+        .thenThrow(new IOException("offline"))
+        .thenReturn(triageResponse(false));
+    when(client.analyze(eq(transaction), anyString()))
+        .thenThrow(new IOException("timeout"))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    var actions = captureActions(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.TRIAGE_FAILED
+                          && job.transaction().equals(transaction)));
+      actions.get().accept(id, JobAction.RETRY_TRIAGE);
+      verify(client, timeout(3000).times(2)).triage(eq(transaction), eq(id));
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(id, JobAction.ANALYZE_XSS_ANYWAY);
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.XSS_FAILED
+                          && job.triage() != null
+                          && "manual_override".equals(job.selectionSource())));
+      actions.get().accept(id, JobAction.RETRY_XSS);
+      verify(client, timeout(3000).times(2)).analyze(eq(transaction), eq(id));
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(job -> job.status() == AnalysisStatus.COMPLETED && job.triage() != null));
+      verify(extractor, times(1)).extractForTriage(pair);
+    }
+  }
+
+  @Test
+  void browserVerificationActionUsesCompletedActiveRunAndPublishesBrowserResult() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    var candidate = activeCandidate();
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triageResponse(true));
+    when(client.analyze(eq(transaction), anyString()))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    when(client.createXssActivePlan(eq(transaction), anyString()))
+        .thenReturn(activePlan(candidate));
+    when(client.startXssActiveRun(eq("plan-1"), eq("cand-1"), anyString()))
+        .thenReturn(eligibleActiveRun(candidate));
+    when(client.startXssBrowserVerification(eq("run-1"), eq("cand-1"), anyString()))
+        .thenReturn(browserVerification("completed"));
+    var actions = captureActions(tab);
+    var activeRuns = captureActiveRuns(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(id, JobAction.RUN_XSS);
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
+      actions.get().accept(id, JobAction.CREATE_ACTIVE_PLAN);
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.ACTIVE_READY));
+      activeRuns.get().accept(id, "cand-1");
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.ACTIVE_COMPLETED));
+      actions.get().accept(id, JobAction.VERIFY_IN_BROWSER);
+      verify(client, timeout(3000)).startXssBrowserVerification("run-1", "cand-1", id);
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.BROWSER_VERIFY_COMPLETED
+                          && job.browserVerification() != null
+                          && "browser_signal_observed"
+                              .equals(job.browserVerification().verdict())));
+    }
+  }
+
+  @Test
+  void multiSelectionIsRejectedAndClosedServiceRejectsNewWork() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var service = new AnalysisSubmissionService(extractor, client, tab, logging);
+    service.submit(List.of(pair, pair));
+    verify(tab, never()).addJob(any());
+    service.close();
     service.submit(List.of(pair));
     verify(logging).logToOutput(contains("0 queued, 1 rejected"));
-    verify(extractor, times(1)).extract(null, null);
+    verify(extractor, never()).extractForTriage(any(HttpRequestResponse.class));
   }
 }

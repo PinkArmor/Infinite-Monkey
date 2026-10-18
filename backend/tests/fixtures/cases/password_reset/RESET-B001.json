@@ -1,0 +1,27 @@
+{
+  "id": "RESET-B001",
+  "family": "password_reset",
+  "label": "benign",
+  "reference": "PortSwigger lab: Password reset flows: normal request",
+  "description": "Forgot-password request to the real host",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/forgot-password",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=wiener",
+      "parameters": {
+        "username": "wiener"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>Please check your email for a reset password link.</p>"
+    }
+  },
+  "expected": []
+}

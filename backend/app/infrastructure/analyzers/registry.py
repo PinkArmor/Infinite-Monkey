@@ -7,6 +7,9 @@ used by test-case fixtures under ``backend/tests/fixtures/cases/<family>/``.
 from app.domain.interfaces.llm_client import LLMClient
 from app.domain.interfaces.retriever import Retriever
 from app.infrastructure.analyzers.authentication.mfa import MfaAnalyzer
+from app.infrastructure.analyzers.authentication.password_reset import (
+    PasswordResetAnalyzer,
+)
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
     FamilySuite,
@@ -20,6 +23,7 @@ FAMILY_ANALYZERS: dict[str, type[FamilyAnalyzer]] = {
     "sql_injection": SqlInjectionAnalyzer,
     "nosql_injection": NoSqlInjectionAnalyzer,
     "mfa": MfaAnalyzer,
+    "password_reset": PasswordResetAnalyzer,
 }
 
 

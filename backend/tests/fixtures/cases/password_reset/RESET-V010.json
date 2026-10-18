@@ -1,0 +1,33 @@
+{
+  "id": "RESET-V010",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "CWE-620: password change without current password",
+  "description": "Account page changes the password with only the new value",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/my-account/change-password",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy1",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "new-password-1=x&new-password-2=x",
+      "parameters": {
+        "new-password-1": "x",
+        "new-password-2": "x"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/my-account"
+      },
+      "body": null
+    }
+  },
+  "expected": [
+    "Password change without current password"
+  ]
+}

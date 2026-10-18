@@ -1,0 +1,31 @@
+{
+  "id": "RESET-V009",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "PortSwigger research: reset token Referer leak",
+  "description": "Landing page with token in URL loads a third-party script, Referrer-Policy unsafe-url",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/reset-password?token=q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "token": "q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "Referrer-Policy": "unsafe-url"
+      },
+      "body": "<script src=\"https://cdn.analytics.example/track.js\"></script><form></form>"
+    }
+  },
+  "expected": [
+    "Password reset token may leak via Referer"
+  ]
+}

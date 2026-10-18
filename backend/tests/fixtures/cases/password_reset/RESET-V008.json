@@ -1,0 +1,30 @@
+{
+  "id": "RESET-V008",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-ATHN-09: weak token",
+  "description": "Reset landing page with a 6-digit token",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/reset-password?token=482913",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "token": "482913"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<form method=\"POST\"><input name=\"new-password-1\"></form>"
+    }
+  },
+  "expected": [
+    "Low-entropy password reset token"
+  ]
+}

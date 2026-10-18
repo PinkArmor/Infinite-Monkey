@@ -245,6 +245,9 @@ Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Com
 
 ## Family analyzers và đánh giá (nhánh jayce-br)
 
+Các luồng làm việc chuẩn (môi trường, chạy Burp, capture lab, đánh giá, thêm weakness, cập nhật
+knowledge base, commit, báo cáo tuần): [docs/workflows.md](docs/workflows.md).
+
 `ANALYZER_MODE=family` chạy RuleAnalyzer cộng các analyzer theo họ lỗ hổng đăng ký trong
 `backend/app/infrastructure/analyzers/registry.py`:
 

@@ -1,0 +1,31 @@
+{
+  "id": "VAC-V003",
+  "family": "vertical_access_control",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: User role controlled by request parameter",
+  "description": "Account page requested with the Admin=false cookie set at login",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/my-account?id=wiener",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy2; Admin=false"
+      },
+      "body": null,
+      "parameters": {
+        "id": "wiener"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<p>Your username is: wiener</p>"
+    }
+  },
+  "expected": [
+    "Privilege level controlled by client-supplied value"
+  ]
+}

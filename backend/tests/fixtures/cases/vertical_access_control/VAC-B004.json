@@ -1,0 +1,30 @@
+{
+  "id": "VAC-B004",
+  "family": "vertical_access_control",
+  "label": "benign",
+  "reference": "False-positive guard: profile update without role",
+  "description": "Change-email request and response without role attributes",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/my-account/change-email",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy8",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "email=a@example.com",
+      "parameters": {
+        "email": "a@example.com"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/my-account"
+      },
+      "body": null
+    }
+  },
+  "expected": []
+}

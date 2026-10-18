@@ -1,0 +1,30 @@
+{
+  "id": "VAC-V007",
+  "family": "vertical_access_control",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: URL-based access control can be circumvented",
+  "description": "Front end blocks /admin, but X-Original-URL routes the request to it",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy6",
+        "X-Original-URL": "/admin"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<h1>Admin panel</h1><div><span>carlos - </span><a href=\"/admin/delete?username=carlos\">Delete</a></div>"
+    }
+  },
+  "expected": [
+    "Access control bypass via URL override header (unverified)"
+  ]
+}

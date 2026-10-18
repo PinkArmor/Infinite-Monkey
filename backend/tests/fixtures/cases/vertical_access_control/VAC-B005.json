@@ -1,0 +1,26 @@
+{
+  "id": "VAC-B005",
+  "family": "vertical_access_control",
+  "label": "benign",
+  "reference": "False-positive guard: ordinary navigation",
+  "description": "Page links to normal sections only; robots.txt hides nothing sensitive",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/robots.txt",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/plain"
+      },
+      "body": "User-agent: *\nDisallow: /search\nDisallow: /cart\n"
+    }
+  },
+  "expected": []
+}

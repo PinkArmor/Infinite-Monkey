@@ -1,0 +1,27 @@
+{
+  "id": "VAC-B001",
+  "family": "vertical_access_control",
+  "label": "benign",
+  "reference": "PortSwigger lab: Access control labs: admin denied",
+  "description": "Admin panel refused for a normal user",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/admin",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy7"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 401,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "Admin interface only available if logged in as an administrator"
+    }
+  },
+  "expected": []
+}

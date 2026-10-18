@@ -1,0 +1,28 @@
+{
+  "id": "VAC-V001",
+  "family": "vertical_access_control",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Unprotected admin functionality",
+  "description": "robots.txt lists the admin panel path",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/robots.txt",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/plain"
+      },
+      "body": "User-agent: *\nDisallow: /administrator-panel\n"
+    }
+  },
+  "expected": [
+    "Administrative interface path disclosed"
+  ]
+}

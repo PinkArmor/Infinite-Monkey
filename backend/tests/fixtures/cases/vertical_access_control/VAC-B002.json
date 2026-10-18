@@ -1,0 +1,27 @@
+{
+  "id": "VAC-B002",
+  "family": "vertical_access_control",
+  "label": "benign",
+  "reference": "False-positive guard: admin with admin token",
+  "description": "Admin API called with an admin role claim",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/api/admin/users",
+      "headers": {
+        "Host": "lab.local",
+        "Authorization": "Bearer eyJhbGciOiAiUlMyNTYifQ.eyJzdWIiOiAiYWRtaW5pc3RyYXRvciIsICJyb2xlIjogImFkbWluIn0.c2lnbmF0dXJl"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "[{\"username\": \"carlos\", \"role\": \"user\"}]"
+    }
+  },
+  "expected": []
+}

@@ -20,6 +20,7 @@ from app.infrastructure.analyzers.registry import (
     build_family_analyzers,
 )
 from app.main import build_analyzer, create_app
+from app.services.bug_boundary_service import BugBoundaryService
 
 FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures" / "transaction.json").read_text()
@@ -163,3 +164,26 @@ def test_empty_findings_is_valid():
 def test_provider_and_retrieval_failures_become_analysis_errors(client, retriever):
     with pytest.raises(AnalysisError):
         reviewer(client, retriever).review(TRANSACTION, {}, [], "SQL injection")
+
+
+@pytest.mark.parametrize(
+    ("url", "domain", "family"),
+    [
+        ("https://lab.test/login2", "authentication", "mfa"),
+        ("https://lab.test/forgot-password", "authentication", "password_reset"),
+        ("https://lab.test/admin", "authorization", "vertical_access_control"),
+    ],
+)
+def test_triage_hints_point_to_planned_families(url, domain, family):
+    result = BugBoundaryService().triage(
+        HttpTransaction.model_validate(
+            {
+                "request": {"method": "GET", "url": url},
+                "response": {"status_code": 200, "headers": {}, "body": ""},
+            }
+        ),
+        "family",
+    )
+    hint = next(h for h in result.bug_boundary.review_hints if h.family == family)
+    assert (hint.domain, hint.support_status) == (domain, "planned")
+    assert family in FAMILY_ANALYZERS

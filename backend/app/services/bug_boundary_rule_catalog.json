@@ -30,6 +30,17 @@
       "reason": "An input name or shape may be relevant to database-query review; no SQL injection is confirmed."
     },
     {
+      "rule_id": "boundary.nosqli.input",
+      "domain": "injection",
+      "family": "nosql_injection",
+      "support_status": "planned",
+      "kind": "semantic",
+      "confidence": "low",
+      "action": "review_hint",
+      "semantic_tags": ["IDENTIFIER_LIKE", "SEARCH_LIKE", "FILTER_LIKE"],
+      "reason": "An input may reach a document-database query; no NoSQL injection is confirmed."
+    },
+    {
       "rule_id": "boundary.os_command.input",
       "domain": "injection",
       "family": "os_command_injection",
@@ -84,6 +95,39 @@
       "semantic_tags": ["IDENTIFIER_LIKE"],
       "input_names": ["user_id", "order_id", "account_id"],
       "reason": "An object identifier may warrant access-control review; no authorization issue is confirmed."
+    },
+    {
+      "rule_id": "boundary.authentication.mfa_path",
+      "domain": "authentication",
+      "family": "mfa",
+      "support_status": "planned",
+      "kind": "path",
+      "confidence": "low",
+      "action": "review_hint",
+      "path_segments": ["login2", "mfa", "2fa", "otp", "two-factor", "verify-code"],
+      "reason": "The endpoint path suggests a second-factor step; no MFA issue is confirmed."
+    },
+    {
+      "rule_id": "boundary.authentication.password_reset_path",
+      "domain": "authentication",
+      "family": "password_reset",
+      "support_status": "planned",
+      "kind": "path",
+      "confidence": "low",
+      "action": "review_hint",
+      "path_segments": ["forgot-password", "reset-password", "password-reset", "forgot", "reset", "recover"],
+      "reason": "The endpoint path suggests password recovery; no reset flaw is confirmed."
+    },
+    {
+      "rule_id": "boundary.authorization.admin_path",
+      "domain": "authorization",
+      "family": "vertical_access_control",
+      "support_status": "planned",
+      "kind": "path",
+      "confidence": "low",
+      "action": "review_hint",
+      "path_segments": ["admin", "administrator", "administrator-panel", "manage", "internal", "staff"],
+      "reason": "The endpoint path suggests an administrative function; review role checks. No authorization issue is confirmed."
     }
   ]
 }

@@ -55,13 +55,14 @@ def _fmt(value: float | None) -> str:
 
 def render(summaries: dict[str, FamilySummary], verbose: bool) -> str:
     lines = [
-        f"{'family':<18}{'cases':>6}{'TP':>5}{'FP':>5}{'FN':>5}{'TN':>5}"
-        f"{'err':>5}{'prec':>7}{'recall':>8}{'F1':>6}{'avg ms':>9}{'max ms':>9}"
+        f"{'family':<25}{'cases':>6}{'TP':>5}{'FP':>5}{'FN':>5}{'TN':>5}"
+        f"{'err':>5}{'diag':>5}{'prec':>7}{'recall':>8}{'F1':>6}"
+        f"{'avg ms':>9}{'max ms':>9}"
     ]
     for s in summaries.values():
         lines.append(
-            f"{s.family:<18}{len(s.results):>6}{s.tp:>5}{s.fp:>5}{s.fn:>5}{s.tn:>5}"
-            f"{s.errors:>5}{_fmt(s.precision):>7}{_fmt(s.recall):>8}{_fmt(s.f1):>6}"
+            f"{s.family:<25}{len(s.results):>6}{s.tp:>5}{s.fp:>5}{s.fn:>5}{s.tn:>5}"
+            f"{s.errors:>5}{s.diagnostics:>5}{_fmt(s.precision):>7}{_fmt(s.recall):>8}{_fmt(s.f1):>6}"
             f"{s.avg_ms:>9.2f}{s.max_ms:>9.2f}"
         )
         if verbose:

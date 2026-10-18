@@ -9,6 +9,7 @@ from app.domain.models.finding import Evidence, Finding, Severity
 from app.evaluation.__main__ import main
 from app.evaluation.cases import CaseFileError, TestCase, load_cases
 from app.evaluation.metrics import evaluate, run_case
+from app.infrastructure.analyzers.composite_analyzer import incomplete_finding
 
 TRANSACTION = {
     "request": {"method": "GET", "url": "http://lab.local/"},
@@ -253,3 +254,14 @@ def test_cli_rejects_bad_factories(tmp_path, extra):
     error_case(tmp_path)
     with pytest.raises(SystemExit):
         main(["--cases-dir", str(tmp_path), "--family", "sql_injection", *extra])
+
+
+def test_diagnostic_findings_are_not_false_positives():
+    class Partial(Analyzer):
+        def analyze(self, transaction) -> list[Finding]:
+            return [incomplete_finding("X", RuntimeError())]
+
+    case = load_cases(families=["mfa"])[0]
+    result = run_case(case, Partial())
+    assert result.predicted == []
+    assert result.diagnostics == ["Analysis incomplete (X)"]

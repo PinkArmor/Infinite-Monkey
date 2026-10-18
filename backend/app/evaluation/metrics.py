@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from app.domain.interfaces.analyzer import Analyzer
 from app.evaluation.cases import TestCase
+from app.infrastructure.analyzers.composite_analyzer import is_diagnostic
 
 
 @dataclass
@@ -21,6 +22,8 @@ class CaseResult:
     predicted: list[str]
     duration_ms: float
     error: str | None = None
+    # "LLM review rejected" / "Analysis incomplete": about the run, not the target.
+    diagnostics: list[str] = field(default_factory=list)
 
     @property
     def true_positives(self) -> int:
@@ -69,6 +72,10 @@ class FamilySummary:
         return sum(1 for r in self.results if r.error)
 
     @property
+    def diagnostics(self) -> int:
+        return sum(len(r.diagnostics) for r in self.results)
+
+    @property
     def precision(self) -> float | None:
         return self.tp / (self.tp + self.fp) if self.tp + self.fp else None
 
@@ -97,8 +104,11 @@ def run_case(
     start = clock()
     error: str | None = None
     predicted: list[str] = []
+    diagnostics: list[str] = []
     try:
-        predicted = [f.weakness for f in analyzer.analyze(case.transaction)]
+        for finding in analyzer.analyze(case.transaction):
+            target = diagnostics if is_diagnostic(finding) else predicted
+            target.append(finding.weakness)
     except Exception as exc:  # recorded per case so one failure doesn't stop a run
         error = type(exc).__name__
     return CaseResult(
@@ -109,6 +119,7 @@ def run_case(
         predicted=predicted,
         duration_ms=(clock() - start) * 1000,
         error=error,
+        diagnostics=diagnostics,
     )
 
 

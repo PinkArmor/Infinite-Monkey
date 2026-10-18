@@ -1,0 +1,112 @@
+# Family analyzers — I/O, evidence và tiêu chí xác nhận
+
+Tài liệu chuẩn cho các analyzer theo họ lỗ hổng (`ANALYZER_MODE=family`). Mỗi weakness
+dưới đây là tên duy nhất mà analyzer, prompt LLM, testcase và evaluator cùng dùng;
+`tests/test_family_docs.py` kiểm tra tài liệu không lệch khỏi code.
+
+## 1. Input
+
+Một `HttpTransaction` theo contract đã đóng băng (`docs/api_contract_v0.0.md`): request
+(method, url, headers, parameters, body) và response (status_code, headers, body). Không
+analyzer nào gửi thêm request. `TransactionContext` trích input một lần cho mọi họ:
+
+| Location | Nguồn | Ví dụ |
+|---|---|---|
+| `query.<name>` | query string của URL | `query.otp` |
+| `body.<name>` | form body, hoặc đường dẫn JSON đã làm phẳng | `body.password.$ne`, `body.roleid` |
+| `cookie.<name>` | header Cookie | `cookie.verify`, `cookie.Admin` |
+| `parameter.<name>` | tham số Montoya không có ở trên | `parameter.username[$ne]` |
+
+Khi trùng tên + giá trị, location cụ thể (query/body/cookie) được giữ thay cho `parameter.*`.
+
+## 2. Output: Finding
+
+Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `evidence`,
+`explanation`, `recommendation`.
+
+- `weakness`: chép đúng một tên trong bảng mục 4; LLM bị từ chối nếu dùng tên khác.
+- `cwe`: thuộc tập CWE của họ (cột CWE).
+- `confidence` là mức hỗ trợ của bằng chứng, **không** phải xác suất khai thác:
+
+| Mức | Ý nghĩa | Hệ quả |
+|---|---|---|
+| ≥ 0.7 | Bằng chứng xác định trong chính transaction (code lộ, lỗi DB sau payload, trang admin trả cho giá trị role đặc quyền) | LLM không được xóa; tính là phát hiện |
+| 0.5 – 0.69 | Dấu hiệu mạnh, cần đúng một bước kiểm chứng nêu ở cột "Xác nhận" | Báo cáo kèm bước kiểm chứng |
+| ≤ 0.4 | Giả thuyết/ứng viên: điều kiện cần nhưng chưa đủ | Chỉ là gợi ý kiểm thử |
+
+- `severity`: tác động nếu được xác nhận (info/low/medium/high/critical).
+- Finding chẩn đoán (`cwe=null`, không phải lỗ hổng): `Analysis incomplete (<analyzer>)`
+  khi analyzer lỗi, `LLM review rejected (<analyzer>)` khi output LLM không qua kiểm tra.
+  Evaluator đếm chúng ở cột `diag`, không tính FP.
+
+## 3. Evidence
+
+- `location` là input ở mục 1, hoặc `request.headers.<name>`, `request.body`,
+  `response.status_code`, `response.headers[.<name>]`, `response.body`.
+- `description` có dạng `<loại>: <dữ liệu quan sát>`; excerpt response tối đa 160 ký tự.
+- Evidence do rule tạo có thể chứa giá trị gốc từ transaction người dùng gửi (vd. code
+  bị lộ). Prompt gửi LLM thì đã che: mật khẩu `[redacted]`, code/token chỉ giữ hình dạng
+  `[redacted:6 digits]`.
+- LLM chỉ được trích location có thật trong transaction; sai thì cả câu trả lời bị bỏ.
+
+## 4. Weakness theo họ
+
+### `sql_injection` — CWE-89, CWE-209
+
+| Weakness | CWE | Severity | Conf. | Kích hoạt | Xác nhận |
+|---|---|---|---|---|---|
+| `SQL Injection (error-based indicator)` | CWE-89 | high | 0.8–0.9 | payload SQL trong input + chữ ký lỗi DBMS trong response | Lỗi biến mất với giá trị hợp lệ; payload sửa cú pháp (`''`) cho response bình thường |
+| `Possible SQL Injection (server error after SQL payload)` | CWE-89 | medium | 0.4 | payload SQL + status 5xx, không có chữ ký DBMS | So sánh với request không có payload |
+| `Database error message disclosure` | CWE-209 | low | 0.6 | chữ ký lỗi DBMS, không có payload | Lỗi chứa chi tiết truy vấn/DBMS |
+
+### `nosql_injection` — CWE-943, CWE-209
+
+| Weakness | CWE | Severity | Conf. | Kích hoạt | Xác nhận |
+|---|---|---|---|---|---|
+| `NoSQL Injection (error-based indicator)` | CWE-943 | high | 0.7–0.8 | operator/JS/ký tự phá cú pháp + lỗi MongoDB/`JSInterpreterFailure` | Lỗi chỉ xuất hiện khi có payload |
+| `NoSQL Injection (possible authentication bypass)` | CWE-943 | high | 0.6 | operator trên endpoint đăng nhập + dấu hiệu đăng nhập thành công | Cùng request với mật khẩu sai dạng chuỗi thì thất bại |
+| `NoSQL operator accepted (unverified)` | CWE-943 | low | 0.3 | operator trên tham số không phải query-builder, response 2xx | Response khác nhau giữa `$ne` và giá trị thường |
+| `NoSQL JavaScript injection payload accepted (unverified)` | CWE-943 | low | 0.3 | payload `'\|\|1\|\|'`, `this.x==`... được chấp nhận | Biến thể luôn-sai (`'&&0&&'`) cho response khác |
+| `NoSQL database error disclosure` | CWE-209 | low | 0.6 | lỗi MongoDB/Mongoose, không có input chèn | Lỗi lộ cấu trúc truy vấn |
+
+### `mfa` — CWE-200, CWE-287, CWE-307, CWE-598, CWE-602
+
+| Weakness | CWE | Severity | Conf. | Kích hoạt | Xác nhận |
+|---|---|---|---|---|---|
+| `MFA code disclosed in response` | CWE-200 | high | 0.7 | trường otp/mfa-code trong response (JSON, hidden input) khác giá trị client gửi | Giá trị lộ được chấp nhận ở bước nhập code |
+| `MFA state controlled by client` | CWE-602 | high | 0.6 | cờ `mfa_verified`/`2fa_passed`... dạng boolean trong input | Đổi cờ thì vào được trang bảo vệ không cần code |
+| `MFA step trusts client-supplied account identifier` | CWE-287 | medium | 0.5–0.6 | account trong cookie/field ở bước code, hoặc cookie account do bước mật khẩu set | Đổi account sang nạn nhân thì code được sinh/kiểm cho nạn nhân |
+| `Session issued before second factor (verify enforcement)` | CWE-287 | low | 0.3 | bước mật khẩu set cookie session rồi chuyển tới trang code | Cookie đó truy cập được trang tài khoản khi chưa nhập code |
+| `Low-entropy MFA code (brute-force risk)` | CWE-307 | low | 0.4 | code ≤ 4 chữ số | Không có giới hạn số lần thử |
+| `MFA code sent in URL` | CWE-598 | low | 0.6 | code nằm trong query string | — (quan sát trực tiếp) |
+
+### `password_reset` — CWE-200, CWE-204, CWE-598, CWE-620, CWE-640
+
+| Weakness | CWE | Severity | Conf. | Kích hoạt | Xác nhận |
+|---|---|---|---|---|---|
+| `Password reset link built from attacker-controlled host` | CWE-640 | high | 0.8 | host khác target trong Host/X-Forwarded-*/Forwarded và host đó xuất hiện trong response | — (link phản chiếu là bằng chứng) |
+| `Password reset poisoning via host header (unverified)` | CWE-640 | medium | 0.5 | host khác target, request được chấp nhận | Link trong e-mail của tài khoản test dùng host đó |
+| `Password reset accepted without a token` | CWE-640 | high | 0.7 | bước submit có token rỗng, response không báo lỗi | Đăng nhập được bằng mật khẩu mới |
+| `Password reset trusts client-supplied account identifier` | CWE-640 | medium | 0.5 | bước submit có username/email cạnh token | Token của mình + username nạn nhân đổi được mật khẩu nạn nhân |
+| `Password reset token disclosed in response` | CWE-640 | high | 0.7 | response của bước forgot chứa token/link reset | Token lộ dùng được |
+| `Low-entropy password reset token` | CWE-640 | low | 0.4 | token số ≤ 8 ký tự hoặc ngắn hơn 16 ký tự | Đoán/brute-force được trong giới hạn thử |
+| `Password reset token may leak via Referer` | CWE-598 | low | 0.3–0.6 | token trên URL + tài nguyên bên thứ ba + Referrer-Policy không chặt | Request tới bên thứ ba mang URL có token |
+| `Account enumeration via password reset response` | CWE-204 | low | 0.6 | thông báo "không tồn tại/invalid username" ở bước forgot | Response khác nhau giữa tài khoản có và không có |
+| `Password change without current password` | CWE-620 | medium | 0.5 | đổi mật khẩu không có trường mật khẩu hiện tại | Session bị đánh cắp đổi được mật khẩu |
+
+### `vertical_access_control` — CWE-200, CWE-269, CWE-284, CWE-285, CWE-565, CWE-915
+
+| Weakness | CWE | Severity | Conf. | Kích hoạt | Xác nhận |
+|---|---|---|---|---|---|
+| `Privilege level controlled by client-supplied value` | CWE-565 (cookie) / CWE-269 | high / medium | 0.8 / 0.5 | input dạng role (`Admin`, `role`, `isAdmin`...); 0.8 khi giá trị đặc quyền nhận được trang admin | Đổi giá trị sang `true`/`admin` thì vào được chức năng admin |
+| `Role attribute accepted in account update (mass assignment)` | CWE-915 | high / medium | 0.6 / 0.4 | request cập nhật tài khoản gửi trường role | Role của tài khoản thay đổi sau request |
+| `Role attribute returned by account update (mass assignment candidate)` | CWE-915 | low | 0.4 | response cập nhật tài khoản trả trường role | Gửi lại kèm trường role đã sửa |
+| `Administrative interface path disclosed` | CWE-200 | low | 0.5 | path admin trong robots.txt hoặc script | Path đó truy cập được với session thường |
+| `Access control bypass via URL override header (unverified)` | CWE-284 | medium | 0.6 | `X-Original-URL`/`X-Rewrite-URL` trỏ path admin và trang được trả | Cùng path gọi trực tiếp bị chặn |
+| `Administrative function reachable without admin credentials` | CWE-285 | high | 0.6 | trang admin 2xx (không phải form login/từ chối) cho request không credential, token role thường, hoặc role thường | Thực hiện được hành động admin |
+
+## 5. Cái chưa đánh giá được từ một transaction
+
+Rate limit, dùng lại/hết hạn code và token, nội dung e-mail, so sánh hai role, kiểm tra
+theo Referer hoặc HTTP method, workflow nhiều bước. Đề xuất xử lý: [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
+Tiêu chí gán nhãn testcase: [`backend/tests/fixtures/cases/README.md`](../backend/tests/fixtures/cases/README.md).

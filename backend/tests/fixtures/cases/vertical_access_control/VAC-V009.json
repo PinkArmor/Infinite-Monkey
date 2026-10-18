@@ -1,0 +1,29 @@
+{
+  "id": "VAC-V009",
+  "family": "vertical_access_control",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-ATHZ-03: admin API with user token",
+  "description": "Admin API answers a bearer token whose role claim is user",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/api/admin/users",
+      "headers": {
+        "Host": "lab.local",
+        "Authorization": "Bearer eyJhbGciOiAiUlMyNTYifQ.eyJzdWIiOiAid2llbmVyIiwgInJvbGUiOiAidXNlciJ9.c2lnbmF0dXJl"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "[{\"username\": \"carlos\", \"role\": \"user\"}]"
+    }
+  },
+  "expected": [
+    "Administrative function reachable without admin credentials"
+  ]
+}

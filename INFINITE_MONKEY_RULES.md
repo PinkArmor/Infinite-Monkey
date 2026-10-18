@@ -149,7 +149,13 @@ catalog. Neither member should modify the router, Java DTOs, or `/api/v1/analyze
 provider-specific response. The next injection family after XSS is **SQLi**. See
 [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
 
-At v0.0 `ANALYZER_MODE` accepts `rule`, `mock`, `llm`, or `llm_context`.
+At v0.0 `ANALYZER_MODE` accepts `rule`, `mock`, `llm`, `llm_context`, or `family`.
+`family` runs RuleAnalyzer plus the registered family analyzers
+(`infrastructure/analyzers/registry.py`); `FAMILY_REVIEW=llm` adds the Ollama review
+step. New families subclass `FamilyAnalyzer`, declare `weaknesses`/`allowed_cwes`, add a
+prompt in `app/prompts/` and labelled cases in `tests/fixtures/cases/<family>/`. Per-family
+dispatch from Burp and multi-request analysis are proposed in
+[ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md).
 
 ## Java extension responsibilities
 

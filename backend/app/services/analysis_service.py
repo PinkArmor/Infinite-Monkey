@@ -1,3 +1,4 @@
+from app.domain.errors import AnalysisError
 from app.domain.interfaces.analyzer import Analyzer
 from app.domain.models.analysis_outcome import AnalysisOutcome
 from app.domain.models.finding import Finding
@@ -10,9 +11,7 @@ from app.observation.technology_summary import (
     summarize_technologies,
 )
 
-
-class AnalysisError(Exception):
-    """Expected analysis failure, translated at the API boundary."""
+__all__ = ["AnalysisError", "AnalysisService"]  # re-export for existing imports
 
 
 class AnalysisService:

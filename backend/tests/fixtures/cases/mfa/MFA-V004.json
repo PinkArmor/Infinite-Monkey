@@ -1,0 +1,30 @@
+{
+  "id": "MFA-V004",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-ATHN-11: code returned by API",
+  "description": "The send-code endpoint returns the generated OTP in its JSON body",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/api/2fa/send",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy3",
+        "Content-Type": "application/json"
+      },
+      "body": "{\"channel\": \"sms\"}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"status\": \"sent\", \"otp\": \"482913\"}"
+    }
+  },
+  "expected": [
+    "MFA code disclosed in response"
+  ]
+}

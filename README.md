@@ -243,4 +243,49 @@ JSON không bị gán lỗi thiếu CSP theo rule HTML này. CSP meta, tính hi�
 
 Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Completed với Findings=0. Lịch sử ở bộ nhớ, giữ khoảng 1000 job và ưu tiên giữ job chưa kết thúc; `Clear History` xóa history của extension, unload cũng làm mất history. Các job đang chạy có thể hoàn tất ở worker sau khi xóa nhưng không được thêm lại vào bảng.
 
+## Family analyzers và đánh giá (nhánh jayce-br)
+
+`ANALYZER_MODE=family` chạy RuleAnalyzer cộng các analyzer theo họ lỗ hổng đăng ký trong
+`backend/app/infrastructure/analyzers/registry.py`:
+
+| Key | Domain | Phát hiện thụ động (một transaction) |
+|---|---|---|
+| `sql_injection` | Injection | payload SQL + lỗi DBMS, lỗi DB bị lộ |
+| `nosql_injection` | Injection | operator `$ne/$regex/[$ne]`, JS/syntax injection `'\|\|1\|\|'`, lỗi MongoDB, auth bypass |
+| `mfa` | Authentication | code lộ ở response, cờ MFA phía client, account trong cookie/field, session cấp trước bước code, code ngắn/ở URL |
+| `password_reset` | Authentication | Host/X-Forwarded-Host poisoning, token rỗng vẫn được chấp nhận, username do client gửi, token lộ/yếu/Referer, user enumeration, đổi mật khẩu không cần mật khẩu cũ |
+| `vertical_access_control` | Authorization | role trong cookie/param, mass assignment role, lộ path admin (robots.txt/JS), `X-Original-URL`, trang admin trả cho request không có quyền admin |
+
+Giới hạn bằng `ANALYZER_FAMILIES=mfa,password_reset`. Mặc định chỉ chạy rule. Đặt thêm
+`FAMILY_REVIEW=llm` (cùng `LLM_BASE_URL`, `LLM_MODEL`, `LLM_TIMEOUT_SECONDS`) để mỗi họ gọi
+Ollama với schema `{"findings": [...]}` khi transaction liên quan; nên đặt
+`AI_REQUEST_TIMEOUT_SECONDS=180` cho Burp. Startup không gọi model.
+
+Kiểm soát output LLM (`common/llm_review.py`): weakness phải nằm trong danh sách của họ,
+CWE trong phạm vi, mọi evidence location phải tồn tại trong transaction (input, header,
+vùng request/response). Output sai → giữ finding rule kèm finding info
+`LLM review rejected (<họ>)`; lỗi Ollama giữ nguyên kiểu để map `MODEL_*`. Finding rule có
+confidence ≥ 0.7 không bị model xóa. Prompt chỉ thấy dữ liệu đã che; code/token giữ hình
+dạng (`[redacted:6 digits]`).
+
+Kiến trúc: `CompositeAnalyzer([RuleAnalyzer, FamilySuite])`. `FamilySuite` tạo một
+`TransactionContext` mỗi request; mọi `FamilyAnalyzer[F]` dùng chung input đã parse và
+feature được memo. Analyzer lỗi trả finding `Analysis incomplete (<tên>)` thay vì làm hỏng
+cả request (tất cả lỗi → lỗi gốc). `tests/test_architecture.py` chặn domain/infrastructure
+import ngược lên services/api (ba analyzer XSS cũ đang được miễn trừ có ghi chú).
+
+Testcase có nhãn: `backend/tests/fixtures/cases/<family>/` (định dạng trong README thư mục
+đó; hiện 57 case, mô phỏng lab PortSwigger/OWASP). Từ `backend/`:
+
+```powershell
+..\.venv\Scripts\python.exe -m pytest tests/test_case_fixtures.py -q
+..\.venv\Scripts\python.exe -m app.evaluation -v --json results.json
+..\.venv\Scripts\python.exe -m app.evaluation --llm app.infrastructure.llm.family_review:ollama_findings_client
+```
+
+Bảng kết quả gồm TP/FP/FN/TN, `diag` (finding chẩn đoán, không tính FP), precision/recall/F1
+và thời gian. Case hiện được viết cùng analyzer nên 100% ở rule mode chỉ là regression;
+số liệu báo cáo cần case capture độc lập từ lab. Burp UI chưa chọn được các họ này và các
+kiểm tra cần nhiều request chưa có: xem [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md).
+
 Test Java ↔ backend thật mặc định kỳ vọng rule mode. Nếu chạy mock, thêm `"-Dbackend.mode=mock"` bên cạnh `"-Dbackend.integration=true"`.

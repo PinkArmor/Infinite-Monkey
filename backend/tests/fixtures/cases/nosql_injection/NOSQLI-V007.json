@@ -1,0 +1,30 @@
+{
+  "id": "NOSQLI-V007",
+  "family": "nosql_injection",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-INPV-05.6: operator in API query",
+  "description": "User API accepts a $ne operator on a non-filter parameter",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/api/users?role[$ne]=user",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "role[$ne]": "user"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "[{\"username\": \"administrator\", \"role\": \"admin\"}]"
+    }
+  },
+  "expected": [
+    "NoSQL operator accepted (unverified)"
+  ]
+}

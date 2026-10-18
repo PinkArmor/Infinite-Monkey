@@ -1,0 +1,31 @@
+{
+  "id": "RESET-B003",
+  "family": "password_reset",
+  "label": "benign",
+  "reference": "PortSwigger lab: Password reset flows: normal submission",
+  "description": "Token plus new password, no account field",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/forgot-password?temp-forgot-password-token=q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "temp-forgot-password-token=q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe&new-password-1=x&new-password-2=x",
+      "parameters": {
+        "temp-forgot-password-token": "q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe",
+        "new-password-1": "x",
+        "new-password-2": "x"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/login"
+      },
+      "body": null
+    }
+  },
+  "expected": []
+}

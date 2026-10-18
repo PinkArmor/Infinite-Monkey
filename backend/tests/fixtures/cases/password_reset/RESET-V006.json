@@ -1,0 +1,29 @@
+{
+  "id": "RESET-V006",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-ATHN-09: token in response",
+  "description": "The forgot-password API returns the reset token to the requester",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/api/password/forgot",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/json"
+      },
+      "body": "{\"email\": \"carlos@lab.local\"}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"status\": \"ok\", \"resetToken\": \"q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe\"}"
+    }
+  },
+  "expected": [
+    "Password reset token disclosed in response"
+  ]
+}

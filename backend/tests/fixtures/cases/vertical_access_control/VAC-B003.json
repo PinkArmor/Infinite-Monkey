@@ -1,0 +1,26 @@
+{
+  "id": "VAC-B003",
+  "family": "vertical_access_control",
+  "label": "benign",
+  "reference": "False-positive guard: admin login page",
+  "description": "Unauthenticated request to /admin is shown a login form",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/admin",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<form><input name=\"username\"><input type=\"password\" name=\"password\"></form>"
+    }
+  },
+  "expected": []
+}

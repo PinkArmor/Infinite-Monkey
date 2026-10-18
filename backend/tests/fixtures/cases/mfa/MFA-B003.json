@@ -1,0 +1,27 @@
+{
+  "id": "MFA-B003",
+  "family": "mfa",
+  "label": "benign",
+  "reference": "False-positive guard: e-mail verification link",
+  "description": "E-mail ownership link with a numeric code",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/verify-email?code=8812&email=a@example.com",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "code": "8812",
+        "email": "a@example.com"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>E-mail verified</p>"
+    }
+  },
+  "expected": []
+}

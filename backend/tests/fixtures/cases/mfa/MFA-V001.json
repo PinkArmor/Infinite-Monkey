@@ -1,0 +1,33 @@
+{
+  "id": "MFA-V001",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: 2FA simple bypass",
+  "description": "Password step issues a session cookie, then redirects to the code step",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=carlos&password=montoya",
+      "parameters": {
+        "username": "carlos",
+        "password": "montoya"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/login2",
+        "Set-Cookie": "session=dummy1; Secure; HttpOnly"
+      },
+      "body": null
+    }
+  },
+  "expected": [
+    "Session issued before second factor (verify enforcement)"
+  ]
+}

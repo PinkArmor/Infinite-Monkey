@@ -1,0 +1,28 @@
+{
+  "id": "RESET-B002",
+  "family": "password_reset",
+  "label": "benign",
+  "reference": "PortSwigger lab: Password reset flows: normal landing page",
+  "description": "Landing page with a 32-character token and only first-party resources",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/forgot-password?temp-forgot-password-token=q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "temp-forgot-password-token": "q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<script src=\"/resources/js/app.js\"></script><input type=\"hidden\" name=\"temp-forgot-password-token\" value=\"q7Rm2xVb9KpL4sNw8TzY3cHd6FgJ1aUe\">"
+    }
+  },
+  "expected": []
+}

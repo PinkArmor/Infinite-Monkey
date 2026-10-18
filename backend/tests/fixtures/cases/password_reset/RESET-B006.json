@@ -1,0 +1,28 @@
+{
+  "id": "RESET-B006",
+  "family": "password_reset",
+  "label": "benign",
+  "reference": "False-positive guard: X-Forwarded-Host equals target",
+  "description": "Reverse proxy forwards the real host",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/forgot-password",
+      "headers": {
+        "Host": "lab.local",
+        "X-Forwarded-Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=wiener",
+      "parameters": {
+        "username": "wiener"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>Please check your email for a reset password link.</p>"
+    }
+  },
+  "expected": []
+}

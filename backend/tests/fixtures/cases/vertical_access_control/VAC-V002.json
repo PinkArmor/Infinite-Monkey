@@ -1,0 +1,29 @@
+{
+  "id": "VAC-V002",
+  "family": "vertical_access_control",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Unprotected admin functionality with unpredictable URL",
+  "description": "Home page script reveals the admin URL to every visitor",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy1"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<script>var isAdmin = false; if (isAdmin) { var a = document.createElement('a'); a.setAttribute('href', '/admin-l1n0bz'); a.innerText = 'Admin panel'; }</script><a href=\"/my-account\">My account</a>"
+    }
+  },
+  "expected": [
+    "Administrative interface path disclosed"
+  ]
+}

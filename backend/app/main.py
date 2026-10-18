@@ -28,7 +28,7 @@ from app.infrastructure.analyzers.llm_context_analyzer import (
 from app.infrastructure.analyzers.mock_analyzer import MockAnalyzer
 from app.infrastructure.analyzers.registry import build_family_suite
 from app.infrastructure.analyzers.rule_analyzer import RuleAnalyzer
-from app.infrastructure.llm.family_review import family_review_client
+from app.infrastructure.llm.family_review import family_review
 from app.infrastructure.llm.ollama_client import OllamaClient
 from app.infrastructure.llm.ollama_config import OllamaConfig
 from app.parsers.xss_structured_output_parser import (
@@ -98,10 +98,11 @@ def build_analyzer(mode: str | None = None) -> Analyzer:
     if selected_mode == "family":
         # Baseline rules plus the vulnerability-family analyzers;
         # ANALYZER_FAMILIES (comma-separated registry keys) narrows the set and
-        # FAMILY_REVIEW=llm adds the Ollama review step for relevant requests.
+        # FAMILY_REVIEW=llm|rag adds the Ollama review (rag: + knowledge base).
         selected = os.getenv("ANALYZER_FAMILIES", "").strip()
         families = [f.strip() for f in selected.split(",")] if selected else None
-        suite = build_family_suite(families, llm_client=family_review_client())
+        llm_client, retriever = family_review()
+        suite = build_family_suite(families, llm_client, retriever)
         return CompositeAnalyzer([RuleAnalyzer(), suite])
     raise ValueError("ANALYZER_MODE must be rule, mock, llm, llm_context or family")
 

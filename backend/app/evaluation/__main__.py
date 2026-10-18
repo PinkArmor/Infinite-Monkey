@@ -9,8 +9,10 @@ Modes, to measure the effect of the LLM and of RAG on the same cases::
     python -m app.evaluation --llm pkg.module:make_client      # rule + LLM
     python -m app.evaluation --llm pkg.module:make_client \\
                              --retriever pkg.module:make_retriever   # + RAG
+    python -m app.evaluation --llm pkg.module:make_client --rag   # + bundled KB
 
-A factory is a zero-argument callable returning an ``LLMClient``/``Retriever``.
+A factory is a zero-argument callable returning an ``LLMClient``, a
+``Retriever`` or a ``family -> Retriever`` callable.
 """
 
 import argparse
@@ -25,6 +27,7 @@ from app.domain.interfaces.retriever import Retriever
 from app.evaluation.cases import DEFAULT_CASES_DIR, load_cases
 from app.evaluation.metrics import FamilySummary, evaluate
 from app.infrastructure.analyzers.registry import build_family_analyzers
+from app.infrastructure.vectorstore.bm25 import knowledge_base_retrievers
 
 
 class CountingClient(LLMClient):
@@ -81,13 +84,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--family", action="append", help="limit to a family")
     parser.add_argument("--llm", metavar="MODULE:FACTORY", help="LLMClient factory")
     parser.add_argument(
-        "--retriever", metavar="MODULE:FACTORY", help="Retriever factory (needs --llm)"
+        "--retriever",
+        metavar="MODULE:FACTORY",
+        help="factory returning a Retriever or a family -> Retriever callable",
+    )
+    parser.add_argument(
+        "--rag",
+        action="store_true",
+        help="use the bundled knowledge base as retriever (needs --llm)",
     )
     parser.add_argument("--json", type=Path, help="write per-case results here")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
-    if args.retriever and not args.llm:
-        parser.error("--retriever requires --llm")
+    if (args.retriever or args.rag) and not args.llm:
+        parser.error("--retriever/--rag requires --llm")
+    if args.retriever and args.rag:
+        parser.error("use either --retriever or --rag")
 
     cases = load_cases(args.cases_dir, args.family)
     if not cases:
@@ -95,11 +107,19 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     client = CountingClient(load_factory(args.llm)) if args.llm else None  # type: ignore[arg-type]
-    retriever = load_factory(args.retriever) if args.retriever else None
+    retriever = (
+        knowledge_base_retrievers()
+        if args.rag
+        else load_factory(args.retriever)
+        if args.retriever
+        else None
+    )
     if client and not isinstance(client.inner, LLMClient):
         parser.error("--llm factory must return an LLMClient")
-    if retriever is not None and not isinstance(retriever, Retriever):
-        parser.error("--retriever factory must return a Retriever")
+    if retriever is not None and not (
+        isinstance(retriever, Retriever) or callable(retriever)
+    ):
+        parser.error("--retriever factory must return a Retriever or a callable")
     mode = "rag" if retriever else "llm" if client else "rule"
 
     analyzers = build_family_analyzers(args.family, client, retriever)

@@ -18,7 +18,7 @@ from app.infrastructure.analyzers.injection.nosql_injection import (
     NOSQLI_AUTH_BYPASS,
     NoSqlInjectionAnalyzer,
 )
-from app.infrastructure.llm.family_review import family_review_client
+from app.infrastructure.llm.family_review import family_review
 from app.infrastructure.llm.ollama_client import OllamaClient
 from app.main import build_analyzer
 
@@ -146,12 +146,16 @@ def test_findings_schema_wraps_finding_list():
 
 def test_family_review_env(monkeypatch):
     monkeypatch.delenv("FAMILY_REVIEW", raising=False)
-    assert family_review_client() is None
+    assert family_review() == (None, None)
     monkeypatch.setenv("FAMILY_REVIEW", "llm")
-    assert isinstance(family_review_client(), OllamaClient)
+    client, retrievers = family_review()
+    assert isinstance(client, OllamaClient) and retrievers is None
     monkeypatch.setenv("FAMILY_REVIEW", "rag")
+    client, retrievers = family_review()
+    assert isinstance(client, OllamaClient) and callable(retrievers)
+    monkeypatch.setenv("FAMILY_REVIEW", "embeddings")
     with pytest.raises(ValueError, match="FAMILY_REVIEW"):
-        family_review_client()
+        family_review()
 
 
 def test_family_mode_with_review_builds_without_calling_the_model(monkeypatch):

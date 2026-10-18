@@ -14,7 +14,13 @@ Rules:
   required. Severity is one of info, low, medium, high, critical.
 - Every finding needs at least one evidence item whose location names the
   request input (e.g. "query.id") or "response.body".
+- "weakness" MUST be copied exactly from this list: {{weaknesses}}
+- Evidence locations must name something present below: an input such as
+  "query.id" or "body.password", "request.headers.<name>", "response.body",
+  "response.headers.<name>" or "response.status_code". Never invent inputs.
 - You may keep, adjust, or drop the candidate findings produced by passive rules.
+  Candidates with confidence >= 0.7 rest on deterministic evidence and are kept
+  even if you omit them.
 
 Answer with JSON only, no prose, exactly in this shape:
 {"findings": [{"weakness": "...", "cwe": "CWE-89", "severity": "high",

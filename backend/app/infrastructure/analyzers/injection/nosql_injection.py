@@ -31,6 +31,12 @@ class NoSqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
 
     prompt_name = "nosql_injection.md"
     allowed_cwes = {"CWE-943", "CWE-209"}
+    weaknesses = {
+        NOSQLI_ERROR_BASED,
+        NOSQLI_AUTH_BYPASS,
+        NOSQLI_OPERATOR_ACCEPTED,
+        NOSQL_ERROR_DISCLOSURE,
+    }
     rag_topic = "NoSQL injection MongoDB operator"
 
     def extract(self, context: TransactionContext) -> InjectionFeatures:

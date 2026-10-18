@@ -26,6 +26,32 @@ def incomplete_finding(name: str, error: Exception) -> Finding:
     )
 
 
+REVIEW_REJECTED = "LLM review rejected"
+DIAGNOSTIC_PREFIXES = ("Analysis incomplete", REVIEW_REJECTED)
+
+
+def review_rejected_finding(name: str, error: Exception) -> Finding:
+    """Visible marker that the model answer failed validation for one family."""
+    return Finding(
+        weakness=f"{REVIEW_REJECTED} ({name})",
+        cwe=None,
+        severity=Severity.INFO,
+        confidence=1.0,
+        evidence=[Evidence(location="analyzer", description=str(error))],
+        explanation=(
+            f"The model answer for {name} failed schema or grounding checks and was "
+            "discarded. The passive rule findings for this family are shown "
+            "without LLM review."
+        ),
+        recommendation="Review the rule findings manually or resend the request.",
+    )
+
+
+def is_diagnostic(finding: Finding) -> bool:
+    """Findings that describe the analysis itself, not the target."""
+    return finding.cwe is None and finding.weakness.startswith(DIAGNOSTIC_PREFIXES)
+
+
 def run_isolated(
     parts: Sequence[tuple[str, Callable[[], list[Finding]]]],
 ) -> list[Finding]:

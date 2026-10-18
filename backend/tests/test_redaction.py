@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 
@@ -38,8 +39,29 @@ def test_json_body_nested():
     body = json.dumps({"user": {"name": "a", "password": "S1"}, "token": "S2"})
     assert json.loads(redact_body(body)) == {
         "user": {"name": "a", "password": REDACTED},
-        "token": REDACTED,
+        "token": "[redacted:2 chars]",
     }
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("mfa-code=0123", "mfa-code=[redacted:4 digits]"),
+        ('{"otp": "482913"}', '{"otp": "[redacted:6 digits]"}'),
+        ("password=hunter2", f"password={REDACTED}"),
+        (
+            "temp-forgot-password-token=abc",
+            "temp-forgot-password-token=[redacted:3 chars]",
+        ),
+    ],
+)
+def test_codes_and_tokens_keep_only_their_shape(body, expected):
+    assert redact_body(body) == expected
+
+
+def test_redaction_is_idempotent():
+    once = redact_text("otp=1234&session=S1")
+    assert redact_text(once) == once
 
 
 def test_query_string():
@@ -79,7 +101,8 @@ def test_features_and_marker_excerpts():
         "markers": [{"location": "body.password", "kind": "k", "excerpt": "S2"}],
         "note": "mfa-code=S3",
     }
-    assert "S" not in json.dumps(redact_features(features)).replace("[redacted]", "")
+    masked = re.sub(r"\[redacted[^\]]*\]", "", json.dumps(redact_features(features)))
+    assert "S" not in masked
 
 
 def test_prompt_contains_no_secret_from_any_location():

@@ -108,6 +108,13 @@ class MfaAnalyzer(FamilyAnalyzer[MfaFeatures]):
 
     prompt_name = "mfa_authentication.md"
     allowed_cwes = {"CWE-200", "CWE-287", "CWE-307", "CWE-598", "CWE-602"}
+    weaknesses = {
+        MFA_CODE_LEAK,
+        MFA_CLIENT_STATE,
+        MFA_CLIENT_USER,
+        MFA_LOW_ENTROPY,
+        MFA_CODE_IN_URL,
+    }
     rag_topic = "multi-factor authentication 2FA bypass"
 
     def extract(self, context: TransactionContext) -> MfaFeatures:

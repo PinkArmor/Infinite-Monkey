@@ -30,6 +30,7 @@ class SqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
 
     prompt_name = "sql_injection.md"
     allowed_cwes = {"CWE-89", "CWE-209"}
+    weaknesses = {SQLI_ERROR_BASED, SQLI_SERVER_ERROR, SQL_ERROR_DISCLOSURE}
     rag_topic = "SQL injection"
 
     def extract(self, context: TransactionContext) -> InjectionFeatures:

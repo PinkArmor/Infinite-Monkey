@@ -1,0 +1,349 @@
+[
+  {
+    "family": "mfa",
+    "kind": "weakness",
+    "query": "MFA code disclosed in response",
+    "expected": [
+      "mfa/mfa-logic-flaws#code-returned-to-the-client"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "weakness",
+    "query": "MFA state controlled by client",
+    "expected": [
+      "mfa/mfa-logic-flaws#client-side-mfa-state-and-response-manipulation"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "weakness",
+    "query": "MFA step trusts client-supplied account identifier",
+    "expected": [
+      "mfa/mfa-logic-flaws#account-to-verify-chosen-by-the-client"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "weakness",
+    "query": "Low-entropy MFA code (brute-force risk)",
+    "expected": [
+      "mfa/mfa-logic-flaws#brute-forcing-short-codes"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "weakness",
+    "query": "MFA code sent in URL",
+    "expected": [
+      "mfa/mfa-logic-flaws#codes-in-urls"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "weakness",
+    "query": "Session issued before second factor (verify enforcement)",
+    "expected": [
+      "mfa/mfa-logic-flaws#skipping-the-second-factor-partially-authenticated-session"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Password reset poisoning via host header (unverified)",
+    "expected": [
+      "password_reset/password-reset-flaws#password-reset-poisoning-through-the-host-header"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Password reset link built from attacker-controlled host",
+    "expected": [
+      "password_reset/password-reset-flaws#password-reset-poisoning-through-the-host-header"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Password reset token disclosed in response",
+    "expected": [
+      "password_reset/password-reset-flaws#token-disclosure-and-weak-tokens"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Password reset accepted without a token",
+    "expected": [
+      "password_reset/password-reset-flaws#token-not-checked-on-submission"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Password reset trusts client-supplied account identifier",
+    "expected": [
+      "password_reset/password-reset-flaws#account-chosen-by-the-client-on-submission"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Low-entropy password reset token",
+    "expected": [
+      "password_reset/password-reset-flaws#token-disclosure-and-weak-tokens"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Password reset token may leak via Referer",
+    "expected": [
+      "password_reset/password-reset-flaws#token-disclosure-and-weak-tokens"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Account enumeration via password reset response",
+    "expected": [
+      "password_reset/password-reset-flaws#user-enumeration-in-recovery"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "weakness",
+    "query": "Password change without current password",
+    "expected": [
+      "password_reset/password-reset-flaws#password-change-without-the-current-password"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "weakness",
+    "query": "NoSQL Injection (error-based indicator)",
+    "expected": [
+      "nosql_injection/nosql-injection#javascript-and-syntax-injection-where",
+      "nosql_injection/nosql-injection#error-disclosure"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "weakness",
+    "query": "NoSQL Injection (possible authentication bypass)",
+    "expected": [
+      "nosql_injection/nosql-injection#operator-injection"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "weakness",
+    "query": "NoSQL operator accepted (unverified)",
+    "expected": [
+      "nosql_injection/nosql-injection#operator-injection",
+      "nosql_injection/nosql-injection#distinguishing-query-builder-apis"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "weakness",
+    "query": "NoSQL database error disclosure",
+    "expected": [
+      "nosql_injection/nosql-injection#error-disclosure"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "weakness",
+    "query": "NoSQL JavaScript injection payload accepted (unverified)",
+    "expected": [
+      "nosql_injection/nosql-injection#javascript-and-syntax-injection-where"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "weakness",
+    "query": "Privilege level controlled by client-supplied value",
+    "expected": [
+      "vertical_access_control/vertical-access-control#role-carried-in-client-controlled-data"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "weakness",
+    "query": "Role attribute accepted in account update (mass assignment)",
+    "expected": [
+      "vertical_access_control/vertical-access-control#mass-assignment-of-role-attributes"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "weakness",
+    "query": "Role attribute returned by account update (mass assignment candidate)",
+    "expected": [
+      "vertical_access_control/vertical-access-control#mass-assignment-of-role-attributes"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "weakness",
+    "query": "Administrative interface path disclosed",
+    "expected": [
+      "vertical_access_control/vertical-access-control#unprotected-administrative-functionality"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "weakness",
+    "query": "Access control bypass via URL override header (unverified)",
+    "expected": [
+      "vertical_access_control/vertical-access-control#url-based-bypass-with-override-headers"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "weakness",
+    "query": "Administrative function reachable without admin credentials",
+    "expected": [
+      "vertical_access_control/vertical-access-control#unprotected-administrative-functionality"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "question",
+    "query": "can I skip the 2FA page and open my-account directly after the password",
+    "expected": [
+      "mfa/mfa-logic-flaws#skipping-the-second-factor-partially-authenticated-session"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "question",
+    "query": "change the verify cookie to another username to generate their code",
+    "expected": [
+      "mfa/mfa-logic-flaws#account-to-verify-chosen-by-the-client"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "question",
+    "query": "how many digits should an OTP have and how many attempts are allowed",
+    "expected": [
+      "mfa/mfa-logic-flaws#brute-forcing-short-codes"
+    ]
+  },
+  {
+    "family": "mfa",
+    "kind": "question",
+    "query": "mfa_verified=true flag sent by the browser",
+    "expected": [
+      "mfa/mfa-logic-flaws#client-side-mfa-state-and-response-manipulation"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "question",
+    "query": "X-Forwarded-Host changes the link in the reset email",
+    "expected": [
+      "password_reset/password-reset-flaws#password-reset-poisoning-through-the-host-header"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "question",
+    "query": "deleted the temp-forgot-password-token value and changed the username",
+    "expected": [
+      "password_reset/password-reset-flaws#token-not-checked-on-submission",
+      "password_reset/password-reset-flaws#account-chosen-by-the-client-on-submission"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "question",
+    "query": "inject markup after the port in the Host header of the email",
+    "expected": [
+      "password_reset/password-reset-flaws#dangling-markup-and-port-based-poisoning"
+    ]
+  },
+  {
+    "family": "password_reset",
+    "kind": "question",
+    "query": "forgot password says invalid username for unknown users",
+    "expected": [
+      "password_reset/password-reset-flaws#user-enumeration-in-recovery"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "question",
+    "query": "login bypass with password $ne in MongoDB",
+    "expected": [
+      "nosql_injection/nosql-injection#operator-injection"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "question",
+    "query": "recover the admin password character by character with $regex",
+    "expected": [
+      "nosql_injection/nosql-injection#extracting-data-with-regex"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "question",
+    "query": "Gifts'||1||' shows unreleased products",
+    "expected": [
+      "nosql_injection/nosql-injection#javascript-and-syntax-injection-where"
+    ]
+  },
+  {
+    "family": "nosql_injection",
+    "kind": "question",
+    "query": "Strapi filters[price][$gt] parameter",
+    "expected": [
+      "nosql_injection/nosql-injection#distinguishing-query-builder-apis"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "question",
+    "query": "Admin=false cookie set at login",
+    "expected": [
+      "vertical_access_control/vertical-access-control#role-carried-in-client-controlled-data"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "question",
+    "query": "robots.txt lists the administrator-panel",
+    "expected": [
+      "vertical_access_control/vertical-access-control#unprotected-administrative-functionality"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "question",
+    "query": "X-Original-URL header routes GET / to /admin",
+    "expected": [
+      "vertical_access_control/vertical-access-control#url-based-bypass-with-override-headers"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "question",
+    "query": "switch POST to GET to bypass the admin-roles check",
+    "expected": [
+      "vertical_access_control/vertical-access-control#method-based-and-referer-based-checks"
+    ]
+  },
+  {
+    "family": "vertical_access_control",
+    "kind": "question",
+    "query": "replay admin requests with a low-privileged session to compare",
+    "expected": [
+      "vertical_access_control/vertical-access-control#testing-approach"
+    ]
+  }
+]

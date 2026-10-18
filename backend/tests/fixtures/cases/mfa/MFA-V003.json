@@ -1,0 +1,31 @@
+{
+  "id": "MFA-V003",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: 2FA broken logic (step 2)",
+  "description": "Code submitted with verify cookie changed to the victim; 4-digit code",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login2",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy2; verify=carlos",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "mfa-code=0123",
+      "parameters": {
+        "mfa-code": "0123"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>Incorrect security code</p>"
+    }
+  },
+  "expected": [
+    "MFA step trusts client-supplied account identifier",
+    "Low-entropy MFA code (brute-force risk)"
+  ]
+}

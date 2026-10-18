@@ -1,0 +1,28 @@
+{
+  "id": "MFA-B002",
+  "family": "mfa",
+  "label": "benign",
+  "reference": "False-positive guard: coupon form",
+  "description": "A shop coupon field named code is not a second factor",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/cart/coupon",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "code=1234&email=a@example.com",
+      "parameters": {
+        "code": "1234",
+        "email": "a@example.com"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>Coupon applied</p>"
+    }
+  },
+  "expected": []
+}

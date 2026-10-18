@@ -1,0 +1,27 @@
+{
+  "id": "MFA-B006",
+  "family": "mfa",
+  "label": "benign",
+  "reference": "PortSwigger 2FA labs: code entry page",
+  "description": "The code page asks for a code without revealing it",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/login2",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy8"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<p>Please enter your 4-digit security code</p><input name=\"mfa-code\">"
+    }
+  },
+  "expected": []
+}

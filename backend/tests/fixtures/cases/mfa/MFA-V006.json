@@ -1,0 +1,31 @@
+{
+  "id": "MFA-V006",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "CWE-598: code in query string",
+  "description": "The verification form submits the code with GET",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/2fa/verify?otp=482913",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy5"
+      },
+      "body": null,
+      "parameters": {
+        "otp": "482913"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/my-account"
+      },
+      "body": null
+    }
+  },
+  "expected": [
+    "MFA code sent in URL"
+  ]
+}

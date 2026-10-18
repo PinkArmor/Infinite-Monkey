@@ -90,22 +90,7 @@ def test_unknown_mode_is_rejected(monkeypatch):
         create_app()
 
 
-# The MFA prompt is still to be written; strict xfail flags it once it exists.
-MISSING_PROMPTS = {"mfa"}
-
-
-@pytest.mark.parametrize(
-    "family",
-    [
-        pytest.param(
-            name,
-            marks=pytest.mark.xfail(strict=True, reason="prompt not written yet"),
-        )
-        if name in MISSING_PROMPTS
-        else name
-        for name in FAMILY_ANALYZERS
-    ],
-)
+@pytest.mark.parametrize("family", sorted(FAMILY_ANALYZERS))
 def test_every_registered_family_has_its_prompt(family):
     assert (PROMPT_DIR / FAMILY_ANALYZERS[family].prompt_name).is_file()
 

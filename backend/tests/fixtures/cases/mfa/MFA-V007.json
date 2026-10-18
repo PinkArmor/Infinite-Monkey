@@ -1,0 +1,29 @@
+{
+  "id": "MFA-V007",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-ATHN-11: code in page",
+  "description": "The code page pre-fills the expected code in a hidden input",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/login2",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy6"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<form method=\"POST\"><input type=\"hidden\" name=\"mfa-code\" value=\"0451\"><input name=\"code-entry\"></form>"
+    }
+  },
+  "expected": [
+    "MFA code disclosed in response"
+  ]
+}

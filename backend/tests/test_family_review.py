@@ -159,3 +159,17 @@ def test_family_mode_with_review_builds_without_calling_the_model(monkeypatch):
     monkeypatch.setenv("ANALYZER_FAMILIES", "nosql_injection")
     _, suite = build_analyzer("family").analyzers
     assert suite.analyzers[0].reviewer is not None
+
+
+def test_inputs_keep_the_location_the_value_travels_in():
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "GET",
+                "url": "http://lab.local/2fa?otp=1234",
+                "parameters": {"otp": "1234"},
+            },
+            "response": {"status_code": 200, "headers": {}, "body": ""},
+        }
+    )
+    assert [i.location for i in extract_inputs(transaction)] == ["query.otp"]

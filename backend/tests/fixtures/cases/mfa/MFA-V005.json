@@ -1,0 +1,27 @@
+{
+  "id": "MFA-V005",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-ATHN-11: client-side MFA state",
+  "description": "Account page reached with a client cookie claiming MFA is complete",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/my-account",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy4; mfa_verified=true"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<h1>My account</h1>"
+    }
+  },
+  "expected": [
+    "MFA state controlled by client"
+  ]
+}

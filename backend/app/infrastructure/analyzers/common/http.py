@@ -86,8 +86,6 @@ def extract_inputs(transaction: HttpTransaction) -> list[InputValue]:
     """Collect user-controlled values from parameters, query, body and cookies."""
     request = transaction.request
     found: list[InputValue] = []
-    for name, value in request.parameters.items():
-        found.append(InputValue(f"parameter.{name}", name, value))
     for name, value in parse_qsl(urlsplit(request.url).query, keep_blank_values=True):
         found.append(InputValue(f"query.{name}", name, value))
     body = request.body or ""
@@ -104,6 +102,10 @@ def extract_inputs(transaction: HttpTransaction) -> list[InputValue]:
             found.append(InputValue(f"body.{name}", name, value))
     for name, value in request_cookies(transaction).items():
         found.append(InputValue(f"cookie.{name}", name, value))
+    # Montoya parameters last: the query/body/cookie entry for the same value is
+    # kept because its location says where the value travels (URL vs body).
+    for name, value in request.parameters.items():
+        found.append(InputValue(f"parameter.{name}", name, value))
 
     unique: dict[tuple[str, str], InputValue] = {}
     for item in found:

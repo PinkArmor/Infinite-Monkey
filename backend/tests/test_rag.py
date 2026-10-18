@@ -23,6 +23,7 @@ from app.infrastructure.vectorstore.bm25 import (
     knowledge_base_retrievers,
     tokenize,
 )
+from app.rag import evaluate as retrieval
 from app.rag.knowledge import CorpusError, chunk_document, load_corpus
 
 NOTE = """---
@@ -164,3 +165,31 @@ def test_retrieval_failure_is_an_error_not_an_empty_context():
 
     with pytest.raises(AnalysisError, match="retrieval"):
         PasswordResetAnalyzer(FakeLLM(), Broken()).analyze(RESET)
+
+
+def test_plurals_fold_and_family_idf_ignores_shared_words():
+    assert tokenize("codes URLs access") == ["code", "url", "access"]
+    index = knowledge_base_index()
+    top = index.search("MFA code sent in URL", 1, "mfa")[0].chunk
+    assert top.id == "mfa/mfa-logic-flaws#codes-in-urls"
+    assert all(c.family == "mfa" for c in index.scoped("mfa").chunks)
+
+
+def test_retrieval_quality_does_not_regress():
+    summaries = retrieval.evaluate(retrieval.load_queries())
+    assert summaries["all"].hit_at(3) >= 0.95
+    assert summaries["all"].mrr >= 0.85
+    for family in set(FAMILY_ANALYZERS) - {"sql_injection"}:
+        assert summaries[family].hit_at(3) >= 0.85, family
+
+
+def test_evaluation_rejects_unknown_chunk_ids():
+    with pytest.raises(ValueError, match="unknown expected"):
+        retrieval.evaluate(
+            [{"family": "mfa", "kind": "question", "query": "x", "expected": ["nope"]}]
+        )
+
+
+def test_retrieval_cli_prints_the_table(capsys):
+    assert retrieval.main([]) == 0
+    assert "hit@3" in capsys.readouterr().out

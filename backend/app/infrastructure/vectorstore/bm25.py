@@ -24,15 +24,24 @@ STOPWORDS = frozenset(
 )
 
 
+def _stem(token: str) -> str:
+    """Fold simple plurals so "codes"/"code" and "URLs"/"URL" match."""
+    if len(token) > 3 and token.endswith("s") and not token.endswith(("ss", "us")):
+        return token[:-1]
+    return token
+
+
 def tokenize(text: str) -> list[str]:
     tokens: list[str] = []
     for token in TOKEN.findall(text.lower()):
         if token in STOPWORDS:
             continue
-        tokens.append(token)
+        tokens.append(_stem(token))
         # Also index the parts of hyphenated words: "x-forwarded-host" -> host.
         if "-" in token or "_" in token:
-            tokens.extend(p for p in re.split(r"[-_]", token) if p not in STOPWORDS)
+            tokens.extend(
+                _stem(p) for p in re.split(r"[-_]", token) if p not in STOPWORDS
+            )
     return tokens
 
 
@@ -48,6 +57,7 @@ class Bm25Index:
     def __init__(self, chunks: list[KnowledgeChunk], k1: float = 1.5, b: float = 0.75):
         self.chunks = chunks
         self.k1, self.b = k1, b
+        self._scoped: dict[str, Bm25Index] = {}
         self.docs = [
             Counter(tokenize(f"{c.title} {c.heading} {c.heading} {c.text}"))
             for c in chunks
@@ -63,16 +73,28 @@ class Bm25Index:
             for term, n in frequency.items()
         }
 
+    def scoped(self, family: str) -> "Bm25Index":
+        """Index over one family's chunks, with IDF computed inside the family.
+
+        Words every note of a family shares ("reset", "mfa") then carry little
+        weight, so the specific terms of a query decide the ranking.
+        """
+        if family not in self._scoped:
+            self._scoped[family] = Bm25Index(
+                [c for c in self.chunks if c.family == family], self.k1, self.b
+            )
+        return self._scoped[family]
+
     def search(
         self, query: str, top_k: int = 5, family: str | None = None
     ) -> list[ScoredChunk]:
         if top_k <= 0:
             raise ValueError("top_k must be positive")
+        if family is not None:
+            return self.scoped(family).search(query, top_k)
         terms = set(tokenize(query))
         results: list[ScoredChunk] = []
         for chunk, doc, length in zip(self.chunks, self.docs, self.lengths):
-            if family is not None and chunk.family != family:
-                continue
             score = 0.0
             for term in terms & doc.keys():
                 tf = doc[term]

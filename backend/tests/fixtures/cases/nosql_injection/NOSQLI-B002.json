@@ -1,0 +1,29 @@
+{
+  "id": "NOSQLI-B002",
+  "family": "nosql_injection",
+  "label": "benign",
+  "reference": "False-positive guard: Strapi filter API",
+  "description": "Documented filters[field][$op] syntax on a content API",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/api/products?filters[price][$gt]=10&sort=price",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "filters[price][$gt]": "10",
+        "sort": "price"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"data\": [], \"meta\": {}}"
+    }
+  },
+  "expected": []
+}

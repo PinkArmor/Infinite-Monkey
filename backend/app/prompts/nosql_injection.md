@@ -11,6 +11,13 @@ Rules:
   names the injected operator or $where expression.
 - An operator that is merely accepted (2xx) without a visible effect is a
   low-confidence observation that needs manual verification (<= 0.4).
+- Syntax injection into a server-side JavaScript query ($where/mapReduce), e.g.
+  Gifts'||1||' or x' && this.password[0]=='a' || 'a'=='b, that is merely
+  accepted is also an unverified observation (<= 0.4); a quote or such payload
+  that causes a MongoDB/JSInterpreterFailure error supports injection.
+- Operators on documented query-builder parameters (filters[price][$gt]=10,
+  where[...]) are API syntax, not injection, unless an error or auth bypass
+  shows otherwise.
 - A database error without injected input is "NoSQL database error disclosure"
   (CWE-209).
 - Confidence is your certainty in [0, 1]. Severity is one of info, low, medium,

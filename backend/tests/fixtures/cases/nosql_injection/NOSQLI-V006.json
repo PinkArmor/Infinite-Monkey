@@ -1,0 +1,29 @@
+{
+  "id": "NOSQLI-V006",
+  "family": "nosql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Exploiting NoSQL operator injection to extract unknown fields",
+  "description": "Unknown operator reaches MongoDB and is reported back",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/json"
+      },
+      "body": "{\"username\": \"wiener\", \"password\": {\"$foo\": \"\"}}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 500,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"message\": \"MongoServerError: unknown operator: $foo\"}"
+    }
+  },
+  "expected": [
+    "NoSQL Injection (error-based indicator)"
+  ]
+}

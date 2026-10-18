@@ -66,6 +66,12 @@ NOSQL_VALUE_PATTERNS: dict[str, re.Pattern[str]] = {
     "js-boolean": re.compile(
         r"['\"]\s*(?:\|\||&&)\s*['\"]?\w*['\"]?\s*={2,3}\s*['\"]?\w*", re.IGNORECASE
     ),
+    # Gifts'||1||'  /  x' && 0 && 'x  (PortSwigger "Detecting NoSQL injection")
+    "js-logic": re.compile(
+        r"['\"]\s*(?:\|\||&&)\s*(?:\d+|true|false|['\"][^'\"]*['\"])\s*(?:\|\||&&)",
+        re.IGNORECASE,
+    ),
+    "null-byte": re.compile(r"['\"]\x00"),
     "js-return": re.compile(r";\s*return\s+(?:true|1|this)\b", re.IGNORECASE),
     "js-this-property": re.compile(r"\bthis\.\w+\s*(?:\.match\(|==|!=|\[)"),
 }
@@ -131,7 +137,9 @@ NOSQL_ERROR_PATTERNS: dict[str, re.Pattern[str]] = {
         r"\$where.{0,60}(?:SyntaxError|ReferenceError)|"
         r"(?:SyntaxError|ReferenceError).{0,60}\$where|"
         r"Can't canonicalize query|BSON(?:Type)?Error|"
-        r"CastError: Cast to \w+ failed",
+        r"CastError: Cast to \w+ failed"
+        r"|JSInterpreterFailure|Command failed with error \d+ \(\w+\)|"
+        r"SyntaxError: unterminated string literal",
         re.IGNORECASE | re.DOTALL,
     ),
     "CouchDB": re.compile(r"\"error\"\s*:\s*\"query_parse_error\""),

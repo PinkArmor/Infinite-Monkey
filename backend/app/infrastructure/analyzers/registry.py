@@ -4,6 +4,8 @@ Each member registers their families here; keys are also the ``family`` value
 used by test-case fixtures under ``backend/tests/fixtures/cases/<family>/``.
 """
 
+from collections.abc import Callable
+
 from app.domain.interfaces.llm_client import LLMClient
 from app.domain.interfaces.retriever import Retriever
 from app.infrastructure.analyzers.access_control.vertical import (
@@ -30,24 +32,37 @@ FAMILY_ANALYZERS: dict[str, type[FamilyAnalyzer]] = {
     "vertical_access_control": VerticalAccessControlAnalyzer,
 }
 
+# One retriever for every family, or a factory giving each family its own
+# (e.g. a knowledge-base retriever scoped to that family's notes).
+RetrieverSource = Retriever | Callable[[str], Retriever]
+
+
+def _retriever_for(source: RetrieverSource | None, family: str) -> Retriever | None:
+    if source is None or isinstance(source, Retriever):
+        return source
+    return source(family)
+
 
 def build_family_analyzers(
     families: list[str] | None = None,
     llm_client: LLMClient | None = None,
-    retriever: Retriever | None = None,
+    retriever: RetrieverSource | None = None,
 ) -> dict[str, FamilyAnalyzer]:
     """Instantiate the selected families (all when ``families`` is None)."""
     names = list(FAMILY_ANALYZERS) if families is None else families
     unknown = sorted(set(names) - set(FAMILY_ANALYZERS))
     if unknown:
         raise ValueError(f"Unknown analyzer family: {', '.join(unknown)}")
-    return {name: FAMILY_ANALYZERS[name](llm_client, retriever) for name in names}
+    return {
+        name: FAMILY_ANALYZERS[name](llm_client, _retriever_for(retriever, name))
+        for name in names
+    }
 
 
 def build_family_suite(
     families: list[str] | None = None,
     llm_client: LLMClient | None = None,
-    retriever: Retriever | None = None,
+    retriever: RetrieverSource | None = None,
 ) -> FamilySuite:
     """All selected families behind one Analyzer sharing a per-request context."""
     return FamilySuite(

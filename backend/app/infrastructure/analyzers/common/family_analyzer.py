@@ -83,7 +83,9 @@ class FamilyAnalyzer[F](Analyzer):
         features = self.extract(context)
         findings = self.rule_findings(features)
         if self.reviewer and self.is_relevant(features):
-            query = " ".join([self.rag_topic, *(f.weakness for f in findings)])
+            # Rule findings name the exact issue; the generic topic is a fallback
+            # so it does not pull unrelated notes ahead of the specific ones.
+            query = " ".join(f.weakness for f in findings) or self.rag_topic
             try:
                 reviewed = self.reviewer.review(
                     context.transaction, features, findings, query, context.inputs

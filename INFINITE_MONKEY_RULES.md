@@ -152,7 +152,9 @@ provider-specific response. The next injection family after XSS is **SQLi**. See
 At v0.0 `ANALYZER_MODE` accepts `rule`, `mock`, `llm`, `llm_context`, or `family`.
 `family` runs RuleAnalyzer plus the registered family analyzers
 (`infrastructure/analyzers/registry.py`); `FAMILY_REVIEW=llm` adds the Ollama review
-step. New families subclass `FamilyAnalyzer`, declare `weaknesses`/`allowed_cwes`, add a
+step and `FAMILY_REVIEW=rag` adds the BM25 knowledge base (`app/rag/`,
+`infrastructure/vectorstore/`), one retriever per family. Document new weaknesses in
+`docs/family_analyzers.md`. New families subclass `FamilyAnalyzer`, declare `weaknesses`/`allowed_cwes`, add a
 prompt in `app/prompts/` and labelled cases in `tests/fixtures/cases/<family>/`. Per-family
 dispatch from Burp and multi-request analysis are proposed in
 [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md).

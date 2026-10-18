@@ -258,8 +258,16 @@ Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Com
 
 Giới hạn bằng `ANALYZER_FAMILIES=mfa,password_reset`. Mặc định chỉ chạy rule. Đặt thêm
 `FAMILY_REVIEW=llm` (cùng `LLM_BASE_URL`, `LLM_MODEL`, `LLM_TIMEOUT_SECONDS`) để mỗi họ gọi
-Ollama với schema `{"findings": [...]}` khi transaction liên quan; nên đặt
-`AI_REQUEST_TIMEOUT_SECONDS=180` cho Burp. Startup không gọi model.
+Ollama với schema `{"findings": [...]}` khi transaction liên quan, hoặc `FAMILY_REVIEW=rag`
+để thêm ngữ cảnh từ knowledge base; nên đặt `AI_REQUEST_TIMEOUT_SECONDS=180` cho Burp.
+Startup không gọi model.
+
+RAG: knowledge base ở `backend/app/rag/corpus/<family>/*.md` (ghi chú từ OWASP, CWE,
+PortSwigger, có nguồn), chunk theo mục `##` (`app/rag/knowledge.py`), truy xuất BM25 offline
+theo từng họ (`app/infrastructure/vectorstore/bm25.py`). Query là tên weakness rule tìm
+được. Đo chất lượng truy xuất: `python -m app.rag.evaluate -v` (hit@1/hit@3/MRR trên 43
+query có nhãn). I/O, evidence và tiêu chí xác nhận từng weakness:
+[family_analyzers.md](docs/family_analyzers.md).
 
 Kiểm soát output LLM (`common/llm_review.py`): weakness phải nằm trong danh sách của họ,
 CWE trong phạm vi, mọi evidence location phải tồn tại trong transaction (input, header,
@@ -281,6 +289,8 @@ Testcase có nhãn: `backend/tests/fixtures/cases/<family>/` (định dạng tro
 ..\.venv\Scripts\python.exe -m pytest tests/test_case_fixtures.py -q
 ..\.venv\Scripts\python.exe -m app.evaluation -v --json results.json
 ..\.venv\Scripts\python.exe -m app.evaluation --llm app.infrastructure.llm.family_review:ollama_findings_client
+..\.venv\Scripts\python.exe -m app.evaluation --llm app.infrastructure.llm.family_review:ollama_findings_client --rag
+..\.venv\Scripts\python.exe -m app.rag.evaluate -v
 ```
 
 Bảng kết quả gồm TP/FP/FN/TN, `diag` (finding chẩn đoán, không tính FP), precision/recall/F1

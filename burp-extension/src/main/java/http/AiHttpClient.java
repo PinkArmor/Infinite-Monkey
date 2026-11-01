@@ -70,10 +70,21 @@ public final class AiHttpClient implements AutoCloseable {
 
   public AnalysisResponse analyze(HttpTransaction transaction, String jobId)
       throws IOException, InterruptedException {
+    return analyzeAt(endpoint, transaction, jobId);
+  }
+
+  public AnalysisResponse analyzeFamily(HttpTransaction transaction, String jobId, String family)
+      throws IOException, InterruptedException {
+    if (!Set.of(
+            "sql_injection", "nosql_injection", "mfa", "password_reset", "vertical_access_control")
+        .contains(family)) throw new IllegalArgumentException("Unknown analyzer family");
+    return analyzeAt(endpoint.resolve("family/" + family + "/analyze"), transaction, jobId);
+  }
+
+  private AnalysisResponse analyzeAt(URI target, HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
     HttpRequest.Builder builder =
-        HttpRequest.newBuilder(endpoint)
-            .timeout(timeout)
-            .header("Content-Type", "application/json");
+        HttpRequest.newBuilder(target).timeout(timeout).header("Content-Type", "application/json");
     if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
     HttpRequest request =
         builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(transaction))).build();
@@ -165,7 +176,7 @@ public final class AiHttpClient implements AutoCloseable {
         throw new IllegalArgumentException();
       JsonObject capabilities = root.getAsJsonObject("backend_capabilities");
       if (capabilities == null
-          || !Set.of("rule", "mock", "llm", "llm_context", "unknown")
+          || !Set.of("rule", "mock", "llm", "llm_context", "family", "unknown")
               .contains(requiredString(capabilities, "analyzer_mode")))
         throw new IllegalArgumentException();
       JsonElement supported = capabilities.get("xss_analysis_supported");

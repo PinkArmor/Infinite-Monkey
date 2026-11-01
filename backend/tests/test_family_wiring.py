@@ -174,7 +174,7 @@ def test_provider_and_retrieval_failures_become_analysis_errors(client, retrieve
         ("https://lab.test/admin", "authorization", "vertical_access_control"),
     ],
 )
-def test_triage_hints_point_to_planned_families(url, domain, family):
+def test_triage_hints_point_to_supported_family_endpoints(url, domain, family):
     result = BugBoundaryService().triage(
         HttpTransaction.model_validate(
             {
@@ -185,5 +185,5 @@ def test_triage_hints_point_to_planned_families(url, domain, family):
         "family",
     )
     hint = next(h for h in result.bug_boundary.review_hints if h.family == family)
-    assert (hint.domain, hint.support_status) == (domain, "planned")
+    assert (hint.domain, hint.support_status) == (domain, "supported_now")
     assert family in FAMILY_ANALYZERS

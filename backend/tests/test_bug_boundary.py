@@ -29,7 +29,7 @@ def test_reflection_enables_only_supported_xss_action_and_keeps_other_hints():
     assert ("authentication", "login_flow") in families(result)
     assert {item.family for item in result.family_catalog} >= {
         "xss",
-        "sqli",
+        "sql_injection",
         "os_command_injection",
         "ssti",
         "ssrf",
@@ -79,7 +79,7 @@ def test_request_only_triage_keeps_review_hints_but_blocks_xss_actions():
     assert ("authorization", "object_access") in observed
     assert ("injection", "ssrf") in observed
     assert ("injection", "os_command_injection") in observed
-    assert ("injection", "sqli") in observed
+    assert ("injection", "sql_injection") in observed
     assert result.bug_boundary.actions.run_xss_analysis.reason_code == "no_response"
     assert result.bug_boundary.actions.analyze_xss_anyway.state == "disabled"
 

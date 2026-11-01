@@ -68,12 +68,12 @@ Kiểm tra nhanh từ `backend/`: `python -m pytest tests -q` phải chỉ còn 
    `AI_REQUEST_TIMEOUT_SECONDS=180` khi dùng LLM. Nếu cổng 8000 bận (WSL đang có service
    khác), đổi cổng và sửa `AI_BACKEND_URL` cho khớp.
 4. Trong Burp: Proxy → HTTP history → chọn **một** request có response → right-click →
-   **Send to Infinite Monkey** → xem Bug Boundary (các họ mới hiện `planned`) → **Run
+   **Send to Infinite Monkey** → xem Bug Boundary → **Run
    Security Test...**.
 
-> Hiện trạng: dialog chỉ cho chọn XSS. Khi backend chạy `ANALYZER_MODE=family`, nút đó
-> gọi `/api/v1/analyze` và chạy toàn bộ family analyzers (không chạy XSS `llm_context`).
-> Chọn họ riêng từ Burp và phân tích nhiều request chờ [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
+> Dialog cho chọn riêng XSS hoặc một trong năm family analyzer. Family được
+> gửi tới `/api/v1/family/{family}/analyze`; phân tích nhiều request vẫn chờ
+> [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
 
 5. Đọc kết quả theo mức confidence ([family_analyzers.md](family_analyzers.md#2-output-finding)):
    ≥ 0.7 là bằng chứng xác định, 0.5–0.69 cần một bước kiểm chứng (cột "Xác nhận"),
@@ -157,8 +157,9 @@ Checklist — một thay đổi chỉ xong khi đủ các mục:
 5. **Testcase**: ít nhất một case vulnerable cho mỗi weakness mới và một case benign cho
    FP dễ gặp nhất.
 6. **Knowledge base**: mục `##` tương ứng trong corpus của họ và query có nhãn (luồng 6).
-7. **Triage**: hint trong `backend/app/services/bug_boundary_rule_catalog.json` (trạng thái
-   `planned` cho đến khi ADR 004 được duyệt). Không sửa format các rule có sẵn.
+7. **Triage**: hint trong `backend/app/services/bug_boundary_rule_catalog.json`; chỉ đặt
+   `supported_now` khi family có endpoint, Java dispatch và test tích hợp. Không sửa format
+   các rule có sẵn.
 8. **Không đổi** contract `/api/v1/analyze`, Finding, Java DTO; thay đổi kiểu đó cần ADR.
 
 ## 6. Cập nhật knowledge base

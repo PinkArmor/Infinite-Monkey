@@ -232,6 +232,18 @@ public final class AnalysisSubmissionService implements AutoCloseable {
       return;
     }
     if (job.transaction() == null || job.transaction().response() == null) return;
+    String family = familyFor(action);
+    if (family != null) {
+      if (job.status() != AnalysisStatus.WAITING_CONFIRMATION
+          || job.triage() == null
+          || job.triage().familyCatalog().stream()
+              .noneMatch(
+                  item ->
+                      family.equals(item.family()) && "supported_now".equals(item.supportStatus())))
+        return;
+      submitFamily(job, family);
+      return;
+    }
     if (action == JobAction.RETRY_XSS) {
       if (job.status() != AnalysisStatus.XSS_FAILED) return;
       submitXss(job, job.selectionSource() == null ? "manual_override" : job.selectionSource());
@@ -507,6 +519,64 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     publish(job.xssAnalyzing(source));
     if (!enqueue(job.id(), () -> analyzeXss(job.id())))
       publish(job.xssFailed("Queue full or extension unloaded; retry later."));
+  }
+
+  private void submitFamily(AnalysisJob job, String family) {
+    publish(job.analyzing());
+    if (!enqueue(job.id(), () -> analyzeFamily(job.id(), family)))
+      publish(job.failed("Queue full or extension unloaded; retry later."));
+  }
+
+  private void analyzeFamily(String id, String family) {
+    AnalysisJob job = states.get(id);
+    if (job == null) return;
+    try {
+      var result = client.analyzeFamily(job.transaction(), id, family);
+      publish(job.completed(result));
+      logging.logToOutput(
+          "[Infinite Monkey] Family analysis completed; job_id="
+              + id
+              + " family="
+              + family
+              + " findings="
+              + result.findings().size());
+    } catch (InterruptedException e) {
+      publish(job.failed("Family analysis interrupted."));
+      Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      publish(job.failed(e.userMessage()));
+      report(
+          "Family analysis failed; job_id=" + id + " family=" + family + " error_code=" + e.code());
+    } catch (IOException e) {
+      publish(job.failed("Backend unavailable, timed out, or returned an invalid response."));
+      report(
+          "Family analysis failed; job_id="
+              + id
+              + " family="
+              + family
+              + " error_type="
+              + e.getClass().getSimpleName());
+    } catch (RuntimeException e) {
+      publish(job.failed("Family analysis failed: " + e.getClass().getSimpleName()));
+      report(
+          "Family analysis failed; job_id="
+              + id
+              + " family="
+              + family
+              + " error_type="
+              + e.getClass().getSimpleName());
+    }
+  }
+
+  private String familyFor(JobAction action) {
+    return switch (action) {
+      case RUN_SQL_INJECTION -> "sql_injection";
+      case RUN_NOSQL_INJECTION -> "nosql_injection";
+      case RUN_MFA -> "mfa";
+      case RUN_PASSWORD_RESET -> "password_reset";
+      case RUN_VERTICAL_ACCESS_CONTROL -> "vertical_access_control";
+      default -> null;
+    };
   }
 
   private void analyzeXss(String id) {

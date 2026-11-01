@@ -61,7 +61,7 @@ public final class BugBoundaryPanel extends JPanel {
                 || job.status() == AnalysisStatus.TRIAGE_FAILED);
     retryTriage.setEnabled(
         job != null && job.status() == AnalysisStatus.TRIAGE_FAILED && job.transaction() != null);
-    chooseTest.setEnabled(mayChoose && SecurityTestDialog.isXssRunnable(job));
+    chooseTest.setEnabled(mayChoose && SecurityTestDialog.hasRunnableTest(job));
     chooseTest.setToolTipText(
         hasResponse
             ? "Choose an available security test"

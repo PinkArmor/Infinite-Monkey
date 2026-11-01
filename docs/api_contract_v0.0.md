@@ -19,6 +19,11 @@ required và schema Finding/Evidence không thay đổi.
 
 `POST /api/v1/analyze`, `Content-Type: application/json`, một transaction mỗi POST.
 
+Family analyzers dùng endpoint bổ sung
+`POST /api/v1/family/{family}/analyze` với cùng request/response schema. Endpoint này
+chạy đúng một family trong `sql_injection`, `nosql_injection`, `mfa`,
+`password_reset`, `vertical_access_control`; `/api/v1/analyze` giữ nguyên semantics.
+
 | Object | Field | Contract |
 |---|---|---|
 | root | request, response | Bắt buộc, không null |

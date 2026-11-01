@@ -28,7 +28,7 @@ Injection là **SQLi**. Quyết định: [ADR 002](docs/adr/002-rag-scope-and-ne
 
 Chọn đúng một request trong Proxy → HTTP History, hoặc right-click trong Request/Response viewer của item đó → **Send to Infinite Monkey** → `/api/v1/triage` → xem Bug Boundary → bấm **Run Security Test...** và chọn XSS → `/api/v1/analyze` → kết quả trong tab **Infinite Monkey**. Nếu triage không gợi ý mạnh XSS, cần xác nhận chạy thủ công. Không tự phân tích traffic và không gửi hàng loạt khi multi-select.
 
-Backend mặc định dùng RuleAnalyzer (5 rule baseline); có thể chọn MockAnalyzer qua ANALYZER_MODE=mock. Menu chỉ enqueue; extraction/network chạy worker, UI cập nhật EDT. Bảng job hiển thị Method / URL / Status / Findings. Mỗi lần gửi có ID riêng: Queued → Triage Running → Waiting Confirmation → XSS Analyzing → Completed, hoặc trạng thái lỗi riêng của triage/XSS để Retry. Chọn job để xem Request, Response, Technology, Bug Boundary và kết quả XSS. `Clear` xóa job đang chọn khỏi bảng và hủy task Java của job đó; chuột phải vào dòng rồi chọn `Delete selected` cũng làm vậy. `Clear History` hỏi xác nhận rồi xóa mọi job trong bộ nhớ và hủy các task tương ứng. Request chưa có response vẫn được triage nhưng nút chạy test bị tắt; `/analyze` vẫn yêu cầu response. Completed với 0 finding vẫn hợp lệ. Chi tiết contract: [Bug Boundary](docs/bug_boundary.md).
+Backend mặc định dùng RuleAnalyzer (5 rule baseline); có thể chọn MockAnalyzer qua ANALYZER_MODE=mock. Menu chỉ enqueue; extraction/network chạy worker, UI cập nhật EDT. Bảng job hiển thị Method / URL / Status / Findings. Sau triage, dialog cho chọn XSS hoặc một family analyzer đã hỗ trợ; backend chạy đúng một family qua `/api/v1/family/{family}/analyze`. Chọn job để xem Request, Response, Technology, Bug Boundary và findings. `Clear` xóa job đang chọn khỏi bảng và hủy task Java của job đó; chuột phải vào dòng rồi chọn `Delete selected` cũng làm vậy. `Clear History` hỏi xác nhận rồi xóa mọi job trong bộ nhớ và hủy các task tương ứng. Request chưa có response vẫn được triage nhưng nút chạy test bị tắt. Completed với 0 finding vẫn hợp lệ. Chi tiết contract: [Bug Boundary](docs/bug_boundary.md).
 
 **Injection slice:** đã có `HttpNormalizer` → `InjectionFeatureExtractor` →
 `ReflectionContextClassifier`, giữ duplicate/location và hiển thị context reflection
@@ -174,7 +174,10 @@ Test này dùng Java `AiHttpClient` thật và cùng fixture với Python tests,
 4. Dùng browser của Burp, Intercept off, truy cập `http://127.0.0.1:9000/transaction.json`. Chỉ duyệt web phải **không** tạo finding hay gọi backend.
 5. Vào **Proxy → HTTP History**, chọn dòng vừa có response → right-click → **Send to Infinite Monkey** (có thể nằm trong submenu Extensions tùy Burp).
 6. Mở tab **Infinite Monkey**: thấy job chuyển Queued → Triage Running → Waiting Confirmation. Chọn job, mở **Bug Boundary** để xem review hints và backend analyzer mode. Chưa có `/analyze` call ở bước này.
-7. Bấm **Run Security Test...**, chọn XSS trong **Choose a Security Test** rồi bấm **Run Selected Test**. Các family chưa hỗ trợ chỉ hiển thị trạng thái và không thể chọn. Nếu Bug Boundary không gợi ý mạnh XSS, xác nhận chạy thủ công. Job chuyển XSS Analyzing → Completed; chọn finding để xem evidence. Nếu lỗi, dùng Retry XSS trên cùng job.
+7. Bấm **Run Security Test...**, chọn XSS, SQL Injection, NoSQL Injection, MFA,
+   Password Reset hoặc Vertical Access Control rồi bấm **Run Selected Test**. XSS
+   giữ luồng active/bypass riêng; family analyzer chạy thụ động trên transaction đã
+   chọn và trả Finding theo cùng schema.
 8. Chọn nhiều dòng HTTP History rồi mở context menu: Infinite Monkey không gửi hàng loạt; phải chọn đúng một item. Tắt backend rồi gửi một item: Triage Failed; bật lại backend và bấm Retry Triage. UI vẫn phản hồi.
 9. Dòng chưa có response vẫn triage được nhưng không bật nút XSS. Body quá giới hạn chuyển Triage Failed. Queue đầy báo rejected. Unload đóng worker/client và ngăn UI update tiếp.
 

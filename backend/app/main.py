@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api.analyze import ErrorDetail, ErrorResponse, router
+from app.api.family import router as family_router
 from app.api.triage import router as triage_router
 from app.api.xss_active import router as xss_active_router
 from app.api.xss_bypass import router as xss_bypass_router
@@ -26,7 +27,10 @@ from app.infrastructure.analyzers.llm_context_analyzer import (
     max_calls_from_env,
 )
 from app.infrastructure.analyzers.mock_analyzer import MockAnalyzer
-from app.infrastructure.analyzers.registry import build_family_suite
+from app.infrastructure.analyzers.registry import (
+    build_family_analyzers,
+    build_family_suite,
+)
 from app.infrastructure.analyzers.rule_analyzer import RuleAnalyzer
 from app.infrastructure.llm.family_review import family_review
 from app.infrastructure.llm.ollama_client import OllamaClient
@@ -62,6 +66,8 @@ def completion_stage(request: Request) -> str:
         return "xss_browser_verification_complete"
     if request.url.path.startswith("/api/v1/xss/bypass-runs"):
         return "xss_bypass_complete"
+    if request.url.path.startswith("/api/v1/family/"):
+        return "family_analysis_complete"
     return "analysis_complete"
 
 
@@ -121,6 +127,16 @@ def create_app(
     else:
         configured_mode = "unknown"
     application.state.analysis_service = AnalysisService(analyzer)
+    family_llm, family_retriever = (
+        family_review() if configured_mode == "family" else (None, None)
+    )
+    application.state.family_analysis_services = {
+        name: AnalysisService(family_analyzer)
+        for name, family_analyzer in build_family_analyzers(
+            llm_client=family_llm,
+            retriever=family_retriever,
+        ).items()
+    }
     application.state.triage_service = BugBoundaryService()
 
     def llm_factory():
@@ -143,6 +159,7 @@ def create_app(
     )
     application.state.analyzer_mode = configured_mode
     application.include_router(router)
+    application.include_router(family_router)
     application.include_router(triage_router)
     application.include_router(xss_active_router)
     application.include_router(xss_bypass_router)
@@ -151,6 +168,7 @@ def create_app(
     async def analysis_trace(request: Request, call_next):
         if (
             request.url.path not in {"/api/v1/analyze", "/api/v1/triage"}
+            and not request.url.path.startswith("/api/v1/family/")
             and not request.url.path.startswith("/api/v1/xss/active")
             and not request.url.path.startswith("/api/v1/xss/browser-verifications")
             and not request.url.path.startswith("/api/v1/xss/bypass-runs")

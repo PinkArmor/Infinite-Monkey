@@ -279,6 +279,46 @@ class AnalysisSubmissionServiceTest {
   }
 
   @Test
+  void selectedFamilyRunsOnlyItsDedicatedEndpoint() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(new FamilyCapability("authentication", "mfa", "supported_now")),
+            new BugBoundaryResult(
+                List.of(),
+                List.of(),
+                new BugBoundaryResult.Actions(
+                    new TriageActionState("disabled", "none", "", false, List.of()),
+                    new TriageActionState("enabled", "manual", "", true, List.of()))),
+            new TriageResponse.BackendCapabilities("rule", true));
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triage);
+    when(client.analyzeFamily(eq(transaction), anyString(), eq("mfa")))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    var actions = captureActions(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(id, JobAction.RUN_MFA);
+      verify(client, timeout(3000)).analyzeFamily(eq(transaction), eq(id), eq("mfa"));
+      verify(client, never()).analyze(any(), anyString());
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
+    }
+  }
+
+  @Test
   void requestOnlyTriageDoesNotRunXssEvenIfActionIsInvoked() throws Exception {
     var extractor = mock(HttpTransactionExtractor.class);
     var client = mock(AiHttpClient.class);

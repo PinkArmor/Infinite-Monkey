@@ -24,7 +24,7 @@ class InfiniteMonkeyTabTest {
     var confirmed = new AtomicBoolean(false);
     tab.setJobActionListener((id, action) -> actions.add(action));
     tab.setOverrideConfirmation(confirmed::get);
-    tab.setSecurityTestChooser(job -> true);
+    tab.setSecurityTestChooser(job -> JobAction.ANALYZE_XSS_ANYWAY);
     var transaction =
         new HttpTransaction(
             new HttpRequestData("GET", "https://lab.test/search?q=a", Map.of(), null, Map.of()),
@@ -81,7 +81,7 @@ class InfiniteMonkeyTabTest {
     var tab = ref.get();
     var actions = new java.util.ArrayList<JobAction>();
     tab.setJobActionListener((id, action) -> actions.add(action));
-    tab.setSecurityTestChooser(job -> true);
+    tab.setSecurityTestChooser(job -> JobAction.RUN_XSS);
     tab.setOverrideConfirmation(() -> fail("Suggested XSS needs no override confirmation"));
     var request = new HttpRequestData("GET", "https://lab.test/?q=a", Map.of(), null, Map.of());
     var response = new HttpResponseData(200, Map.of(), "<p>a</p>");
@@ -92,6 +92,7 @@ class InfiniteMonkeyTabTest {
             List.of(
                 new FamilyCapability("injection", "xss", "supported_now"),
                 new FamilyCapability("injection", "sqli", "triage_only"),
+                new FamilyCapability("authentication", "mfa", "supported_now"),
                 new FamilyCapability("authentication", "login_flow", "future")),
             new BugBoundaryResult(
                 List.of(),
@@ -116,6 +117,7 @@ class InfiniteMonkeyTabTest {
           assertTrue(findRadio(panel, "XSS").isEnabled());
           assertTrue(findRadio(panel, "XSS").isSelected());
           assertFalse(findRadio(panel, "SQL Injection").isEnabled());
+          assertTrue(findRadio(panel, "MFA / 2FA").isEnabled());
           assertFalse(findRadio(panel, "Login flow review").isEnabled());
           var dialog = SecurityTestDialog.createOptionPane(job.waiting(triage));
           var runOption = (JButton) dialog.getOptions()[1];

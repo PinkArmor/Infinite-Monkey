@@ -18,6 +18,27 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 @EnabledIfSystemProperty(named = "backend.integration", matches = "true")
 class BackendIntegrationTest {
   @Test
+  void selectedFamilyRunsThroughJavaAndFastApi() throws Exception {
+    String json =
+        Files.readString(Path.of("../backend/tests/fixtures/cases/sql_injection/SQLI-V001.json"));
+    var root = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+    HttpTransaction transaction =
+        new Gson().fromJson(root.getAsJsonObject("transaction"), HttpTransaction.class);
+    var config =
+        new ExtensionConfig(
+            URI.create(System.getProperty("backend.url", "http://127.0.0.1:8000/api/v1/analyze")),
+            Duration.ofSeconds(5),
+            100000);
+    try (var client = new AiHttpClient(config)) {
+      var response = client.analyzeFamily(transaction, null, "sql_injection");
+      assertEquals("success", response.status());
+      assertEquals(1, response.findings().size());
+      assertEquals(
+          "SQL Injection (error-based indicator)", response.findings().getFirst().weakness());
+    }
+  }
+
+  @Test
   void javaTriageReadsBackendBoundaryBeforeAnyAnalysis() throws Exception {
     String json = Files.readString(Path.of("../backend/tests/fixtures/correlation_attribute.json"));
     HttpTransaction transaction = new Gson().fromJson(json, HttpTransaction.class);

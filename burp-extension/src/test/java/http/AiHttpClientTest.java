@@ -85,6 +85,33 @@ class AiHttpClientTest {
   }
 
   @Test
+  void familyAnalysisUsesTheSelectedFamilyEndpoint() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var capturedPath = new java.util.concurrent.atomic.AtomicReference<String>();
+    server.createContext(
+        "/api/v1/family/mfa/analyze",
+        exchange -> {
+          capturedPath.set(exchange.getRequestURI().getPath());
+          exchange.getRequestBody().readAllBytes();
+          byte[] response =
+              "{\"status\":\"success\",\"findings\":[]}".getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      assertTrue(client.analyzeFamily(transaction(), "job", "mfa").findings().isEmpty());
+      assertEquals("/api/v1/family/mfa/analyze", capturedPath.get());
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> client.analyzeFamily(transaction(), "job", "unknown"));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
   void acceptsExplicitPartialAnalysisScopeAndRejectsInvalidCounts() throws Exception {
     String valid =
         "{\"status\":\"success\",\"findings\":[],\"analysis_scope\":{"

@@ -280,7 +280,7 @@ class BugBoundaryService:
         )
         mode = (
             analyzer_mode
-            if analyzer_mode in {"rule", "mock", "llm", "llm_context"}
+            if analyzer_mode in {"rule", "mock", "llm", "llm_context", "family"}
             else "unknown"
         )
         metadata = (

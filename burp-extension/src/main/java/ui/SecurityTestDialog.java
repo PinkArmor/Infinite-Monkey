@@ -6,6 +6,7 @@ import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.util.List;
 import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -19,25 +20,31 @@ import model.FamilyCapability;
 final class SecurityTestDialog {
   private SecurityTestDialog() {}
 
-  static boolean choose(Component parent, AnalysisJob job) {
-    if (!isXssRunnable(job)) return false;
+  static JobAction choose(Component parent, AnalysisJob job) {
+    if (!hasRunnableTest(job)) return null;
     JOptionPane pane = createOptionPane(job);
     var dialog = pane.createDialog(parent, "Choose a Security Test");
     dialog.setVisible(true);
     dialog.dispose();
-    JRadioButton xss = (JRadioButton) ((JPanel) pane.getMessage()).getClientProperty("xssOption");
+    JPanel panel = (JPanel) pane.getMessage();
     return pane.getValue() == pane.getOptions()[1]
-        && xss != null
-        && xss.isEnabled()
-        && xss.isSelected();
+        ? (JobAction) panel.getClientProperty("selectedAction")
+        : null;
   }
 
   static JOptionPane createOptionPane(AnalysisJob job) {
     JPanel panel = createPanel(job);
-    JRadioButton xss = (JRadioButton) panel.getClientProperty("xssOption");
     var run = new JButton("Run Selected Test");
-    run.setEnabled(xss != null && xss.isSelected());
-    if (xss != null) xss.addActionListener(ignored -> run.setEnabled(xss.isSelected()));
+    run.setEnabled(panel.getClientProperty("selectedAction") != null);
+    for (Component component : allComponents(panel)) {
+      if (component instanceof JRadioButton option)
+        option.addActionListener(
+            ignored -> {
+              if (option.isSelected())
+                panel.putClientProperty("selectedAction", option.getClientProperty("jobAction"));
+              run.setEnabled(panel.getClientProperty("selectedAction") != null);
+            });
+    }
     Object[] options = {"Cancel", run};
     var pane =
         new JOptionPane(
@@ -58,6 +65,7 @@ final class SecurityTestDialog {
         BorderLayout.NORTH);
     var list = new JPanel();
     list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
+    var choices = new ButtonGroup();
     List<FamilyCapability> families =
         job.triage() == null
             ? List.of(new FamilyCapability("injection", "xss", "supported_now"))
@@ -73,7 +81,7 @@ final class SecurityTestDialog {
       for (var family : families) {
         if (!domain.equals(family.domain())) continue;
         found = true;
-        boolean runnable = family.family().equals("xss") && isXssRunnable(job);
+        boolean runnable = isRunnable(job, family);
         String title =
             familyLabel(family.family())
                 + "  ["
@@ -83,6 +91,14 @@ final class SecurityTestDialog {
         var option = new JRadioButton(title);
         option.setEnabled(runnable);
         option.setSelected(runnable && suggested);
+        choices.add(option);
+        JobAction action = actionFor(family.family(), suggested);
+        option.putClientProperty("jobAction", action);
+        option.addActionListener(
+            ignored -> {
+              if (option.isSelected()) panel.putClientProperty("selectedAction", action);
+            });
+        if (option.isSelected()) panel.putClientProperty("selectedAction", action);
         option.putClientProperty("html.disable", true);
         if (family.family().equals("xss")) panel.putClientProperty("xssOption", option);
         group.add(option);
@@ -94,12 +110,10 @@ final class SecurityTestDialog {
     panel.add(scroll, BorderLayout.CENTER);
     String message =
         !hasResponse
-            ? "Capture a response before running XSS analysis."
-            : !supported
-                ? "XSS analysis is not supported by this backend."
-                : suggested
-                    ? "XSS is suggested by Security Test Planner. Review hints do not confirm a vulnerability."
-                    : "This test is not strongly suggested by Security Test Planner. Running it may produce low-confidence or no results.";
+            ? "Capture a response before running a security analysis."
+            : !supported && families.stream().noneMatch(f -> !f.family().equals("xss"))
+                ? "Security analysis is not supported by this backend."
+                : "Choose one passive analyzer. Review hints do not confirm a vulnerability.";
     panel.add(new JLabel(message), BorderLayout.SOUTH);
     return panel;
   }
@@ -119,6 +133,46 @@ final class SecurityTestDialog {
             .anyMatch(f -> f.family().equals("xss") && f.supportStatus().equals("supported_now"));
   }
 
+  static boolean hasRunnableTest(AnalysisJob job) {
+    if (job == null || job.transaction() == null || job.transaction().response() == null)
+      return false;
+    if (job.triage() == null) return isXssRunnable(job);
+    return job.triage().familyCatalog().stream().anyMatch(family -> isRunnable(job, family));
+  }
+
+  private static boolean isRunnable(AnalysisJob job, FamilyCapability family) {
+    if (job == null
+        || job.transaction() == null
+        || job.transaction().response() == null
+        || !"supported_now".equals(family.supportStatus())
+        || actionFor(family.family(), false) == null) return false;
+    return !"xss".equals(family.family())
+        || (job.triage() == null || job.triage().backendCapabilities().xssAnalysisSupported());
+  }
+
+  private static JobAction actionFor(String family, boolean xssSuggested) {
+    return switch (family) {
+      case "xss" -> xssSuggested ? JobAction.RUN_XSS : JobAction.ANALYZE_XSS_ANYWAY;
+      case "sql_injection" -> JobAction.RUN_SQL_INJECTION;
+      case "nosql_injection" -> JobAction.RUN_NOSQL_INJECTION;
+      case "mfa" -> JobAction.RUN_MFA;
+      case "password_reset" -> JobAction.RUN_PASSWORD_RESET;
+      case "vertical_access_control" -> JobAction.RUN_VERTICAL_ACCESS_CONTROL;
+      default -> null;
+    };
+  }
+
+  private static List<Component> allComponents(Component root) {
+    var result = new java.util.ArrayList<Component>();
+    if (root instanceof java.awt.Container container) {
+      for (Component child : container.getComponents()) {
+        result.add(child);
+        result.addAll(allComponents(child));
+      }
+    }
+    return result;
+  }
+
   private static String domainLabel(String domain) {
     return switch (domain) {
       case "injection" -> "Injection";
@@ -131,7 +185,11 @@ final class SecurityTestDialog {
   static String familyLabel(String family) {
     return switch (family) {
       case "xss" -> "XSS";
-      case "sqli" -> "SQL Injection";
+      case "sqli", "sql_injection" -> "SQL Injection";
+      case "nosql_injection" -> "NoSQL Injection";
+      case "mfa" -> "MFA / 2FA";
+      case "password_reset" -> "Password Reset";
+      case "vertical_access_control" -> "Vertical Access Control";
       case "os_command_injection" -> "OS Command Injection";
       case "ssti" -> "SSTI";
       case "ssrf" -> "SSRF";

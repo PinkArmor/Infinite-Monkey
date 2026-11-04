@@ -178,7 +178,10 @@ def test_candidate_selection_logs_safe_counts_when_every_input_is_skipped(caplog
         response = client.post("/api/v1/analyze", json=payload)
 
     assert response.status_code == 200
-    assert response.json() == {"status": "success", "findings": []}
+    body = response.json()
+    assert body["status"] == "success"
+    assert body["findings"] == []
+    assert body["technologies"]
     events = [
         r.message for r in caplog.records if "stage=candidate_selection" in r.message
     ]

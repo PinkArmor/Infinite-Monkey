@@ -87,7 +87,10 @@ def test_no_reflection_returns_successful_empty_findings_without_model_call():
     response = post_with(LLMAnalyzer(fake), payload)
 
     assert response.status_code == 200
-    assert response.json() == {"status": "success", "findings": []}
+    body = response.json()
+    assert body["status"] == "success"
+    assert body["findings"] == []
+    assert body["technologies"]
     assert fake.prompts == []
 
 

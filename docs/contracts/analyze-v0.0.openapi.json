@@ -324,11 +324,57 @@
             "title": "Headers",
             "type": "object"
           },
+          "request_sent_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Sent At"
+          },
+          "response_time_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Time Ms"
+          },
+          "response_time_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Time Source"
+          },
           "status_code": {
             "maximum": 599.0,
             "minimum": 100.0,
             "title": "Status Code",
             "type": "integer"
+          },
+          "time_to_first_byte_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To First Byte Ms"
           }
         },
         "required": [

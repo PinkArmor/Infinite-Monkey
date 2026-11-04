@@ -61,7 +61,10 @@ def test_injected_analyzer_and_nullable_bodies():
     }
     with TestClient(create_app(EmptyAnalyzer())) as client:
         response = client.post("/api/v1/analyze", json=payload)
-    assert response.json() == {"status": "success", "findings": []}
+    body = response.json()
+    assert body["status"] == "success"
+    assert body["findings"] == []
+    assert body["technologies"]
 
 
 @pytest.mark.parametrize(

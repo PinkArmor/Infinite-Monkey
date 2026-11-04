@@ -1,6 +1,3 @@
-import re
-from pathlib import Path
-
 from app.services.xss_lab_sheet import (
     COMMENT_PROBE,
     LABS,
@@ -15,8 +12,6 @@ from app.services.xss_lab_sheet import (
     match_static,
     stored_comment_dom_excerpt,
 )
-
-_PLAN = Path(__file__).resolve().parents[2] / "plan" / "xss_portswigger.md"
 
 
 def _script(body: str) -> str:
@@ -44,12 +39,11 @@ def test_dom_source_excerpt_quotes_the_script_that_reads_search() -> None:
     assert stored_comment_dom_excerpt("<script>var x = 1;</script>") is None
 
 
-def test_sheet_covers_every_lab_in_the_plan_file() -> None:
-    text = _PLAN.read_text(encoding="utf-8")
-    titles = re.findall(r"(?m)^\*\*(?:Lab: )?(.+?)\*\*", text)
-    assert len(titles) == 15
-    assert [item.title for item in LABS] == titles
-    for payload in (
+def test_sheet_has_the_complete_runtime_catalog() -> None:
+    assert len(LABS) == 15
+    assert len({item.lab_id for item in LABS}) == len(LABS)
+    assert len({item.academy_path for item in LABS}) == len(LABS)
+    expected_payloads = (
         "<script>alert(1)</script>",
         '"><svg onload=alert(1)>',
         "<img src=1 onerror=alert(1)>",
@@ -63,13 +57,15 @@ def test_sheet_covers_every_lab_in_the_plan_file() -> None:
         "</script><script>alert(1)</script>",
         "\\'-alert(1)//",
         "${alert(1)}",
-    ):
-        assert payload in text
+    )
+    for payload in expected_payloads:
         assert any(item.payload == payload for item in LABS)
     assert '"></select><img src=1 onerror=alert(1)>' == lab_by_id(
         "dom_select_storeid"
     ).payload
-    assert urllib_store_id() in text
+    assert urllib_store_id() == (
+        'storeId="></select><img%20src=1%20onerror=alert(1)>'
+    )
 
 
 def urllib_store_id() -> str:

@@ -3,7 +3,7 @@
 ## Mục tiêu và trạng thái
 
 Prototype hiện có manual Burp submission, queue/job UI, FastAPI backend,
-RuleAnalyzer/MockAnalyzer và test Java/Python. AI runtime đã nối; RAG chưa triển khai.
+RuleAnalyzer/MockAnalyzer và test Java/Python. AI runtime đã nối. Phân công và hai cách làm nằm ở mục Chia trách nhiệm. Password-based và session đã có RAG trong `backend/app/rag`. `RAGAnalyzer` trên `POST /api/v1/analyze` vẫn là placeholder, không phải đường Authentication.
 Đã có OllamaClient độc lập, input/output schema, prompt builder, strict parser có
 source grounding, Finding mapper và LLMAnalyzer orchestration cho XSS. Runtime đã hỗ trợ
 `ANALYZER_MODE=llm`; mode thử nghiệm `llm_context` dùng XSS candidate packet và
@@ -13,8 +13,7 @@ thật đã pass kiểm tra kỹ thuật. Độ chính xác XSS chưa được b
 trạng thái chung đã chốt; kế hoạch và báo cáo hoàn thành từng bước nằm ở `plan/` local.
 Injection slice đã có normalizer giữ duplicate/location, feature extractor và context
 classifier nối vào RuleAnalyzer. Đọc [injection_slice.md](injection_slice.md) để phát triển
-tiếp. Authentication/Authorization chưa triển khai và là bug của hai thành viên còn lại;
-RAG thuộc hai module đó, không thuộc luồng XSS chính. Bug kế tiếp sau XSS là SQLi.
+tiếp. Cách làm gắn vào họ lỗ hổng. Injection dùng rule và prompt. Authentication và Broken Access Control dùng RAG với LLM để tăng true positive.
 Version giữ **v0.0** cho sửa nhỏ; chỉ đổi version ở milestone lớn được nhóm thống nhất.
 
 Luồng chạy:
@@ -28,21 +27,28 @@ HTTP History → Send to Infinite Monkey → AnalysisSubmissionService
 ```
 
 ## Chia trách nhiệm
+Cách làm đi theo họ lỗ hổng. Thời gian trong `Kế hoạch thực hiện đồ án.docx` chỉ là mốc tương đối. Agent đọc đúng hàng của người mình, rồi làm họ đó bằng đúng cách của họ đó.
 
-| Người | Phần sở hữu | Điểm vào code |
-|---|---|---|
-| Maintainer (bro) | Integration, kiến trúc, review/merge, Injection/XSS | extension/, service/, shared contracts, main.py |
-| Member 2 | Authorization/BFLA (method/tham số, Maker-Checker; dùng RAG) | plan/plan1.md Module 2; infrastructure/vectorstore/, rag/ |
-| Member 3 | Authentication (JWT/OTP/MFA, nhảy bước đăng nhập; dùng RAG) | plan/plan1.md Module 3; infrastructure/vectorstore/, rag/ |
+| Người | Injection: rule và prompt | Authentication: RAG và LLM, tăng true positive | Broken Access Control: RAG và LLM, tăng true positive |
+|---|---|---|---|
+| Nguyễn Hồng Giáp (B22DCAT103) | XSS, SSTI | Password-based, session và persistent session | Horizontal, IDOR |
+| Đặng Đức Tài (B22DCAT251) | SQL injection, NoSQL injection | MFA/2FA, account recovery và password reset | Vertical |
+| Nguyễn Thanh Sơn (B22DCAT247) | OS command injection, XXE | JWT, OAuth | Context-dependent |
 
-Module XSS do maintainer làm dùng **system prompt + đánh giá của LLM, không retrieval**.
-RAG được hai thành viên còn lại áp dụng vào module **Authentication** và **Authorization**.
-Bug kế tiếp sau XSS là **SQLi**. Quyết định: [ADR 002](adr/002-rag-scope-and-next-injection-family.md).
-Không ai tạo endpoint hoặc backend riêng cho module.
+Nguyễn Hồng Giáp không nhận JWT, MFA hay OAuth. Đặng Đức Tài và Nguyễn Thanh Sơn không nhận XSS, SSTI, password-based, session, horizontal hay IDOR.
+
+UI job của Burp, `POST /api/v1/analyze` và schema Finding giữ nguyên. Họ mới không tách một process backend riêng và không sửa các DTO đó. `RAGAnalyzer` giữ placeholder, không bật trên `/api/v1/analyze`. Bug Boundary có thể vẫn ghi Authentication là `future`: nghĩa là nút test trên Burp chưa chạy họ đó, không có nghĩa họ đó bị rút khỏi người được giao. Quyết định: [ADR 002](adr/002-rag-scope-and-next-injection-family.md).
+
+`main` đã publish (`9726057`) có `ANALYZER_MODE=family` với năm họ của Đặng Đức Tài: `sql_injection`, `nosql_injection`, `mfa`, `password_reset`, `vertical_access_control`. `FAMILY_REVIEW=llm` thêm một lần gọi Ollama. Retriever chưa được nối. SQL và NoSQL giữ retriever trống. MFA, password reset và vertical mới là chỗ gắn RAG. Dialog Burp vẫn chỉ chọn được XSS. Đề xuất `?family=` và endpoint nhiều request nằm ở [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md) và chưa được làm.
+
+Mẫu RAG để chép là password-based và session của Nguyễn Hồng Giáp: `backend/app/rag/`, `backend/app/api/authentication.py`, `POST /api/v1/authentication/retrieve`, `POST /api/v1/authentication/analyze`. Mỗi file note là một đoạn. Index là FAISS `IndexFlatIP` với `BAAI/bge-small-en-v1.5`. Không tạo `backend/app/infrastructure/vectorstore/`. Không gọi index đó là vector database. Không thêm note MFA, JWT, OAuth hay authorization vào các file đó. Mẫu này chưa có trong commit `main` đã publish. Họ mới không tách một process backend riêng.
 
 ## File bắt đầu
 
-**AI/LLM components (module Injection/XSS — maintainer, không retrieval)**:
+**Injection (rule và prompt, không retrieval)**:
+
+XSS và SSTI là mẫu đang chạy. SQL injection, NoSQL injection, OS command injection và XXE dùng cùng cách này, không thêm retrieval.
+
 
 1. Đọc `backend/app/domain/interfaces/llm_client.py`.
 2. Đọc OllamaClient, XssAnalysisInput, XssAnalysisResult, XssPromptBuilder,
@@ -57,17 +63,16 @@ Không ai tạo endpoint hoặc backend riêng cho module.
    occurrence gốc ngoài tập đã chọn để grounding hoặc dựng Finding.
 4. Giữ runtime/fake-client integration làm regression test offline; dùng dataset
    có nhãn độc lập khi đánh giá chất lượng Qwen, không lấy một Academy case làm benchmark.
+**Authentication và Broken Access Control (RAG và LLM, tăng true positive)**:
 
-**RAG (module Authentication/Authorization — Member 2 & Member 3)**:
+1. Đọc `backend/app/rag/` và `backend/app/api/authentication.py`. Đó là mẫu password-based và session của Nguyễn Hồng Giáp.
+2. Họ của mình có note và index riêng. Không ghi thêm vào `backend/data/knowledge/authentication/`.
+3. Không hoàn thiện `RAGAnalyzer` để gắn retrieval vào `/api/v1/analyze`.
+4. Test retrieval, observation không đủ dấu hiệu, và hypothesis nằm trong note vừa retrieve. Không giả kết quả rỗng khi service retrieval chết.
 
-1. Đọc `backend/app/domain/interfaces/retriever.py`.
-2. Tạo `infrastructure/vectorstore/` để implement retriever và `rag/` cho ingestion khi bắt đầu phần RAG trong module Authentication/Authorization.
-3. Hoàn thiện `rag_analyzer.py` dùng dependency được inject, không import SDK vào domain.
-4. Test top_k, empty retrieval và lỗi backend dữ liệu; không giả empty result khi service chết.
-
-`RAGAnalyzer` hiện **cố ý raise NotImplementedError**. LLMAnalyzer đã được composition root
+`RAGAnalyzer` hiện **cố ý raise NotImplementedError** và không phải đường Authentication. LLMAnalyzer đã được composition root
 chọn khi `ANALYZER_MODE=llm`; startup không gọi model ngầm. Runtime chấp nhận
-`rule|mock|llm|llm_context`; chưa có mode RAG.
+`rule|mock|llm|llm_context|family`. Công tắc này không có mode RAG. `family` là suite rule và prompt của năm họ trên `main`.
 
 ## Không thay nếu chưa trao đổi
 
@@ -127,8 +132,10 @@ Trước staging, kiểm tra diff/secret và `.gitignore`, không `git add .` m�
 ## Giới hạn đã biết
 
 Đã có normalizer và model nội bộ giữ duplicate; header list là bổ sung tương thích
-theo [ADR 001](adr/001-injection-normalization.md). Chưa có ContextCollector, RAG,
-dataset benchmark, persistence/export/cancel/retry UI. Job ID là local Java; data trong
+theo [ADR 001](adr/001-injection-normalization.md). Chưa có ContextCollector,
+dataset benchmark, persistence/export/cancel/retry UI. `RAGAnalyzer` không được bật.
+RAG của password-based và session nằm ở `backend/app/rag`. Năm họ `family` trên `main`
+chưa nối retriever, và dialog Burp chưa chạy chúng. Job ID là local Java; data trong
 tab chỉ ở bộ nhớ. Scope guard/redaction đầy đủ chưa có; request do user chọn được gửi
 tới backend cấu hình. Các rule chỉ là baseline observation/hardening, không xác nhận
 injection exploit. Giới hạn parsing và reflection được ghi trong hướng dẫn injection.

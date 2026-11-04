@@ -5,8 +5,8 @@ Current version: **v0.0**. Chỉ bump version cho milestone lớn; thay đổi n
 **Bàn giao team:** [team_handoff.md](docs/team_handoff.md). Contract v0.0 được freeze tại
 [api_contract_v0.0.md](docs/api_contract_v0.0.md), có OpenAPI snapshot và test chống drift.
 
-**Trạng thái AI:** runtime hỗ trợ `rule|mock|llm|llm_context`; mặc định vẫn là
-`rule`. Mode `llm_context` thử nghiệm đã nối Burp → FastAPI → Qwen local → Finding,
+**Trạng thái AI:** runtime hỗ trợ `rule|mock|llm|llm_context|family`; mặc định vẫn là
+`rule`. Mode `family` chạy năm họ của Đặng Đức Tài. Dialog Burp chưa chọn được các họ đó. Mode `llm_context` thử nghiệm đã nối Burp → FastAPI → Qwen local → Finding,
 nhưng literal reflection còn có false positive và chưa đo độ chính xác XSS.
 LLM-02 planner V1 đã có trong backend/eval để chọn test hypothesis có cấu trúc từ
 evidence LLM-01 đã ground; nó chưa chạy trong `/api/v1/analyze` hoặc Burp UI.
@@ -18,13 +18,7 @@ Mode `llm` cũ vẫn được bộ eval sử dụng. Xem [AI integration](docs/a
 `docs/` lưu hướng dẫn chung và trạng thái đã chốt. `plan/` lưu kế hoạch, báo cáo hoàn
 thành và kết quả recheck từng bước ở máy local; không publish lên GitHub.
 
-Extension points đã có: `LLMClient`, `Retriever`, `LLMAnalyzer`, `RAGAnalyzer`.
-LLMAnalyzer đã implement và có runtime mode `llm`; RAGAnalyzer vẫn là skeleton
-`NotImplementedError` và **không thuộc luồng XSS chính**. Mode mặc định `rule` không cần
-model, vector DB hoặc API key. Hướng mới: module Injection/XSS (maintainer) dùng system
-prompt + đánh giá của LLM, không retrieval; **RAG được hai thành viên còn lại áp dụng
-vào module `Authentication` và `Authorization`**. Bug kế tiếp sau XSS trong module
-Injection là **SQLi**. Quyết định: [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
+Phân công nằm ở [team rules](INFINITE_MONKEY_RULES.md). Injection dùng rule và prompt để hướng LLM. Authentication và Broken Access Control dùng RAG với LLM để tăng true positive. `RAGAnalyzer` vẫn là skeleton `NotImplementedError` và không gắn vào `/api/v1/analyze`. Mode mặc định `rule` không cần model hay API key. Quyết định: [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
 
 Chọn đúng một request trong Proxy → HTTP History, hoặc right-click trong Request/Response viewer của item đó → **Send to Infinite Monkey** → `/api/v1/triage` → xem Bug Boundary → bấm **Run Security Test...** và chọn XSS → `/api/v1/analyze` → kết quả trong tab **Infinite Monkey**. Nếu triage không gợi ý mạnh XSS, cần xác nhận chạy thủ công. Không tự phân tích traffic và không gửi hàng loạt khi multi-select.
 
@@ -75,10 +69,7 @@ docs/
   contracts/analyze-v0.0.openapi.json
 ```
 
-RAG phục vụ module `Authentication`/`Authorization`, không nằm trong luồng XSS chính.
-Khi triển khai, tạo `backend/app/infrastructure/vectorstore/` và
-`backend/app/rag/` theo `INFINITE_MONKEY_RULES.md`. Hiện hai thư mục này chưa có
-code nên không giữ thư mục rỗng trong repo.
+Injection không dùng retrieval. Authentication và Broken Access Control dùng RAG với LLM. Mẫu password-based và session thuộc Nguyễn Hồng Giáp và chưa có trong commit này. Không tạo `backend/app/infrastructure/vectorstore/` và không bật `RAGAnalyzer` trên `/api/v1/analyze`.
 
 ## 1. Chạy backend
 
@@ -244,6 +235,8 @@ JSON không bị gán lỗi thiếu CSP theo rule HTML này. CSP meta, tính hi�
 Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Completed với Findings=0. Lịch sử ở bộ nhớ, giữ khoảng 1000 job và ưu tiên giữ job chưa kết thúc; `Clear History` xóa history của extension, unload cũng làm mất history. Các job đang chạy có thể hoàn tất ở worker sau khi xóa nhưng không được thêm lại vào bảng.
 
 ## Family analyzers và đánh giá (nhánh jayce-br)
+
+Năm họ dưới đây thuộc Đặng Đức Tài. SQL injection và NoSQL injection dùng rule và prompt, không gắn retriever. MFA, password reset và vertical access control dùng RAG với LLM để tăng true positive, với note và index riêng, không ghi vào index password-based của Nguyễn Hồng Giáp. `main.py` hiện chưa truyền retriever. Dialog Burp vẫn chỉ chọn được XSS.
 
 `ANALYZER_MODE=family` chạy RuleAnalyzer cộng các analyzer theo họ lỗ hổng đăng ký trong
 `backend/app/infrastructure/analyzers/registry.py`:

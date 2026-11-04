@@ -109,8 +109,8 @@ Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `e
 
 `SequenceAnalysisService` thuộc phạm vi MFA và Vertical Access Control đã hỗ trợ hai
 trường hợp: session cấp sau bước mật khẩu truy cập trang bảo vệ trước MFA, và so sánh
-response cùng admin endpoint giữa role `low`/`high`. REST endpoint và Burp multi-select
-thuộc phần tích hợp chung nên không nằm trong nhánh riêng của Tài.
+response cùng admin endpoint giữa role `low`/`high`. Nhánh tích hợp chung cung cấp REST
+endpoint `/api/v1/sequence/analyze` và Burp multi-select cho hai luồng này.
 
 Rate limit, dùng lại/hết hạn code và token, nội dung e-mail, kiểm tra theo Referer hoặc
 HTTP method và các workflow nhiều bước khác vẫn chưa đánh giá được. Đề xuất xử lý:

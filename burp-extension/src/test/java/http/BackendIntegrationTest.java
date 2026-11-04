@@ -8,8 +8,14 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import model.HttpRequestData;
+import model.HttpResponseData;
 import model.HttpTransaction;
+import model.SequenceAnalysisRequest;
+import model.SequenceItem;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
@@ -17,6 +23,45 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 /** Opt-in: exercises the real Python server using the same fixture as Python tests. */
 @EnabledIfSystemProperty(named = "backend.integration", matches = "true")
 class BackendIntegrationTest {
+  @Test
+  void labelledMfaSequenceRunsThroughJavaAndFastApi() throws Exception {
+    var passwordStep =
+        new HttpTransaction(
+            new HttpRequestData(
+                "POST", "https://lab.test/login", Map.of(), "username=user", Map.of()),
+            new HttpResponseData(
+                302,
+                Map.of("Set-Cookie", "session=preauth123; HttpOnly", "Location", "/login2"),
+                ""));
+    var protectedStep =
+        new HttpTransaction(
+            new HttpRequestData(
+                "GET",
+                "https://lab.test/my-account",
+                Map.of("Cookie", "session=preauth123"),
+                null,
+                Map.of()),
+            new HttpResponseData(200, Map.of(), "<h1>My account</h1><a>Log out</a>"));
+    var request =
+        new SequenceAnalysisRequest(
+            "mfa",
+            List.of(
+                new SequenceItem(passwordStep, null, 1), new SequenceItem(protectedStep, null, 2)));
+    var config =
+        new ExtensionConfig(
+            URI.create(System.getProperty("backend.url", "http://127.0.0.1:8000/api/v1/analyze")),
+            Duration.ofSeconds(5),
+            100000);
+    try (var client = new AiHttpClient(config)) {
+      var response = client.analyzeSequence(request, null);
+      assertEquals("success", response.status());
+      assertEquals(1, response.findings().size());
+      assertEquals(
+          "Session issued before second factor (verify enforcement)",
+          response.findings().getFirst().weakness());
+    }
+  }
+
   @Test
   void selectedFamilyRunsThroughJavaAndFastApi() throws Exception {
     String json =

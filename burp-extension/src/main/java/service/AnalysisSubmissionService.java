@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.StringJoiner;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.FutureTask;
@@ -20,8 +21,11 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import model.AnalysisJob;
 import model.AnalysisStatus;
+import model.SequenceAnalysisRequest;
+import model.SequenceItem;
 import ui.InfiniteMonkeyTab;
 import ui.JobAction;
+import ui.SequenceAnalysisDialog;
 
 /** One bounded worker owns extraction, triage and analysis; Swing remains on the EDT. */
 public final class AnalysisSubmissionService implements AutoCloseable {
@@ -91,6 +95,100 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     }
     tab.showStatus("Triage queued for selected transaction.");
     logging.logToOutput("[Infinite Monkey] Submission: 1 queued, 0 rejected.");
+  }
+
+  public void submitSequence(List<HttpRequestResponse> selected) {
+    var plan = SequenceAnalysisDialog.choose(tab, selected);
+    if (plan != null) submitSequence(selected, plan);
+  }
+
+  void submitSequence(List<HttpRequestResponse> selected, SequenceAnalysisDialog.Plan plan) {
+    if (selected == null
+        || selected.size() < 2
+        || selected.size() > 10
+        || plan == null
+        || !("mfa".equals(plan.family()) || "vertical_access_control".equals(plan.family()))
+        || ("vertical_access_control".equals(plan.family())
+            && (plan.roles() == null || plan.roles().size() != selected.size()))) {
+      logging.logToOutput("[Infinite Monkey] Invalid sequence selection or labels.");
+      return;
+    }
+    AnalysisJob job =
+        AnalysisJob.queued("SEQUENCE", plan.family() + " (" + selected.size() + " transactions)");
+    states.put(job.id(), job);
+    tab.addJob(job);
+    List<HttpRequestResponse> snapshot = List.copyOf(selected);
+    if (!enqueue(job.id(), () -> analyzeSequence(job.id(), snapshot, plan))) {
+      publish(job.failed("Queue full or extension unloaded; send again later."));
+      logging.logToOutput(
+          "[Infinite Monkey] Sequence submission rejected (queue full or unloaded).");
+      return;
+    }
+    tab.showStatus("Sequence analysis queued for " + selected.size() + " transactions.");
+    logging.logToOutput(
+        "[Infinite Monkey] Sequence submission queued; family="
+            + plan.family()
+            + " items="
+            + selected.size());
+  }
+
+  private void analyzeSequence(
+      String id, List<HttpRequestResponse> selected, SequenceAnalysisDialog.Plan plan) {
+    AnalysisJob job = states.get(id);
+    if (job == null) return;
+    try {
+      var items = new java.util.ArrayList<SequenceItem>();
+      var requests = new StringJoiner("\n\n");
+      var responses = new StringJoiner("\n\n");
+      for (int index = 0; index < selected.size(); index++) {
+        HttpRequestResponse pair = selected.get(index);
+        var transaction = extractor.extractForTriage(pair);
+        if (transaction.isEmpty() || transaction.get().response() == null) {
+          publish(job.failed("Every sequence item must include a response and fit size limits."));
+          return;
+        }
+        if (index == 0) job = job.withTransaction(transaction.get());
+        String role =
+            "vertical_access_control".equals(plan.family()) ? plan.roles().get(index) : null;
+        Integer step = "mfa".equals(plan.family()) ? index + 1 : null;
+        items.add(new SequenceItem(transaction.get(), role, step));
+        requests.add(
+            "--- Item "
+                + (index + 1)
+                + " request ---\n"
+                + (pair.request() == null ? "" : pair.request().toString()));
+        responses.add(
+            "--- Item "
+                + (index + 1)
+                + " response ---\n"
+                + (pair.response() == null ? "" : pair.response().toString()));
+      }
+      job = job.withCapturedMessages(requests.toString(), responses.toString());
+      publish(job.analyzing());
+      var result = client.analyzeSequence(new SequenceAnalysisRequest(plan.family(), items), id);
+      publish(job.completed(result));
+      logging.logToOutput(
+          "[Infinite Monkey] Sequence analysis completed; job_id="
+              + id
+              + " family="
+              + plan.family()
+              + " findings="
+              + result.findings().size());
+    } catch (InterruptedException e) {
+      publish(job.failed("Sequence analysis interrupted."));
+      Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      publish(job.failed(e.userMessage()));
+      report("Sequence analysis failed; job_id=" + id + " error_code=" + e.code());
+    } catch (IOException e) {
+      publish(job.failed("Backend unavailable, timed out, or returned an invalid response."));
+      report(
+          "Sequence analysis failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
+    } catch (RuntimeException e) {
+      publish(job.failed("Sequence analysis failed: " + e.getClass().getSimpleName()));
+      report(
+          "Sequence analysis failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
+    }
   }
 
   private boolean enqueue(String id, Runnable operation) {

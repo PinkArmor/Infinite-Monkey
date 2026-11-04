@@ -19,6 +19,7 @@ import java.util.Set;
 import model.AnalysisResponse;
 import model.BrowserVerificationResponse;
 import model.HttpTransaction;
+import model.SequenceAnalysisRequest;
 import model.TriageResponse;
 import model.XssActivePlan;
 import model.XssActiveRun;
@@ -33,6 +34,7 @@ public final class AiHttpClient implements AutoCloseable {
   private final URI activeRunsEndpoint;
   private final URI browserVerificationsEndpoint;
   private final URI bypassRunsEndpoint;
+  private final URI sequenceEndpoint;
   private final Duration timeout;
   private final Gson gson = new GsonBuilder().serializeNulls().create();
 
@@ -43,6 +45,7 @@ public final class AiHttpClient implements AutoCloseable {
     activeRunsEndpoint = endpoint.resolve("xss/active/runs");
     browserVerificationsEndpoint = endpoint.resolve("xss/browser-verifications");
     bypassRunsEndpoint = endpoint.resolve("xss/bypass-runs");
+    sequenceEndpoint = endpoint.resolve("sequence/analyze");
     timeout = config.requestTimeout();
     client =
         HttpClient.newBuilder()
@@ -83,11 +86,26 @@ public final class AiHttpClient implements AutoCloseable {
 
   private AnalysisResponse analyzeAt(URI target, HttpTransaction transaction, String jobId)
       throws IOException, InterruptedException {
+    return analyzePayloadAt(target, transaction, jobId);
+  }
+
+  public AnalysisResponse analyzeSequence(SequenceAnalysisRequest request, String jobId)
+      throws IOException, InterruptedException {
+    if (request == null
+        || !Set.of("mfa", "vertical_access_control").contains(request.family())
+        || request.items() == null
+        || request.items().size() < 2
+        || request.items().size() > 10) throw new IllegalArgumentException("Invalid sequence");
+    return analyzePayloadAt(sequenceEndpoint, request, jobId);
+  }
+
+  private AnalysisResponse analyzePayloadAt(URI target, Object payload, String jobId)
+      throws IOException, InterruptedException {
     HttpRequest.Builder builder =
         HttpRequest.newBuilder(target).timeout(timeout).header("Content-Type", "application/json");
     if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
     HttpRequest request =
-        builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(transaction))).build();
+        builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(payload))).build();
     HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
     if (response.statusCode() != 200) {
       throw backendError(response.body());

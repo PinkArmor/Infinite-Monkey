@@ -72,8 +72,10 @@ Kiểm tra nhanh từ `backend/`: `python -m pytest tests -q` phải chỉ còn 
    Security Test...**.
 
 > Dialog cho chọn riêng XSS hoặc một trong năm family analyzer. Family được
-> gửi tới `/api/v1/family/{family}/analyze`; phân tích nhiều request vẫn chờ
-> [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
+> gửi tới `/api/v1/family/{family}/analyze`. Với MFA pre-auth bypass hoặc low/high
+> role differential, chọn 2–10 item trong Proxy History → **Analyze selected sequence
+> with Infinite Monkey...** → chọn family và gắn role nếu cần; request được gửi tới
+> `/api/v1/sequence/analyze`. Xem [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
 
 5. Đọc kết quả theo mức confidence ([family_analyzers.md](family_analyzers.md#2-output-finding)):
    ≥ 0.7 là bằng chứng xác định, 0.5–0.69 cần một bước kiểm chứng (cột "Xác nhận"),

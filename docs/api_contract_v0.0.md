@@ -24,6 +24,10 @@ Family analyzers dùng endpoint bổ sung
 chạy đúng một family trong `sql_injection`, `nosql_injection`, `mfa`,
 `password_reset`, `vertical_access_control`; `/api/v1/analyze` giữ nguyên semantics.
 
+Phân tích chuỗi dùng `POST /api/v1/sequence/analyze` với `family` là `mfa` hoặc
+`vertical_access_control` và `items` gồm 2–10 phần tử. Mỗi phần tử chứa một
+`transaction` cùng `step` hoặc role `anonymous`/`low`/`high`.
+
 | Object | Field | Contract |
 |---|---|---|
 | root | request, response | Bắt buộc, không null |

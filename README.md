@@ -26,7 +26,7 @@ prompt + đánh giá của LLM, không retrieval; **RAG được hai thành viê
 vào module `Authentication` và `Authorization`**. Bug kế tiếp sau XSS trong module
 Injection là **SQLi**. Quyết định: [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
 
-Chọn đúng một request trong Proxy → HTTP History, hoặc right-click trong Request/Response viewer của item đó → **Send to Infinite Monkey** → `/api/v1/triage` → xem Bug Boundary → bấm **Run Security Test...** và chọn XSS → `/api/v1/analyze` → kết quả trong tab **Infinite Monkey**. Nếu triage không gợi ý mạnh XSS, cần xác nhận chạy thủ công. Không tự phân tích traffic và không gửi hàng loạt khi multi-select.
+Chọn đúng một request trong Proxy → HTTP History, hoặc right-click trong Request/Response viewer của item đó → **Send to Infinite Monkey** → `/api/v1/triage` → xem Bug Boundary → bấm **Run Security Test...** và chọn analyzer → kết quả trong tab **Infinite Monkey**. Chọn 2–10 item trong Proxy History để chạy **Analyze selected sequence with Infinite Monkey...** cho MFA hoặc Vertical Access Control; extension chỉ gửi các capture đã chọn và không tự replay traffic.
 
 Backend mặc định dùng RuleAnalyzer (5 rule baseline); có thể chọn MockAnalyzer qua ANALYZER_MODE=mock. Menu chỉ enqueue; extraction/network chạy worker, UI cập nhật EDT. Bảng job hiển thị Method / URL / Status / Findings. Sau triage, dialog cho chọn XSS hoặc một family analyzer đã hỗ trợ; backend chạy đúng một family qua `/api/v1/family/{family}/analyze`. Chọn job để xem Request, Response, Technology, Bug Boundary và findings. `Clear` xóa job đang chọn khỏi bảng và hủy task Java của job đó; chuột phải vào dòng rồi chọn `Delete selected` cũng làm vậy. `Clear History` hỏi xác nhận rồi xóa mọi job trong bộ nhớ và hủy các task tương ứng. Request chưa có response vẫn được triage nhưng nút chạy test bị tắt. Completed với 0 finding vẫn hợp lệ. Chi tiết contract: [Bug Boundary](docs/bug_boundary.md).
 
@@ -178,7 +178,7 @@ Test này dùng Java `AiHttpClient` thật và cùng fixture với Python tests,
    Password Reset hoặc Vertical Access Control rồi bấm **Run Selected Test**. XSS
    giữ luồng active/bypass riêng; family analyzer chạy thụ động trên transaction đã
    chọn và trả Finding theo cùng schema.
-8. Chọn nhiều dòng HTTP History rồi mở context menu: Infinite Monkey không gửi hàng loạt; phải chọn đúng một item. Tắt backend rồi gửi một item: Triage Failed; bật lại backend và bấm Retry Triage. UI vẫn phản hồi.
+8. Chọn 2–10 dòng HTTP History rồi mở context menu → **Analyze selected sequence with Infinite Monkey...**. MFA dùng thứ tự hiển thị làm step; Vertical Access Control yêu cầu gắn ít nhất một role `low` và một role `high`. Tắt backend rồi gửi một item: Triage Failed; bật lại backend và bấm Retry Triage. UI vẫn phản hồi.
 9. Dòng chưa có response vẫn triage được nhưng không bật nút XSS. Body quá giới hạn chuyển Triage Failed. Queue đầy báo rejected. Unload đóng worker/client và ngăn UI update tiếp.
 
 Không ghi URL đầy đủ, raw request/response hoặc evidence vào log, vì query string cũng có thể chứa token. URL vẫn được gửi trong DTO và trả về ở evidence theo contract của plan.

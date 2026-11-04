@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.analyze import ErrorDetail, ErrorResponse, router
 from app.api.family import router as family_router
+from app.api.sequence import router as sequence_router
 from app.api.triage import router as triage_router
 from app.api.xss_active import router as xss_active_router
 from app.api.xss_bypass import router as xss_bypass_router
@@ -45,6 +46,7 @@ from app.services.analysis_trace import job_id_context, stage_event
 from app.services.bug_boundary_service import BugBoundaryService
 from app.services.error_codes import error_code
 from app.services.http_normalizer import HttpNormalizer
+from app.services.sequence_analysis_service import SequenceAnalysisService
 from app.services.xss_active_service import XssActiveError, XssActiveService
 from app.services.xss_analysis_input_builder import XssAnalysisInputBuilder
 from app.services.xss_browser_verification_service import (
@@ -68,6 +70,8 @@ def completion_stage(request: Request) -> str:
         return "xss_bypass_complete"
     if request.url.path.startswith("/api/v1/family/"):
         return "family_analysis_complete"
+    if request.url.path == "/api/v1/sequence/analyze":
+        return "sequence_analysis_complete"
     return "analysis_complete"
 
 
@@ -138,6 +142,7 @@ def create_app(
         ).items()
     }
     application.state.triage_service = BugBoundaryService()
+    application.state.sequence_analysis_service = SequenceAnalysisService()
 
     def llm_factory():
         return OllamaClient(OllamaConfig.from_env(), response_schema=None)
@@ -160,6 +165,7 @@ def create_app(
     application.state.analyzer_mode = configured_mode
     application.include_router(router)
     application.include_router(family_router)
+    application.include_router(sequence_router)
     application.include_router(triage_router)
     application.include_router(xss_active_router)
     application.include_router(xss_bypass_router)
@@ -169,6 +175,7 @@ def create_app(
         if (
             request.url.path not in {"/api/v1/analyze", "/api/v1/triage"}
             and not request.url.path.startswith("/api/v1/family/")
+            and request.url.path != "/api/v1/sequence/analyze"
             and not request.url.path.startswith("/api/v1/xss/active")
             and not request.url.path.startswith("/api/v1/xss/browser-verifications")
             and not request.url.path.startswith("/api/v1/xss/bypass-runs")

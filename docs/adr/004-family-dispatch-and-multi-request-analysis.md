@@ -37,7 +37,7 @@ Three limits of the current runtime remain:
    `planned` to `supported_now` with a new action `run_family_analysis`. The Java
    dialog enables any `supported_now` family and calls its dedicated endpoint; XSS keeps its
    own action and active/bypass flow.
-3. **Sequence analysis as a separate endpoint.** `POST /api/v1/analyze/sequence`
+3. **Sequence analysis as a separate endpoint.** `POST /api/v1/sequence/analyze`
    takes an ordered list of `HttpTransaction` plus a label per item (`role`:
    `low`/`high`/`anonymous`, or `step`: integer). A new port
    `SequenceAnalyzer.analyze(items) -> list[Finding]` is implemented first for
@@ -52,15 +52,15 @@ Three limits of the current runtime remain:
 
 ## Consequences
 
-- No change to the `/api/v1/analyze` body, Finding schema or existing Java DTOs;
-  the query parameter and the sequence endpoint are additions that need OpenAPI
-  snapshot, Java client and test updates in one change.
+- No change to the `/api/v1/analyze` body or Finding schema; the family and
+  sequence endpoints and their Java DTOs are additive.
 - XSS behaviour and `ANALYZER_MODE` semantics stay as they are.
 - Multi-request findings are reported with the same Finding model; evidence
   locations get an item prefix (`item[1].response.status_code`).
 
 ## Status
 
-Accepted and partially implemented on 2026-11-01. Per-family backend dispatch, Burp
-selection and single-transaction tests are implemented. Sequence analysis and
-multi-select tagging remain future work.
+Accepted and partially implemented on 2026-11-04. Per-family backend dispatch and
+Burp selection are implemented. Backend sequence analysis supports MFA pre-auth
+session bypass and low/high-role admin comparison; Burp Proxy History supports
+multi-select ordering and role tagging. Additional workflow checks remain future work.

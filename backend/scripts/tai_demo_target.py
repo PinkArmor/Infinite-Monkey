@@ -28,7 +28,14 @@ class DemoHandler(BaseHTTPRequestHandler):
                   </a></li>
                   <li><a href="/admin">Admin page</a></li>
                   <li><a href="/my-account">Account page</a></li>
-                </ul>""",
+                </ul>
+                <form method="POST" action="/login">
+                  <button type="submit">Start MFA login</button>
+                </form>
+                <form method="POST" action="/forgot-password">
+                  <input name="username" value="wiener">
+                  <button type="submit">Request password reset</button>
+                </form>""",
             )
             return
         if parsed.path == "/product":

@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V008",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "OWASP Error Handling Cheat Sheet",
+  "description": "A normal request receives a SQLite implementation error.",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://lab.local/report?page=2", "headers": {"Host": "lab.local"}, "parameters": {"page": "2"}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/plain"}, "body": "sqlite3.OperationalError: near select: syntax error"}
+  },
+  "expected": ["Database error message disclosure"]
+}

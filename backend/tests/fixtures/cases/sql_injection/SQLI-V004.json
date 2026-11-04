@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V004",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG SQL injection testing",
+  "description": "A stacked-query marker is followed by an Oracle error.",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://lab.local/item", "headers": {"Host": "lab.local"}, "parameters": {"id": "1; DROP TABLE audit"}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/plain"}, "body": "ORA-00933: SQL command not properly ended"}
+  },
+  "expected": ["SQL Injection (error-based indicator)"]
+}

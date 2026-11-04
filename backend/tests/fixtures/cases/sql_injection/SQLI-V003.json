@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V003",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger SQL injection: authentication bypass",
+  "description": "A numeric boolean probe produces a SQL Server error.",
+  "transaction": {
+    "request": {"method": "POST", "url": "http://lab.local/login", "headers": {"Host": "lab.local", "Content-Type": "application/x-www-form-urlencoded"}, "body": "username=admin&password=1+OR+1%3D1", "parameters": {}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/plain"}, "body": "Unclosed quotation mark after the character string"}
+  },
+  "expected": ["SQL Injection (error-based indicator)"]
+}

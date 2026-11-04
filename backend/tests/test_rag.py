@@ -93,9 +93,9 @@ def test_malformed_documents_are_rejected_with_the_file_name(
         load_corpus(tmp_path)
 
 
-def test_bundled_corpus_covers_every_family_but_sql():
+def test_bundled_corpus_covers_every_family():
     families = {c.family for c in load_corpus()}
-    assert families == set(FAMILY_ANALYZERS) - {"sql_injection"}
+    assert families == set(FAMILY_ANALYZERS)
 
 
 def test_tokenizer_keeps_operators_and_hyphenated_headers():
@@ -179,7 +179,7 @@ def test_retrieval_quality_does_not_regress():
     summaries = retrieval.evaluate(retrieval.load_queries())
     assert summaries["all"].hit_at(3) >= 0.95
     assert summaries["all"].mrr >= 0.85
-    for family in set(FAMILY_ANALYZERS) - {"sql_injection"}:
+    for family in FAMILY_ANALYZERS:
         assert summaries[family].hit_at(3) >= 0.85, family
 
 

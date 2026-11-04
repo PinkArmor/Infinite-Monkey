@@ -345,5 +345,70 @@
     "expected": [
       "vertical_access_control/vertical-access-control#testing-approach"
     ]
+  },
+  {
+    "family": "sql_injection",
+    "kind": "weakness",
+    "query": "SQL Injection (error-based indicator)",
+    "expected": [
+      "sql_injection/sql-injection#error-based-sql-injection-indicator"
+    ]
+  },
+  {
+    "family": "sql_injection",
+    "kind": "weakness",
+    "query": "Possible SQL Injection (server error after SQL payload)",
+    "expected": [
+      "sql_injection/sql-injection#server-error-after-a-sql-payload"
+    ]
+  },
+  {
+    "family": "sql_injection",
+    "kind": "weakness",
+    "query": "Database error message disclosure",
+    "expected": [
+      "sql_injection/sql-injection#database-error-message-disclosure"
+    ]
+  },
+  {
+    "family": "sql_injection",
+    "kind": "question",
+    "query": "quote in productId returns a MySQL syntax error",
+    "expected": [
+      "sql_injection/sql-injection#error-based-sql-injection-indicator"
+    ]
+  },
+  {
+    "family": "sql_injection",
+    "kind": "question",
+    "query": "SQLSTATE and PDOException leaked without an injection payload",
+    "expected": [
+      "sql_injection/sql-injection#database-error-message-disclosure"
+    ]
+  },
+  {
+    "family": "sql_injection",
+    "kind": "question",
+    "query": "compare true and false boolean conditions across repeated requests",
+    "expected": [
+      "sql_injection/sql-injection#boolean-and-time-based-confirmation"
+    ]
+  },
+  {
+    "family": "sql_injection",
+    "kind": "question",
+    "query": "SLEEP payload caused one gateway timeout but needs a control request",
+    "expected": [
+      "sql_injection/sql-injection#server-error-after-a-sql-payload",
+      "sql_injection/sql-injection#boolean-and-time-based-confirmation"
+    ]
+  },
+  {
+    "family": "sql_injection",
+    "kind": "question",
+    "query": "UNION SELECT column count and compatible data types",
+    "expected": [
+      "sql_injection/sql-injection#union-and-stacked-query-testing"
+    ]
   }
 ]

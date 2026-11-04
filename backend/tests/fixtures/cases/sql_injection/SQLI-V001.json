@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V001",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger SQL injection: error messages",
+  "description": "A trailing quote in productId triggers a MySQL syntax error.",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://lab.local/product?productId=1%27", "headers": {"Host": "lab.local"}, "parameters": {"productId": "1'"}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/html"}, "body": "You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version"}
+  },
+  "expected": ["SQL Injection (error-based indicator)"]
+}

@@ -243,7 +243,7 @@ JSON không bị gán lỗi thiếu CSP theo rule HTML này. CSP meta, tính hi�
 
 Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Completed với Findings=0. Lịch sử ở bộ nhớ, giữ khoảng 1000 job và ưu tiên giữ job chưa kết thúc; `Clear History` xóa history của extension, unload cũng làm mất history. Các job đang chạy có thể hoàn tất ở worker sau khi xóa nhưng không được thêm lại vào bảng.
 
-## Family analyzers và đánh giá (nhánh jayce-br)
+## Family analyzers và đánh giá
 
 Các luồng làm việc chuẩn (môi trường, chạy Burp, capture lab, đánh giá, thêm weakness, cập nhật
 knowledge base, commit, báo cáo tuần): [docs/workflows.md](docs/workflows.md).
@@ -268,7 +268,7 @@ Startup không gọi model.
 RAG: knowledge base ở `backend/app/rag/corpus/<family>/*.md` (ghi chú từ OWASP, CWE,
 PortSwigger, có nguồn), chunk theo mục `##` (`app/rag/knowledge.py`), truy xuất BM25 offline
 theo từng họ (`app/infrastructure/vectorstore/bm25.py`). Query là tên weakness rule tìm
-được. Đo chất lượng truy xuất: `python -m app.rag.evaluate -v` (hit@1/hit@3/MRR trên 43
+được. Đo chất lượng truy xuất: `python -m app.rag.evaluate -v` (hit@1/hit@3/MRR trên 51
 query có nhãn). I/O, evidence và tiêu chí xác nhận từng weakness:
 [family_analyzers.md](docs/family_analyzers.md).
 
@@ -286,7 +286,7 @@ cả request (tất cả lỗi → lỗi gốc). `tests/test_architecture.py` ch
 import ngược lên services/api (ba analyzer XSS cũ đang được miễn trừ có ghi chú).
 
 Testcase có nhãn: `backend/tests/fixtures/cases/<family>/` (định dạng trong README thư mục
-đó; hiện 57 case, mô phỏng lab PortSwigger/OWASP). Từ `backend/`:
+đó; hiện 72 case, mô phỏng lab PortSwigger/OWASP). Từ `backend/`:
 
 ```powershell
 ..\.venv\Scripts\python.exe -m pytest tests/test_case_fixtures.py -q

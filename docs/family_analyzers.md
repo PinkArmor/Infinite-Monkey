@@ -107,6 +107,12 @@ Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `e
 
 ## 5. Cái chưa đánh giá được từ một transaction
 
-Rate limit, dùng lại/hết hạn code và token, nội dung e-mail, so sánh hai role, kiểm tra
-theo Referer hoặc HTTP method, workflow nhiều bước. Đề xuất xử lý: [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
+`SequenceAnalysisService` thuộc phạm vi MFA và Vertical Access Control đã hỗ trợ hai
+trường hợp: session cấp sau bước mật khẩu truy cập trang bảo vệ trước MFA, và so sánh
+response cùng admin endpoint giữa role `low`/`high`. REST endpoint và Burp multi-select
+thuộc phần tích hợp chung nên không nằm trong nhánh riêng của Tài.
+
+Rate limit, dùng lại/hết hạn code và token, nội dung e-mail, kiểm tra theo Referer hoặc
+HTTP method và các workflow nhiều bước khác vẫn chưa đánh giá được. Đề xuất xử lý:
+[ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
 Tiêu chí gán nhãn testcase: [`backend/tests/fixtures/cases/README.md`](../backend/tests/fixtures/cases/README.md).

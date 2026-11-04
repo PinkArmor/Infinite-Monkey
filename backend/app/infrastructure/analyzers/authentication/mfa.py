@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from urllib.parse import unquote_plus, urlsplit
 
 from app.domain.models.finding import Evidence, Finding, Severity
+from app.domain.weaknesses import MFA_PRE_SESSION
 from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
@@ -22,8 +23,6 @@ MFA_CLIENT_STATE = "MFA state controlled by client"
 MFA_CLIENT_USER = "MFA step trusts client-supplied account identifier"
 MFA_LOW_ENTROPY = "Low-entropy MFA code (brute-force risk)"
 MFA_CODE_IN_URL = "MFA code sent in URL"
-
-MFA_PRE_SESSION = "Session issued before second factor (verify enforcement)"
 
 # Path tokens that name a second-factor step on their own.
 MFA_PATH = re.compile(

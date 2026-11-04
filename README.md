@@ -5,8 +5,8 @@ Current version: **v0.0**. Chỉ bump version cho milestone lớn; thay đổi n
 **Bàn giao team:** [team_handoff.md](docs/team_handoff.md). Contract v0.0 được freeze tại
 [api_contract_v0.0.md](docs/api_contract_v0.0.md), có OpenAPI snapshot và test chống drift.
 
-**Trạng thái AI:** runtime hỗ trợ `rule|mock|llm|llm_context`; mặc định vẫn là
-`rule`. Mode `llm_context` thử nghiệm đã nối Burp → FastAPI → Qwen local → Finding,
+**Trạng thái AI:** runtime hỗ trợ `rule|mock|llm|llm_context|family`; mặc định vẫn là
+`rule`. Mode `family` có trên `main` đã publish và chạy năm họ của Đặng Đức Tài. Dialog Burp chưa chọn được các họ đó. Mode `llm_context` thử nghiệm đã nối Burp → FastAPI → Qwen local → Finding,
 nhưng literal reflection còn có false positive và chưa đo độ chính xác XSS.
 LLM-02 planner V1 đã có trong backend/eval để chọn test hypothesis có cấu trúc từ
 evidence LLM-01 đã ground; nó chưa chạy trong `/api/v1/analyze` hoặc Burp UI.
@@ -18,13 +18,7 @@ Mode `llm` cũ vẫn được bộ eval sử dụng. Xem [AI integration](docs/a
 `docs/` lưu hướng dẫn chung và trạng thái đã chốt. `plan/` lưu kế hoạch, báo cáo hoàn
 thành và kết quả recheck từng bước ở máy local; không publish lên GitHub.
 
-Extension points đã có: `LLMClient`, `Retriever`, `LLMAnalyzer`, `RAGAnalyzer`.
-LLMAnalyzer đã implement và có runtime mode `llm`; RAGAnalyzer vẫn là skeleton
-`NotImplementedError` và **không thuộc luồng XSS chính**. Mode mặc định `rule` không cần
-model, vector DB hoặc API key. Hướng mới: module Injection/XSS (maintainer) dùng system
-prompt + đánh giá của LLM, không retrieval; **RAG được hai thành viên còn lại áp dụng
-vào module `Authentication` và `Authorization`**. Bug kế tiếp sau XSS trong module
-Injection là **SQLi**. Quyết định: [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
+Phân công nằm ở [team rules](INFINITE_MONKEY_RULES.md). Injection dùng rule và prompt để hướng LLM. Authentication và Broken Access Control dùng RAG với LLM để tăng true positive. `RAGAnalyzer` vẫn là skeleton `NotImplementedError` và không gắn vào `/api/v1/analyze`. Mode mặc định `rule` không cần model hay API key. Quyết định: [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
 
 Chọn đúng một request trong Proxy → HTTP History, hoặc right-click trong Request/Response viewer của item đó → **Send to Infinite Monkey** → `/api/v1/triage` → xem Bug Boundary → bấm **Run Security Test...** và chọn XSS → `/api/v1/analyze` → kết quả trong tab **Infinite Monkey**. Nếu triage không gợi ý mạnh XSS, cần xác nhận chạy thủ công. Không tự phân tích traffic và không gửi hàng loạt khi multi-select.
 
@@ -47,8 +41,10 @@ backend/
     services/analysis_service.py
     services/http_normalizer.py    # query/form/JSON/cookie/header/path
     features/                      # literal reflection + lexical context
-    infrastructure/analyzers/      # rule, mock, llm, llm_context; RAG skeleton
+    infrastructure/analyzers/      # rule, mock, llm, llm_context; RAGAnalyzer là placeholder
     infrastructure/llm/            # Ollama adapter hiện có
+    rag/                           # RAG password-based và session, không dùng cho Injection
+    api/authentication.py          # /api/v1/authentication/retrieve và /analyze
     observation/                    # request/response observation
     classification/                 # input semantics + bug candidates
     correlation/                    # response reflection + context
@@ -75,10 +71,7 @@ docs/
   contracts/analyze-v0.0.openapi.json
 ```
 
-RAG phục vụ module `Authentication`/`Authorization`, không nằm trong luồng XSS chính.
-Khi triển khai, tạo `backend/app/infrastructure/vectorstore/` và
-`backend/app/rag/` theo `INFINITE_MONKEY_RULES.md`. Hiện hai thư mục này chưa có
-code nên không giữ thư mục rỗng trong repo.
+Injection không dùng retrieval. Authentication và Broken Access Control dùng RAG với LLM. Mẫu đang chạy cho password-based và session là `backend/app/rag/` cùng `POST /api/v1/authentication/retrieve` và `POST /api/v1/authentication/analyze`. Không tạo `backend/app/infrastructure/vectorstore/` và không bật `RAGAnalyzer` trên `/api/v1/analyze`.
 
 ## 1. Chạy backend
 
@@ -242,5 +235,22 @@ Mặc định `ANALYZER_MODE=rule`. Có thể chọn `mock` hoặc `llm` trướ
 JSON không bị gán lỗi thiếu CSP theo rule HTML này. CSP meta, tính hiệu quả của policy, encoding safety và script execution chưa được xác minh. Context chỉ là lexical hint; chi tiết: [injection slice](docs/injection_slice.md).
 
 Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Completed với Findings=0. Lịch sử ở bộ nhớ, giữ khoảng 1000 job và ưu tiên giữ job chưa kết thúc; `Clear History` xóa history của extension, unload cũng làm mất history. Các job đang chạy có thể hoàn tất ở worker sau khi xóa nhưng không được thêm lại vào bảng.
+
+## Family analyzers trên main đã publish
+
+`ANALYZER_MODE=family` chạy RuleAnalyzer cộng các analyzer trong
+`backend/app/infrastructure/analyzers/registry.py`. Năm họ này thuộc Đặng Đức Tài:
+
+| Key | Họ | Cách làm |
+|---|---|---|
+| `sql_injection` | Injection | rule và prompt, không retriever |
+| `nosql_injection` | Injection | rule và prompt, không retriever |
+| `mfa` | Authentication | RAG và LLM để tăng true positive |
+| `password_reset` | Authentication | RAG và LLM để tăng true positive |
+| `vertical_access_control` | Broken Access Control | RAG và LLM để tăng true positive |
+
+`FAMILY_REVIEW=llm` thêm một lần gọi Ollama với schema `{"findings": [...]}` khi transaction liên quan. `FamilyAnalyzer` có chỗ nhận `Retriever`, và `main.py` chưa truyền retriever. `rag_topic` của SQL và NoSQL không được dùng để thêm corpus. MFA, password reset và vertical gắn retrieval ở đối số retriever đó, với note và index riêng, không ghi vào `backend/data/knowledge/authentication/`.
+
+Dialog **Run Security Test** vẫn chỉ bật XSS. Nhãn `planned` nghĩa là analyzer có ở mode `family` nhưng Burp chưa chạy được. Đề xuất `?family=` và phân tích nhiều request nằm ở [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md) và chưa được làm.
 
 Test Java ↔ backend thật mặc định kỳ vọng rule mode. Nếu chạy mock, thêm `"-Dbackend.mode=mock"` bên cạnh `"-Dbackend.integration=true"`.

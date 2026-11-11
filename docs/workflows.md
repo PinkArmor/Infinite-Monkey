@@ -145,6 +145,38 @@ này là cải thiện nhờ retrieval. Bộ truy vấn retrieval hiện có 34 
   MRR ≥ 0.85 trên toàn bộ query.
 - Ghi rõ tập case đã dùng (regression hay lab độc lập) cạnh mọi con số.
 
+### Thực nghiệm offline của Tài
+
+Các file cũ mặc định là `dataset=regression`. Capture thật cần metadata nguồn như
+hướng dẫn trong `backend/tests/fixtures/cases/README.md`. Dùng `--dataset` để lọc
+riêng; tập lab rỗng sẽ báo lỗi, không tự lấy regression thay thế.
+
+```bash
+# Chạy ngay, không cần Ollama; output nằm trong plan/ đã được ignore.
+../.venv/bin/python -m app.evaluation.compare \
+  --dataset regression --modes rule \
+  --out-dir ../plan/tai-evaluation/offline-rule
+
+# Sau khi đã nhập capture độc lập, đánh giá riêng tập này.
+../.venv/bin/python -m app.evaluation.compare \
+  --cases-dir ../plan/tai-cases --dataset lab_capture --modes rule \
+  --out-dir ../plan/tai-evaluation/lab-rule
+```
+
+Mỗi run ghi `results.json` và `summary.csv`, gồm hash dataset (ràng buộc cả nhãn
+và HTTP transaction), nguồn dữ liệu, chế độ thực tế từng family, TP/FP/FN/TN,
+diagnostics, exact-match cases và latency trung bình/median/p95/max. TP/FP/FN đếm
+theo weakness; TN đếm theo case, không gộp để tính accuracy kiểu confusion matrix.
+Diagnostic/error không phải kết quả kiểm thử benign thành công. F1 bằng 0 khi có
+FP/FN nhưng không có TP; chỉ để null khi hoàn toàn không có mẫu số.
+
+Khi có model, chạy cùng snapshot bằng `--modes rule llm rag --llm
+app.infrastructure.llm.family_review:ollama_findings_client`. Mỗi mode nhận cùng
+dataset đã đọc vào bộ nhớ; SQLi/NoSQLi được ghi `actual_mode=llm` ở lượt yêu cầu
+RAG. Mặc định chỉ chạy rule; không có lời gọi model ẩn. Dùng thư mục output mới
+cho mỗi lần chạy. Kết quả test bằng fake model chỉ kiểm tra wiring, không phải
+thực nghiệm LLM. Lượt hiện tại tạm bỏ qua LLM theo yêu cầu của Tài.
+
 ## 5. Thêm hoặc sửa weakness / họ lỗ hổng
 
 Checklist — một thay đổi chỉ xong khi đủ các mục:

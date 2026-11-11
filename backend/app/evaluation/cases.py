@@ -7,8 +7,9 @@ File layout: ``<cases_dir>/<family>/<id>.json``. See
 import json
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from app.domain.models.http_transaction import HttpTransaction
 
@@ -25,6 +26,9 @@ class TestCase(BaseModel):
     description: str = ""
     transaction: HttpTransaction
     expected: list[str] = Field(default_factory=list)
+    dataset: Literal["regression", "lab_capture"] = "regression"
+    captured_at: AwareDatetime | None = None
+    collected_by: str = ""
 
     @model_validator(mode="after")
     def label_matches_expected(self) -> "TestCase":
@@ -32,6 +36,20 @@ class TestCase(BaseModel):
             raise ValueError("benign cases must expect no findings")
         if self.label == "vulnerable" and not self.expected:
             raise ValueError("vulnerable cases must expect at least one finding")
+        if self.dataset == "lab_capture":
+            source = urlsplit(self.reference)
+            if (
+                source.scheme != "https"
+                or source.hostname != "portswigger.net"
+                or not source.path.startswith("/web-security/")
+                or self.captured_at is None
+                or not self.collected_by.strip()
+                or not self.description.strip()
+            ):
+                raise ValueError(
+                    "lab_capture needs a PortSwigger HTTPS reference, captured_at "
+                    "with timezone, collected_by and description"
+                )
         return self
 
 
@@ -40,7 +58,9 @@ class CaseFileError(ValueError):
 
 
 def load_cases(
-    cases_dir: Path = DEFAULT_CASES_DIR, families: list[str] | None = None
+    cases_dir: Path = DEFAULT_CASES_DIR,
+    families: list[str] | None = None,
+    dataset: str | None = None,
 ) -> list[TestCase]:
     """Load every ``*.json`` case, sorted by family then id."""
     cases: list[TestCase] = []
@@ -57,6 +77,8 @@ def load_cases(
         if case.id in seen:
             raise CaseFileError(f"{path}: duplicate case id {case.id!r}")
         seen.add(case.id)
-        if families is None or case.family in families:
+        if (families is None or case.family in families) and (
+            dataset is None or case.dataset == dataset
+        ):
             cases.append(case)
     return sorted(cases, key=lambda c: (c.family, c.id))

@@ -306,3 +306,12 @@ def test_vertical_bearer_credentials_work_without_exposing_the_tokens():
     finding = analyze(payload)[0]
     assert "secret-low" not in finding.model_dump_json()
     assert "secret-high" not in finding.model_dump_json()
+
+
+def test_vertical_tracking_cookie_differences_do_not_prove_distinct_sessions():
+    payload = vertical_sequence()
+    for index, item in enumerate(payload["items"]):
+        item["transaction"]["request"]["headers"] = {
+            "Cookie": f"session=same-user; tracking={index}; csrftoken={index}"
+        }
+    assert analyze(payload) == []

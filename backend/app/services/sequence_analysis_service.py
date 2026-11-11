@@ -284,13 +284,23 @@ def _origin(transaction: HttpTransaction) -> tuple[str, str, int] | None:
 
 
 def _credentials(transaction: HttpTransaction) -> tuple[tuple[str, str], ...]:
+    authorization = [
+        (name, value)
+        for name, value in _headers(
+            transaction.request.header_entries, transaction.request.headers
+        )
+        if name == "authorization" and value.strip()
+    ]
+    if authorization:
+        return tuple(sorted(authorization))
+    # Analytics, preference and CSRF cookies do not establish a distinct user.
     return tuple(
         sorted(
             (name, value)
-            for name, value in _headers(
-                transaction.request.header_entries, transaction.request.headers
-            )
-            if name in {"cookie", "authorization"} and value.strip()
+            for name, value in _request_cookies(transaction).items()
+            if value
+            and re.search(r"sess|sid|auth|token|jwt", name, re.I)
+            and not re.search(r"csrf|xsrf", name, re.I)
         )
     )
 

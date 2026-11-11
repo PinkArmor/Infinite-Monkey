@@ -8,6 +8,7 @@ YAML used by the corpus is parsed, so no YAML dependency is needed.
 """
 
 import re
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -69,7 +70,14 @@ def _pack(paragraphs: list[str], max_chars: int) -> list[str]:
     """Join paragraphs into pieces no longer than ``max_chars`` when possible."""
     pieces: list[str] = []
     current = ""
-    for paragraph in paragraphs:
+    bounded = [
+        part
+        for paragraph in paragraphs
+        for part in textwrap.wrap(
+            paragraph, width=max_chars, break_long_words=True, break_on_hyphens=False
+        )
+    ]
+    for paragraph in bounded:
         candidate = f"{current}\n\n{paragraph}" if current else paragraph
         if current and len(candidate) > max_chars:
             pieces.append(current)
@@ -84,6 +92,8 @@ def _pack(paragraphs: list[str], max_chars: int) -> list[str]:
 def chunk_document(
     path: Path, text: str, max_chars: int = MAX_CHUNK_CHARS
 ) -> list[KnowledgeChunk]:
+    if max_chars <= 0:
+        raise CorpusError(f"{path}: max_chars must be positive")
     meta, body = _front_matter(path, text)
     family, title = meta.get("family"), meta.get("title")
     sources = meta.get("sources", [])

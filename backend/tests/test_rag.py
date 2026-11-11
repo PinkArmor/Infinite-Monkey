@@ -70,6 +70,16 @@ def test_long_sections_split_at_paragraphs(tmp_path):
     assert all("\n\n" not in c.text for c in chunks)
 
 
+def test_one_oversized_paragraph_cannot_exceed_chunk_budget(tmp_path):
+    text = NOTE.replace("Gamma paragraph.", "word " * 1000)
+    path = write_note(tmp_path, text)
+    chunks = chunk_document(path, text, max_chars=80)
+    assert all(len(chunk.text) <= 80 for chunk in chunks)
+    assert len({chunk.id for chunk in chunks}) == len(chunks)
+    with pytest.raises(CorpusError, match="max_chars"):
+        chunk_document(path, text, max_chars=0)
+
+
 @pytest.mark.parametrize(
     ("text", "family", "message"),
     [

@@ -1,11 +1,11 @@
 """Lexical BM25 retriever over the family knowledge base.
 
-Pure Python, offline and deterministic: suitable for the local Qwen setup and
-for repeatable evaluation. Dense embeddings can be added later behind the same
-``Retriever`` port.
+Pure Python, offline and deterministic. The configured factory can also select
+the optional dense/hybrid implementation behind the same ``Retriever`` port.
 """
 
 import math
+import os
 import re
 from collections import Counter
 from collections.abc import Callable
@@ -110,7 +110,7 @@ class Bm25Index:
 class Bm25Retriever(Retriever):
     """``Retriever`` port over one family's slice of the knowledge base."""
 
-    def __init__(self, index: Bm25Index, family: str | None = None):
+    def __init__(self, index, family: str | None = None):
         self.index = index
         self.family = family
 
@@ -124,11 +124,23 @@ def knowledge_base_index() -> Bm25Index:
     return Bm25Index(load_corpus())
 
 
+def configured_index(backend: str | None = None):
+    backend = backend if backend is not None else os.getenv("RAG_RETRIEVER", "bm25")
+    if backend == "bm25":
+        return knowledge_base_index()
+    if backend in {"dense", "hybrid"}:
+        from app.rag.dense import HybridIndex, dense_index
+
+        dense = dense_index()
+        return dense if backend == "dense" else HybridIndex(dense)
+    raise ValueError("RAG_RETRIEVER must be bm25, dense or hybrid")
+
+
 def knowledge_base_retrievers() -> Callable[[str], Retriever]:
     """Factory: family key -> retriever scoped to that family's notes.
 
     Also usable from the evaluator: ``--retriever
     app.rag.bm25:knowledge_base_retrievers``.
     """
-    index = knowledge_base_index()
+    index = configured_index()
     return lambda family: Bm25Retriever(index, family)

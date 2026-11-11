@@ -267,7 +267,11 @@ Startup không gọi model.
 
 RAG: knowledge base ở `backend/app/rag/corpus/<family>/*.md` (ghi chú từ OWASP, CWE,
 PortSwigger, có nguồn), chunk theo mục `##` (`app/rag/knowledge.py`), truy xuất BM25 offline
-theo từng họ (`app/rag/bm25.py`). Query là tên weakness rule tìm
+theo từng họ (`app/rag/bm25.py`). Có thêm BGE embedding + FAISS và hybrid tại
+`app/rag/dense.py`; cài dependency tùy chọn từ `backend/requirements-rag.txt`, chuẩn bị
+model bằng `python -m app.rag.dense --prepare`, rồi chọn
+`RAG_RETRIEVER=bm25|dense|hybrid` (mặc định `bm25`). Retrieval thông thường chỉ dùng
+model cache local, không tự tải model. Query là tên weakness rule tìm
 được. Đo chất lượng truy xuất: `python -m app.rag.evaluate -v` (hit@1/hit@3/MRR trên 34
 query có nhãn). I/O, evidence và tiêu chí xác nhận từng weakness:
 [family_analyzers.md](docs/family_analyzers.md).

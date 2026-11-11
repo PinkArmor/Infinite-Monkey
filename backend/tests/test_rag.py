@@ -221,3 +221,15 @@ def test_evaluation_rejects_unknown_chunk_ids():
 def test_retrieval_cli_prints_the_table(capsys):
     assert retrieval.main([]) == 0
     assert "hit@3" in capsys.readouterr().out
+
+
+def test_retrieval_report_preserves_query_ranks_and_rejects_overwrite(tmp_path):
+    destination = tmp_path / "retrieval.json"
+    assert retrieval.main(["--json", str(destination)]) == 0
+    report = json.loads(destination.read_text())
+    assert report["backend"] == "bm25"
+    assert len(report["queries_sha256"]) == 64
+    assert report["metrics"]["all"]["queries"] == len(report["rankings"])
+    assert all(r["family"] in RAG_FAMILIES for r in report["rankings"])
+    with pytest.raises(SystemExit):
+        retrieval.main(["--json", str(destination)])

@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import importlib
 import json
+import os
 import platform
 import sys
 from collections import Counter
@@ -62,6 +63,9 @@ def result_payload(cases, summaries, analyzers, mode, client=None) -> dict:
     return {
         "mode": mode,
         "family_modes": modes,
+        "retrieval_backend": os.getenv("RAG_RETRIEVER", "bm25")
+        if "rag" in modes.values()
+        else None,
         "created_at": datetime.now(UTC).isoformat(),
         "python_version": platform.python_version(),
         "dataset": dataset_metadata(cases),
@@ -177,6 +181,8 @@ def main(argv: list[str] | None = None) -> int:
     print(render(summaries, args.verbose))
     if args.json:
         payload = result_payload(cases, summaries, analyzers, mode, client)
+        if args.retriever and "rag" in payload["family_modes"].values():
+            payload["retrieval_backend"] = args.retriever
         with args.json.open("x", encoding="utf-8") as destination:
             json.dump(payload, destination, indent=2)
     return 0

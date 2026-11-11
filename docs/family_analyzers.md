@@ -109,9 +109,21 @@ Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `e
 
 SQLi/NoSQLi dùng rule và prompt; registry không truyền retriever cho hai family này,
 kể cả khi bật `FAMILY_REVIEW=rag`. RAG chỉ dùng cho `mfa`, `password_reset` và
-`vertical_access_control`. BM25 và corpus tương ứng nằm trong `app/rag/`; đây là
-retrieval theo từ khóa, chưa có dense embedding/FAISS. Bộ truy vấn RAG có 34 câu có
+`vertical_access_control`. Corpus và cả ba retriever nằm trong `app/rag/`: BM25,
+embedding BGE + FAISS, và hybrid. Bộ truy vấn RAG có 34 câu có
 nhãn, tách khỏi 72 testcase phát hiện lỗ hổng.
+
+Dense dùng `BAAI/bge-small-en-v1.5` qua FastEmbed CPU và FAISS `IndexFlatIP` riêng từng
+family. Vector tài liệu/query đều chuẩn hóa L2 để tính cosine; hybrid kết hợp thứ hạng
+BM25/dense bằng reciprocal-rank fusion. Đây là index local trong bộ nhớ, không phải
+vector database. Model được tải ở bước prepare riêng; runtime chỉ dùng cache local.
+Tham khảo: [FastEmbed](https://qdrant.tech/documentation/fastembed/fastembed-quickstart/),
+[FAISS cosine search](https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances).
+
+Trên 34 query hiện có: BM25 Hit@1/Hit@3/MRR = 0.85/1.00/0.93;
+dense = 0.97/0.97/0.98; hybrid = 0.97/1.00/0.98. Corpus và nhãn không đổi giữa ba lần
+chạy. Đây là kết quả retrieval trên bộ query nhỏ, chưa chứng minh cải thiện TP/FP/FN
+khi kết hợp LLM trên capture độc lập. Score cosine/RRF không phải confidence lỗ hổng.
 
 `SequenceAnalysisService` thuộc phạm vi MFA và Vertical Access Control đã hỗ trợ hai
 trường hợp: session cấp sau bước mật khẩu truy cập trang bảo vệ trước MFA, và so sánh

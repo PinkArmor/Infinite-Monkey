@@ -177,6 +177,39 @@ RAG. Mặc định chỉ chạy rule; không có lời gọi model ẩn. Dùng t
 cho mỗi lần chạy. Kết quả test bằng fake model chỉ kiểm tra wiring, không phải
 thực nghiệm LLM. Lượt hiện tại tạm bỏ qua LLM theo yêu cầu của Tài.
 
+### Embedding và retrieval hoàn chỉnh của Tài
+
+BM25 mặc định vẫn chạy bằng dependency cơ bản. Để dùng embedding CPU, cài thêm
+dependency tùy chọn và chuẩn bị model trước khi chạy. Model cache nằm ngoài repo tại
+`~/.cache/infinite-monkey/embeddings`; có thể đổi bằng `RAG_EMBEDDING_CACHE`.
+
+```bash
+# Từ root repository:
+uv pip install --python .venv/bin/python -r backend/requirements-rag.txt
+cd backend
+../.venv/bin/python -m app.rag.dense --prepare
+
+# Đánh giá retrieval thật, không cần Ollama/LLM:
+../.venv/bin/python -m app.rag.evaluate --backend dense
+../.venv/bin/python -m app.rag.evaluate --backend hybrid
+
+# Bật retrieval được chọn cho các family RAG khi có LLM:
+export RAG_RETRIEVER=hybrid
+# FAMILY_REVIEW=rag hoặc evaluator --rag sử dụng lựa chọn này.
+```
+
+`app.rag.evaluate --backend ... --json <file-moi.json>` xuất metric, ranking từng query,
+hash corpus/query và phiên bản dependency embedding. So sánh cùng 34 query giữa BM25,
+dense và hybrid; không đổi nhãn theo kết quả. FAISS chỉ tìm trong family yêu cầu và
+không tạo embedding cho query thuộc SQLi/NoSQLi. Retrieval dùng cache local; lỗi model
+hoặc cấu hình sẽ báo lỗi, không lặng lẽ đổi sang BM25. Index được dựng một lần trong
+mỗi process; thay corpus/model cần khởi động lại process.
+
+Test model thật (sau prepare):
+`TAI_LIVE_EMBEDDING=1 HF_HUB_OFFLINE=1 ../.venv/bin/python -m pytest tests/test_dense_rag.py -q`.
+Test này không gọi LLM. Nếu không cài dependency tùy chọn, test embedding được skip;
+test rule và BM25 vẫn chạy bình thường.
+
 ## 5. Thêm hoặc sửa weakness / họ lỗ hổng
 
 Checklist — một thay đổi chỉ xong khi đủ các mục:

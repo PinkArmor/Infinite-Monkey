@@ -8,13 +8,15 @@ own words. Metrics: hit@1, hit@3 (an expected chunk in the top k) and MRR
 """
 
 import argparse
+import hashlib
+import importlib.metadata
 import json
 import sys
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from app.rag.bm25 import Bm25Index, knowledge_base_index
+from app.rag.bm25 import Bm25Index, configured_index, knowledge_base_index
 
 DEFAULT_QUERIES = (
     Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "rag_queries.json"
@@ -108,8 +110,50 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.rag.evaluate")
     parser.add_argument("--queries", type=Path, default=DEFAULT_QUERIES)
     parser.add_argument("-v", "--verbose", action="store_true")
+    parser.add_argument(
+        "--backend", choices=("bm25", "dense", "hybrid"), default="bm25"
+    )
+    parser.add_argument("--json", type=Path, help="save retrieval metrics and rankings")
     args = parser.parse_args(argv)
-    print(render(evaluate(load_queries(args.queries)), args.verbose))
+    if args.json and args.json.exists():
+        parser.error("Result file already exists; choose a new --json path")
+    queries = load_queries(args.queries)
+    index = configured_index(args.backend)
+    summaries = evaluate(queries, index)
+    print(f"retriever: {args.backend}")
+    print(render(summaries, args.verbose))
+    if args.json:
+
+        def fingerprint(value):
+            return hashlib.sha256(
+                json.dumps(value, sort_keys=True).encode()
+            ).hexdigest()
+
+        payload = {
+            "backend": args.backend,
+            "queries_sha256": fingerprint(queries),
+            "corpus_sha256": fingerprint([asdict(c) for c in index.chunks]),
+            "metrics": {
+                name: {
+                    "queries": len(s.results),
+                    "hit_at_1": s.hit_at(1),
+                    "hit_at_3": s.hit_at(3),
+                    "mrr": s.mrr,
+                }
+                for name, s in summaries.items()
+            },
+            "rankings": [asdict(r) for r in summaries["all"].results],
+        }
+        if args.backend != "bm25":
+            from app.rag.dense import MODEL
+
+            payload["embedding_model"] = MODEL
+            payload["packages"] = {
+                name: importlib.metadata.version(name)
+                for name in ("fastembed", "faiss-cpu", "onnxruntime")
+            }
+        with args.json.open("x", encoding="utf-8") as stream:
+            json.dump(payload, stream, indent=2)
     return 0
 
 

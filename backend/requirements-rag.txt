@@ -1,0 +1,4 @@
+# Optional CPU embedding retrieval for Tài's MFA/reset/vertical families.
+-r requirements.txt
+fastembed==0.9.1
+faiss-cpu==1.16.0

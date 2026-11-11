@@ -128,7 +128,7 @@ def knowledge_base_retrievers() -> Callable[[str], Retriever]:
     """Factory: family key -> retriever scoped to that family's notes.
 
     Also usable from the evaluator: ``--retriever
-    app.infrastructure.vectorstore.bm25:knowledge_base_retrievers``.
+    app.rag.bm25:knowledge_base_retrievers``.
     """
     index = knowledge_base_index()
     return lambda family: Bm25Retriever(index, family)

@@ -125,6 +125,10 @@ trang không liên quan) để đo FP.
 
 Chạy từ `backend/`, cùng một tập case cho cả ba chế độ:
 
+Trong phần Tài, RAG chỉ áp dụng cho MFA, Password Reset và Vertical Access Control.
+SQLi/NoSQLi giữ rule/prompt khi dùng `--rag`; không diễn giải kết quả của hai family
+này là cải thiện nhờ retrieval. Bộ truy vấn retrieval hiện có 34 câu cho ba family RAG.
+
 ```powershell
 ..\.venv\Scripts\python.exe -m app.evaluation -v --json results-rule.json
 ..\.venv\Scripts\python.exe -m app.evaluation -v --json results-llm.json --llm app.infrastructure.llm.family_review:ollama_findings_client

@@ -76,9 +76,8 @@ docs/
 ```
 
 RAG phục vụ module `Authentication`/`Authorization`, không nằm trong luồng XSS chính.
-Khi triển khai, tạo `backend/app/infrastructure/vectorstore/` và
-`backend/app/rag/` theo `INFINITE_MONKEY_RULES.md`. Hiện hai thư mục này chưa có
-code nên không giữ thư mục rỗng trong repo.
+Phần RAG của Tài nằm trong `backend/app/rag/`, áp dụng cho MFA, Password Reset và
+Vertical Access Control. SQLi/NoSQLi dùng rule và prompt, không truy xuất tài liệu.
 
 ## 1. Chạy backend
 
@@ -262,13 +261,14 @@ knowledge base, commit, báo cáo tuần): [docs/workflows.md](docs/workflows.md
 Giới hạn bằng `ANALYZER_FAMILIES=mfa,password_reset`. Mặc định chỉ chạy rule. Đặt thêm
 `FAMILY_REVIEW=llm` (cùng `LLM_BASE_URL`, `LLM_MODEL`, `LLM_TIMEOUT_SECONDS`) để mỗi họ gọi
 Ollama với schema `{"findings": [...]}` khi transaction liên quan, hoặc `FAMILY_REVIEW=rag`
-để thêm ngữ cảnh từ knowledge base; nên đặt `AI_REQUEST_TIMEOUT_SECONDS=180` cho Burp.
+để thêm ngữ cảnh cho MFA, Password Reset và Vertical Access Control. SQLi/NoSQLi
+vẫn chỉ dùng rule/prompt khi bật `rag`. Nên đặt `AI_REQUEST_TIMEOUT_SECONDS=180` cho Burp.
 Startup không gọi model.
 
 RAG: knowledge base ở `backend/app/rag/corpus/<family>/*.md` (ghi chú từ OWASP, CWE,
 PortSwigger, có nguồn), chunk theo mục `##` (`app/rag/knowledge.py`), truy xuất BM25 offline
-theo từng họ (`app/infrastructure/vectorstore/bm25.py`). Query là tên weakness rule tìm
-được. Đo chất lượng truy xuất: `python -m app.rag.evaluate -v` (hit@1/hit@3/MRR trên 51
+theo từng họ (`app/rag/bm25.py`). Query là tên weakness rule tìm
+được. Đo chất lượng truy xuất: `python -m app.rag.evaluate -v` (hit@1/hit@3/MRR trên 34
 query có nhãn). I/O, evidence và tiêu chí xác nhận từng weakness:
 [family_analyzers.md](docs/family_analyzers.md).
 
@@ -298,7 +298,8 @@ Testcase có nhãn: `backend/tests/fixtures/cases/<family>/` (định dạng tro
 
 Bảng kết quả gồm TP/FP/FN/TN, `diag` (finding chẩn đoán, không tính FP), precision/recall/F1
 và thời gian. Case hiện được viết cùng analyzer nên 100% ở rule mode chỉ là regression;
-số liệu báo cáo cần case capture độc lập từ lab. Burp UI chưa chọn được các họ này và các
-kiểm tra cần nhiều request chưa có: xem [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md).
+số liệu báo cáo cần case capture độc lập từ lab. Nhánh riêng của Tài có sequence core
+cho MFA và Vertical Access Control; REST/Burp dispatch thuộc phần tích hợp chung:
+xem [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md).
 
 Test Java ↔ backend thật mặc định kỳ vọng rule mode. Nếu chạy mock, thêm `"-Dbackend.mode=mock"` bên cạnh `"-Dbackend.integration=true"`.

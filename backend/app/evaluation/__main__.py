@@ -27,7 +27,7 @@ from app.domain.interfaces.retriever import Retriever
 from app.evaluation.cases import DEFAULT_CASES_DIR, load_cases
 from app.evaluation.metrics import FamilySummary, evaluate
 from app.infrastructure.analyzers.registry import build_family_analyzers
-from app.infrastructure.vectorstore.bm25 import knowledge_base_retrievers
+from app.rag.bm25 import knowledge_base_retrievers
 
 
 class CountingClient(LLMClient):

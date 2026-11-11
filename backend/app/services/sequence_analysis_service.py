@@ -25,6 +25,7 @@ _ADMIN_BODY = re.compile(
 _DENIED_BODY = re.compile(
     r"\b(?:access denied|forbidden|not authorized|unauthorized)\b", re.I
 )
+_LOGIN_FORM = re.compile(r"<input\b[^>]*\btype\s*=\s*['\"]?password\b", re.I)
 
 
 class SequenceAnalysisService:
@@ -43,10 +44,28 @@ class SequenceAnalysisService:
         for first_position, (first_index, first) in enumerate(ordered[:-1]):
             issued = _session_cookies(first.transaction)
             location = _response_header(first.transaction, "location") or ""
-            if not issued or not _MFA_PATH.search(location):
+            origin = _origin(first.transaction)
+            if (
+                not origin
+                or not issued
+                or not 300 <= first.transaction.response.status_code < 400
+                or not _MFA_PATH.search(urlsplit(location).path)
+            ):
                 continue
-            for second_index, second in ordered[first_position + 1 :]:
+            for second_position in range(first_position + 1, len(ordered)):
+                second_index, second = ordered[second_position]
                 target = second.transaction
+                if _origin(target) != origin:
+                    continue
+                # A captured second-factor submission breaks the bypass proof:
+                # subsequent access may be an ordinary fully authenticated visit.
+                if any(
+                    _origin(item.transaction) == origin
+                    and item.transaction.request.method.upper() == "POST"
+                    and _MFA_PATH.search(urlsplit(item.transaction.request.url).path)
+                    for _, item in ordered[first_position + 1 : second_position]
+                ):
+                    continue
                 path = urlsplit(target.request.url).path
                 supplied = _request_cookies(target)
                 shared_names = sorted(
@@ -62,6 +81,7 @@ class SequenceAnalysisService:
                     or not 200 <= target.response.status_code < 300
                     or not _PROTECTED_BODY.search(body)
                     or _DENIED_BODY.search(body)
+                    or _LOGIN_FORM.search(body)
                 ):
                     continue
                 return Finding(
@@ -80,7 +100,7 @@ class SequenceAnalysisService:
                         Evidence(
                             location=f"items[{second_index}].request.headers.Cookie",
                             description=(
-                                "The pre-MFA session cookie name was reused on a "
+                                "The pre-MFA cookie name and value matched on a "
                                 "protected endpoint."
                             ),
                         ),
@@ -116,15 +136,33 @@ class SequenceAnalysisService:
                 not _ADMIN_PATH.search(low_path)
                 or not 200 <= low_tx.response.status_code < 300
                 or _DENIED_BODY.search(low_body)
+                or _LOGIN_FORM.search(low_body)
+                or not _ADMIN_BODY.search(low_body)
             ):
                 continue
             for high_index, high in highs:
                 high_tx = high.transaction
-                if _endpoint_key(high_tx) != low_path:
+                if (
+                    not _origin(low_tx)
+                    or _origin(high_tx) != _origin(low_tx)
+                    or _endpoint_key(high_tx) != low_path
+                    or urlsplit(high_tx.request.url).query
+                    != urlsplit(low_tx.request.url).query
+                    or high_tx.request.body != low_tx.request.body
+                    or not _credentials(low_tx)
+                    or not _credentials(high_tx)
+                    or _credentials(high_tx) == _credentials(low_tx)
+                ):
                     continue
                 if not 200 <= high_tx.response.status_code < 300:
                     continue
                 high_body = high_tx.response.body or ""
+                if (
+                    _DENIED_BODY.search(high_body)
+                    or _LOGIN_FORM.search(high_body)
+                    or not _ADMIN_BODY.search(high_body)
+                ):
+                    continue
                 similarity = _body_similarity(low_body, high_body)
                 if similarity < 0.75 and not (
                     _ADMIN_BODY.search(low_body) and _ADMIN_BODY.search(high_body)
@@ -198,7 +236,11 @@ def _session_cookies(transaction: HttpTransaction) -> dict[str, str]:
             continue
         pair = value.split(";", 1)[0]
         name, separator, cookie_value = pair.partition("=")
-        if separator and re.search(r"sess|sid|auth|token|jwt", name, re.I):
+        if (
+            separator
+            and cookie_value.strip()
+            and re.search(r"sess|sid|auth|token|jwt", name, re.I)
+        ):
             result[name.strip()] = cookie_value.strip()
     return result
 
@@ -225,6 +267,32 @@ def _request_cookies(transaction: HttpTransaction) -> dict[str, str]:
 def _endpoint_key(transaction: HttpTransaction) -> str:
     path = urlsplit(transaction.request.url).path.rstrip("/") or "/"
     return f"{transaction.request.method.upper()} {path}"
+
+
+def _origin(transaction: HttpTransaction) -> tuple[str, str, int] | None:
+    try:
+        url = urlsplit(transaction.request.url)
+        if url.scheme not in {"http", "https"} or not url.hostname:
+            return None
+        return (
+            url.scheme,
+            url.hostname,
+            url.port or (443 if url.scheme == "https" else 80),
+        )
+    except ValueError:
+        return None
+
+
+def _credentials(transaction: HttpTransaction) -> tuple[tuple[str, str], ...]:
+    return tuple(
+        sorted(
+            (name, value)
+            for name, value in _headers(
+                transaction.request.header_entries, transaction.request.headers
+            )
+            if name in {"cookie", "authorization"} and value.strip()
+        )
+    )
 
 
 def _body_similarity(left: str, right: str) -> float:

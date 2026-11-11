@@ -23,6 +23,7 @@ from app.infrastructure.analyzers.injection.nosql_injection import (
     NoSqlInjectionAnalyzer,
 )
 from app.infrastructure.analyzers.injection.sql_injection import SqlInjectionAnalyzer
+from app.rag.scope import RAG_FAMILIES
 
 FAMILY_ANALYZERS: dict[str, type[FamilyAnalyzer]] = {
     "sql_injection": SqlInjectionAnalyzer,
@@ -38,6 +39,8 @@ RetrieverSource = Retriever | Callable[[str], Retriever]
 
 
 def _retriever_for(source: RetrieverSource | None, family: str) -> Retriever | None:
+    if family not in RAG_FAMILIES:
+        return None
     if source is None or isinstance(source, Retriever):
         return source
     return source(family)

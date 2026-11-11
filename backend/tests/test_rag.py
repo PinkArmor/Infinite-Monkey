@@ -13,18 +13,18 @@ from app.infrastructure.analyzers.authentication.password_reset import (
     PasswordResetAnalyzer,
 )
 from app.infrastructure.analyzers.registry import (
-    FAMILY_ANALYZERS,
     build_family_analyzers,
 )
-from app.infrastructure.vectorstore.bm25 import (
+from app.rag import evaluate as retrieval
+from app.rag.bm25 import (
     Bm25Index,
     Bm25Retriever,
     knowledge_base_index,
     knowledge_base_retrievers,
     tokenize,
 )
-from app.rag import evaluate as retrieval
 from app.rag.knowledge import CorpusError, chunk_document, load_corpus
+from app.rag.scope import RAG_FAMILIES
 
 NOTE = """---
 family: mfa
@@ -95,7 +95,7 @@ def test_malformed_documents_are_rejected_with_the_file_name(
 
 def test_bundled_corpus_covers_every_family():
     families = {c.family for c in load_corpus()}
-    assert families == set(FAMILY_ANALYZERS)
+    assert families == RAG_FAMILIES
 
 
 def test_tokenizer_keeps_operators_and_hyphenated_headers():
@@ -130,6 +130,24 @@ def test_registry_gives_each_family_its_own_retriever():
     )
     scopes = {name: a.reviewer.retriever.family for name, a in analyzers.items()}
     assert scopes == {"mfa": "mfa", "password_reset": "password_reset"}
+
+
+@pytest.mark.parametrize("shared_retriever", [False, True])
+def test_injection_never_receives_retrieval_even_in_rag_mode(shared_retriever):
+    class NeverRetrieve(Retriever):
+        def retrieve(self, query: str, top_k: int = 5) -> list[str]:
+            raise AssertionError("Injection must not retrieve documents")
+
+    def factory(family):
+        assert family in RAG_FAMILIES
+        return NeverRetrieve()
+
+    source = NeverRetrieve() if shared_retriever else factory
+    analyzers = build_family_analyzers(llm_client=FakeLLM(), retriever=source)
+    for name in ("sql_injection", "nosql_injection"):
+        assert analyzers[name].reviewer.retriever is None
+    for name in RAG_FAMILIES:
+        assert analyzers[name].reviewer.retriever is not None
 
 
 class FakeLLM(LLMClient):
@@ -179,7 +197,7 @@ def test_retrieval_quality_does_not_regress():
     summaries = retrieval.evaluate(retrieval.load_queries())
     assert summaries["all"].hit_at(3) >= 0.95
     assert summaries["all"].mrr >= 0.85
-    for family in FAMILY_ANALYZERS:
+    for family in RAG_FAMILIES:
         assert summaries[family].hit_at(3) >= 0.85, family
 
 

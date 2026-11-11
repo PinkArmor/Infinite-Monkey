@@ -7,7 +7,7 @@ from app.infrastructure.analyzers.common.llm_review import FINDINGS_SCHEMA
 from app.infrastructure.analyzers.registry import RetrieverSource
 from app.infrastructure.llm.ollama_client import OllamaClient
 from app.infrastructure.llm.ollama_config import OllamaConfig
-from app.infrastructure.vectorstore.bm25 import knowledge_base_retrievers
+from app.rag.bm25 import knowledge_base_retrievers
 
 REVIEW_MODES = ("none", "llm", "rag")
 

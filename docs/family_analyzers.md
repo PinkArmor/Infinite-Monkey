@@ -105,12 +105,30 @@ Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `e
 | `Access control bypass via URL override header (unverified)` | CWE-284 | medium | 0.6 | `X-Original-URL`/`X-Rewrite-URL` trỏ path admin và trang được trả | Cùng path gọi trực tiếp bị chặn |
 | `Administrative function reachable without admin credentials` | CWE-285 | high | 0.6 | trang admin 2xx (không phải form login/từ chối) cho request không credential, token role thường, hoặc role thường | Thực hiện được hành động admin |
 
-## 5. Cái chưa đánh giá được từ một transaction
+## 5. Phạm vi RAG và sequence của Tài
+
+SQLi/NoSQLi dùng rule và prompt; registry không truyền retriever cho hai family này,
+kể cả khi bật `FAMILY_REVIEW=rag`. RAG chỉ dùng cho `mfa`, `password_reset` và
+`vertical_access_control`. BM25 và corpus tương ứng nằm trong `app/rag/`; đây là
+retrieval theo từ khóa, chưa có dense embedding/FAISS. Bộ truy vấn RAG có 34 câu có
+nhãn, tách khỏi 72 testcase phát hiện lỗ hổng.
 
 `SequenceAnalysisService` thuộc phạm vi MFA và Vertical Access Control đã hỗ trợ hai
 trường hợp: session cấp sau bước mật khẩu truy cập trang bảo vệ trước MFA, và so sánh
 response cùng admin endpoint giữa role `low`/`high`. REST endpoint và Burp multi-select
 thuộc phần tích hợp chung nên không nằm trong nhánh riêng của Tài.
+
+MFA sequence chỉ ghép các transaction cùng origin (scheme/host/port), cookie không
+rỗng và khớp cả tên lẫn giá trị. Nếu có POST tới bước MFA nằm giữa hai item thì service
+không kết luận bypass. Trang login có password input không được xem là trang account
+đã đăng nhập. Tester vẫn phải xác nhận các capture liên tiếp và không bỏ sót bước MFA
+ngoài chuỗi đã chọn.
+
+Vertical sequence yêu cầu cùng origin, method/path, query và body; hai request phải có
+credential Cookie/Authorization khác nhau. Cả hai response phải có marker admin và
+không chứa trang login/denial. Nhãn low/high do tester cung cấp; service không tự xác
+minh role ở server. Các trường hợp body có CSRF token khác nhau hiện có thể bị bỏ qua
+để tránh so sánh nhầm thao tác. Evidence không chứa raw credential hay query token.
 
 Rate limit, dùng lại/hết hạn code và token, nội dung e-mail, kiểm tra theo Referer hoặc
 HTTP method và các workflow nhiều bước khác vẫn chưa đánh giá được. Đề xuất xử lý:

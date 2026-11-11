@@ -120,48 +120,6 @@
     ]
   },
   {
-    "family": "nosql_injection",
-    "kind": "weakness",
-    "query": "NoSQL Injection (error-based indicator)",
-    "expected": [
-      "nosql_injection/nosql-injection#javascript-and-syntax-injection-where",
-      "nosql_injection/nosql-injection#error-disclosure"
-    ]
-  },
-  {
-    "family": "nosql_injection",
-    "kind": "weakness",
-    "query": "NoSQL Injection (possible authentication bypass)",
-    "expected": [
-      "nosql_injection/nosql-injection#operator-injection"
-    ]
-  },
-  {
-    "family": "nosql_injection",
-    "kind": "weakness",
-    "query": "NoSQL operator accepted (unverified)",
-    "expected": [
-      "nosql_injection/nosql-injection#operator-injection",
-      "nosql_injection/nosql-injection#distinguishing-query-builder-apis"
-    ]
-  },
-  {
-    "family": "nosql_injection",
-    "kind": "weakness",
-    "query": "NoSQL database error disclosure",
-    "expected": [
-      "nosql_injection/nosql-injection#error-disclosure"
-    ]
-  },
-  {
-    "family": "nosql_injection",
-    "kind": "weakness",
-    "query": "NoSQL JavaScript injection payload accepted (unverified)",
-    "expected": [
-      "nosql_injection/nosql-injection#javascript-and-syntax-injection-where"
-    ]
-  },
-  {
     "family": "vertical_access_control",
     "kind": "weakness",
     "query": "Privilege level controlled by client-supplied value",
@@ -275,38 +233,6 @@
     ]
   },
   {
-    "family": "nosql_injection",
-    "kind": "question",
-    "query": "login bypass with password $ne in MongoDB",
-    "expected": [
-      "nosql_injection/nosql-injection#operator-injection"
-    ]
-  },
-  {
-    "family": "nosql_injection",
-    "kind": "question",
-    "query": "recover the admin password character by character with $regex",
-    "expected": [
-      "nosql_injection/nosql-injection#extracting-data-with-regex"
-    ]
-  },
-  {
-    "family": "nosql_injection",
-    "kind": "question",
-    "query": "Gifts'||1||' shows unreleased products",
-    "expected": [
-      "nosql_injection/nosql-injection#javascript-and-syntax-injection-where"
-    ]
-  },
-  {
-    "family": "nosql_injection",
-    "kind": "question",
-    "query": "Strapi filters[price][$gt] parameter",
-    "expected": [
-      "nosql_injection/nosql-injection#distinguishing-query-builder-apis"
-    ]
-  },
-  {
     "family": "vertical_access_control",
     "kind": "question",
     "query": "Admin=false cookie set at login",
@@ -344,71 +270,6 @@
     "query": "replay admin requests with a low-privileged session to compare",
     "expected": [
       "vertical_access_control/vertical-access-control#testing-approach"
-    ]
-  },
-  {
-    "family": "sql_injection",
-    "kind": "weakness",
-    "query": "SQL Injection (error-based indicator)",
-    "expected": [
-      "sql_injection/sql-injection#error-based-sql-injection-indicator"
-    ]
-  },
-  {
-    "family": "sql_injection",
-    "kind": "weakness",
-    "query": "Possible SQL Injection (server error after SQL payload)",
-    "expected": [
-      "sql_injection/sql-injection#server-error-after-a-sql-payload"
-    ]
-  },
-  {
-    "family": "sql_injection",
-    "kind": "weakness",
-    "query": "Database error message disclosure",
-    "expected": [
-      "sql_injection/sql-injection#database-error-message-disclosure"
-    ]
-  },
-  {
-    "family": "sql_injection",
-    "kind": "question",
-    "query": "quote in productId returns a MySQL syntax error",
-    "expected": [
-      "sql_injection/sql-injection#error-based-sql-injection-indicator"
-    ]
-  },
-  {
-    "family": "sql_injection",
-    "kind": "question",
-    "query": "SQLSTATE and PDOException leaked without an injection payload",
-    "expected": [
-      "sql_injection/sql-injection#database-error-message-disclosure"
-    ]
-  },
-  {
-    "family": "sql_injection",
-    "kind": "question",
-    "query": "compare true and false boolean conditions across repeated requests",
-    "expected": [
-      "sql_injection/sql-injection#boolean-and-time-based-confirmation"
-    ]
-  },
-  {
-    "family": "sql_injection",
-    "kind": "question",
-    "query": "SLEEP payload caused one gateway timeout but needs a control request",
-    "expected": [
-      "sql_injection/sql-injection#server-error-after-a-sql-payload",
-      "sql_injection/sql-injection#boolean-and-time-based-confirmation"
-    ]
-  },
-  {
-    "family": "sql_injection",
-    "kind": "question",
-    "query": "UNION SELECT column count and compatible data types",
-    "expected": [
-      "sql_injection/sql-injection#union-and-stacked-query-testing"
     ]
   }
 ]

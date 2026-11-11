@@ -179,3 +179,130 @@ def test_sequence_contract_requires_two_to_ten_items():
     }
     with pytest.raises(ValidationError):
         SequenceAnalysisRequest.model_validate(payload)
+
+
+def mfa_sequence():
+    return {
+        "family": "mfa",
+        "items": [
+            {
+                "step": 1,
+                "transaction": transaction(
+                    "https://lab.test/login",
+                    302,
+                    response_headers={
+                        "Set-Cookie": "session=preauth123",
+                        "Location": "/login2",
+                    },
+                ),
+            },
+            {
+                "step": 3,
+                "transaction": transaction(
+                    "https://lab.test/my-account",
+                    request_headers={"Cookie": "session=preauth123"},
+                    body="<h1>My account</h1><a>Log out</a>",
+                ),
+            },
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    "other_url",
+    [
+        "https://other.test/my-account",
+        "http://lab.test/my-account",
+        "https://lab.test:8443/my-account",
+    ],
+)
+def test_mfa_does_not_correlate_cookies_across_origins(other_url):
+    payload = mfa_sequence()
+    payload["items"][1]["transaction"]["request"]["url"] = other_url
+    assert analyze(payload) == []
+
+
+def test_mfa_completed_second_factor_is_not_a_bypass():
+    payload = mfa_sequence()
+    completed = transaction("https://lab.test/login2", 302)
+    completed["request"]["method"] = "POST"
+    payload["items"].insert(1, {"step": 2, "transaction": completed})
+    assert analyze(payload) == []
+
+
+def test_mfa_ignores_empty_session_deletion_and_login_pages():
+    payload = mfa_sequence()
+    payload["items"][0]["transaction"]["response"]["headers"]["Set-Cookie"] = (
+        "session=; Max-Age=0"
+    )
+    payload["items"][1]["transaction"]["request"]["headers"]["Cookie"] = "session="
+    assert analyze(payload) == []
+    payload = mfa_sequence()
+    payload["items"][1]["transaction"]["response"]["body"] += '<input type="password">'
+    assert analyze(payload) == []
+
+
+def vertical_sequence():
+    body = "<h1>Administrator panel</h1><a>Manage users</a>"
+    return {
+        "family": "vertical_access_control",
+        "items": [
+            {
+                "role": role,
+                "transaction": transaction(
+                    "https://lab.test/admin",
+                    request_headers={"Cookie": f"session={role}"},
+                    body=body,
+                ),
+            }
+            for role in ("low", "high")
+        ],
+    }
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "different_origin",
+        "different_query",
+        "different_body",
+        "same_credentials",
+        "missing_credentials",
+        "shared_login_page",
+        "generic_success_page",
+        "denied_high",
+    ],
+)
+def test_vertical_requires_comparable_admin_requests_and_distinct_sessions(mutation):
+    payload = vertical_sequence()
+    low, high = [item["transaction"] for item in payload["items"]]
+    if mutation == "different_origin":
+        high["request"]["url"] = "https://other.test/admin"
+    elif mutation == "different_query":
+        high["request"]["url"] += "?action=read-only"
+    elif mutation == "different_body":
+        high["request"]["body"] = "action=read-only"
+    elif mutation == "same_credentials":
+        high["request"]["headers"] = low["request"]["headers"].copy()
+    elif mutation == "missing_credentials":
+        low["request"]["headers"] = {}
+    elif mutation == "shared_login_page":
+        for tx in (low, high):
+            tx["response"]["body"] += '<input type="password">'
+    elif mutation == "generic_success_page":
+        for tx in (low, high):
+            tx["response"]["body"] = "<html>Welcome to our public website</html>"
+    elif mutation == "denied_high":
+        high["response"]["body"] += " Access denied"
+    assert analyze(payload) == []
+
+
+def test_vertical_bearer_credentials_work_without_exposing_the_tokens():
+    payload = vertical_sequence()
+    for item in payload["items"]:
+        item["transaction"]["request"]["headers"] = {
+            "Authorization": f"Bearer secret-{item['role']}"
+        }
+    finding = analyze(payload)[0]
+    assert "secret-low" not in finding.model_dump_json()
+    assert "secret-high" not in finding.model_dump_json()

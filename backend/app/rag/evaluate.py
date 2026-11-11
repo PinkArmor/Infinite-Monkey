@@ -14,7 +14,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from app.infrastructure.vectorstore.bm25 import Bm25Index, knowledge_base_index
+from app.rag.bm25 import Bm25Index, knowledge_base_index
 
 DEFAULT_QUERIES = (
     Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "rag_queries.json"

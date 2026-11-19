@@ -1,0 +1,29 @@
+{
+  "id": "MFA-B004",
+  "family": "mfa",
+  "label": "benign",
+  "reference": "False-positive guard: OAuth callback",
+  "description": "Authorization code in an OAuth redirect",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/oauth/callback?code=4f2a9c&state=xyz",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "code": "4f2a9c",
+        "state": "xyz"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/"
+      },
+      "body": null
+    }
+  },
+  "expected": []
+}

@@ -1,0 +1,31 @@
+{
+  "id": "MFA-B005",
+  "family": "mfa",
+  "label": "benign",
+  "reference": "PortSwigger 2FA labs: account without 2FA",
+  "description": "Password login that goes straight to the account page",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=wiener&password=peter",
+      "parameters": {
+        "username": "wiener",
+        "password": "peter"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/my-account?id=wiener",
+        "Set-Cookie": "session=dummy7"
+      },
+      "body": null
+    }
+  },
+  "expected": []
+}

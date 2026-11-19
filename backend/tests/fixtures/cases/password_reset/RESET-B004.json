@@ -1,0 +1,29 @@
+{
+  "id": "RESET-B004",
+  "family": "password_reset",
+  "label": "benign",
+  "reference": "PortSwigger lab: Password reset broken logic (fixed server)",
+  "description": "Empty token rejected by the server",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/forgot-password?temp-forgot-password-token=",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "temp-forgot-password-token=&new-password-1=x&new-password-2=x",
+      "parameters": {
+        "temp-forgot-password-token": "",
+        "new-password-1": "x",
+        "new-password-2": "x"
+      }
+    },
+    "response": {
+      "status_code": 400,
+      "headers": {},
+      "body": "\"Invalid token\""
+    }
+  },
+  "expected": []
+}

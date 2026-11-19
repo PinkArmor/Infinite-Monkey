@@ -1,0 +1,30 @@
+{
+  "id": "VAC-V005",
+  "family": "vertical_access_control",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: User role can be modified in user profile",
+  "description": "Change-email response returns the roleid attribute",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/my-account/change-email",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy4",
+        "Content-Type": "application/json"
+      },
+      "body": "{\"email\": \"wiener@normal-user.net\"}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"username\": \"wiener\", \"email\": \"wiener@normal-user.net\", \"apikey\": \"k\", \"roleid\": 1}"
+    }
+  },
+  "expected": [
+    "Role attribute returned by account update (mass assignment candidate)"
+  ]
+}

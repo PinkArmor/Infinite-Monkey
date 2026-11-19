@@ -1,0 +1,28 @@
+{
+  "id": "VAC-V008",
+  "family": "vertical_access_control",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Unprotected admin functionality (exploited)",
+  "description": "Admin panel fetched with no session at all",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/administrator-panel",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<h1>Admin panel</h1><div><span>carlos - </span><a href=\"/admin/delete?username=carlos\">Delete</a></div>"
+    }
+  },
+  "expected": [
+    "Administrative function reachable without admin credentials"
+  ]
+}

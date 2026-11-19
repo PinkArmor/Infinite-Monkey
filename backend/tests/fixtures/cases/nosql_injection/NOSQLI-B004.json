@@ -1,0 +1,28 @@
+{
+  "id": "NOSQLI-B004",
+  "family": "nosql_injection",
+  "label": "benign",
+  "reference": "False-positive guard: Oracle SQL concatenation",
+  "description": "SQL injection probe with || is not a NoSQL payload",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/filter?category=Gifts%27%7C%7C%28SELECT%20%27%27%29%7C%7C%27",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "category": "Gifts'||(SELECT '')||'"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<section><h3>Product A</h3><h3>Product B</h3></section>"
+    }
+  },
+  "expected": []
+}

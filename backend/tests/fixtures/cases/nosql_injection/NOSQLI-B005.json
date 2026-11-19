@@ -1,0 +1,27 @@
+{
+  "id": "NOSQLI-B005",
+  "family": "nosql_injection",
+  "label": "benign",
+  "reference": "PortSwigger lab: NoSQL login (patched)",
+  "description": "Operator login rejected by the server",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/json"
+      },
+      "body": "{\"username\": \"admin\", \"password\": {\"$ne\": \"\"}}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 401,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"error\": \"Invalid username or password\"}"
+    }
+  },
+  "expected": []
+}

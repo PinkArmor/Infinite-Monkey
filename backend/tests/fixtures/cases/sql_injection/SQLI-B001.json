@@ -1,0 +1,28 @@
+{
+  "id": "SQLI-B001",
+  "family": "sql_injection",
+  "label": "benign",
+  "reference": "PortSwigger SQLi labs: normal browsing",
+  "description": "Normal product page request",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/product?productId=3",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "productId": "3"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8"
+      },
+      "body": "<html><h3>Giant Pillow Thing</h3><p>$27.42</p></html>"
+    }
+  },
+  "expected": []
+}

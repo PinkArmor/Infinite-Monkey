@@ -1,0 +1,28 @@
+{
+  "id": "NOSQLI-V008",
+  "family": "nosql_injection",
+  "label": "vulnerable",
+  "reference": "CWE-209: Mongoose error page",
+  "description": "Invalid id surfaces a Mongoose CastError",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/product?id=abc",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "id": "abc"
+      }
+    },
+    "response": {
+      "status_code": 500,
+      "headers": {},
+      "body": "CastError: Cast to ObjectId failed for value \"abc\" at path \"_id\""
+    }
+  },
+  "expected": [
+    "NoSQL database error disclosure"
+  ]
+}

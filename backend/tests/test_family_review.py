@@ -1,0 +1,175 @@
+"""LLM review hardening: grounding, weakness scope, fallbacks and runtime wiring."""
+
+import json
+
+import pytest
+
+from app.domain.interfaces.llm_client import LLMClient, LLMClientError
+from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.http import extract_inputs
+from app.infrastructure.analyzers.common.llm_review import (
+    FINDINGS_SCHEMA,
+    Grounding,
+    LlmOutputError,
+    parse_findings,
+)
+from app.infrastructure.analyzers.composite_analyzer import is_diagnostic
+from app.infrastructure.analyzers.injection.nosql_injection import (
+    NOSQLI_AUTH_BYPASS,
+    NoSqlInjectionAnalyzer,
+)
+from app.infrastructure.llm.family_review import family_review_client
+from app.infrastructure.llm.ollama_client import OllamaClient
+from app.main import build_analyzer
+
+LOGIN = HttpTransaction.model_validate(
+    {
+        "request": {
+            "method": "POST",
+            "url": "http://lab.local/login?next=/home",
+            "headers": {"Content-Type": "application/json", "X-Trace": "1"},
+            "body": '{"username": "admin", "password": {"$ne": ""}}',
+        },
+        "response": {
+            "status_code": 302,
+            "headers": {"Location": "/my-account", "Set-Cookie": "session=abc"},
+            "body": None,
+        },
+    }
+)
+
+
+def answer(weakness=NOSQLI_AUTH_BYPASS, location="body.password.$ne", **extra):
+    finding = {
+        "weakness": weakness,
+        "cwe": "CWE-943",
+        "severity": "high",
+        "confidence": 0.9,
+        "evidence": [{"location": location, "description": "operator"}],
+        "explanation": "x",
+        "recommendation": "x",
+        **extra,
+    }
+    return json.dumps({"findings": [finding]})
+
+
+class Fake(LLMClient):
+    def __init__(self, text="", error=None):
+        self.text, self.error, self.calls = text, error, 0
+
+    def generate(self, prompt: str) -> str:
+        self.calls += 1
+        if self.error:
+            raise self.error
+        return self.text
+
+
+@pytest.mark.parametrize(
+    "location",
+    [
+        "body.password.$ne",
+        "body.password",
+        "parameter.username",
+        "query.next",
+        "request.headers.x-trace",
+        "response.headers.Location",
+        "response.body",
+        "response.status_code",
+    ],
+)
+def test_grounded_locations(location):
+    assert Grounding(LOGIN, extract_inputs(LOGIN)).contains(location)
+
+
+@pytest.mark.parametrize(
+    "location",
+    ["query.user_id", "body.pass", "request.headers.x-admin", "cookie.role", "db"],
+)
+def test_invented_locations_are_rejected(location):
+    assert not Grounding(LOGIN, extract_inputs(LOGIN)).contains(location)
+
+
+def test_parse_rejects_unknown_weakness_and_ungrounded_evidence():
+    grounding = Grounding(LOGIN, extract_inputs(LOGIN))
+    scope = ({"CWE-943"}, {NOSQLI_AUTH_BYPASS})
+    with pytest.raises(LlmOutputError, match="weakness"):
+        parse_findings(answer(weakness="Mongo bug"), *scope, grounding)
+    with pytest.raises(LlmOutputError, match="location"):
+        parse_findings(answer(location="query.role"), *scope, grounding)
+    assert parse_findings(answer(), *scope, grounding)[0].confidence == 0.9
+
+
+def test_grounding_failure_falls_back_to_rule_findings_with_a_marker():
+    client = Fake(answer(location="query.invented"))
+    findings = NoSqlInjectionAnalyzer(client).analyze(LOGIN)
+    assert client.calls == 1
+    assert [f.weakness for f in findings if not is_diagnostic(f)] == [
+        NOSQLI_AUTH_BYPASS
+    ]
+    marker = next(f for f in findings if is_diagnostic(f))
+    assert marker.weakness.startswith("LLM review rejected")
+    assert "location" in marker.evidence[0].description
+
+
+def test_typed_provider_errors_propagate_for_model_error_codes():
+    with pytest.raises(LLMClientError):
+        NoSqlInjectionAnalyzer(Fake(error=LLMClientError("down"))).analyze(LOGIN)
+
+
+def test_model_cannot_drop_high_confidence_rule_findings():
+    error_tx = LOGIN.model_copy(deep=True)
+    error_tx.response.status_code = 500
+    error_tx.response.body = "MongoServerError: unknown operator: $ne"
+    findings = NoSqlInjectionAnalyzer(Fake('{"findings": []}')).analyze(error_tx)
+    assert [f.weakness for f in findings] == ["NoSQL Injection (error-based indicator)"]
+
+
+def test_low_confidence_rule_findings_can_be_dropped_by_the_model():
+    findings = NoSqlInjectionAnalyzer(Fake('{"findings": []}')).analyze(LOGIN)
+    assert findings == []
+
+
+def test_prompt_lists_the_allowed_weakness_names():
+    class Capture(Fake):
+        def generate(self, prompt):
+            self.prompt = prompt
+            return '{"findings": []}'
+
+    client = Capture()
+    NoSqlInjectionAnalyzer(client).analyze(LOGIN)
+    assert json.dumps(NOSQLI_AUTH_BYPASS) in client.prompt
+
+
+def test_findings_schema_wraps_finding_list():
+    assert FINDINGS_SCHEMA["required"] == ["findings"]
+
+
+def test_family_review_env(monkeypatch):
+    monkeypatch.delenv("FAMILY_REVIEW", raising=False)
+    assert family_review_client() is None
+    monkeypatch.setenv("FAMILY_REVIEW", "llm")
+    assert isinstance(family_review_client(), OllamaClient)
+    monkeypatch.setenv("FAMILY_REVIEW", "rag")
+    with pytest.raises(ValueError, match="FAMILY_REVIEW"):
+        family_review_client()
+
+
+def test_family_mode_with_review_builds_without_calling_the_model(monkeypatch):
+    monkeypatch.setenv("FAMILY_REVIEW", "llm")
+    monkeypatch.setenv("ANALYZER_FAMILIES", "nosql_injection")
+    _, suite = build_analyzer("family").analyzers
+    assert suite.analyzers[0].reviewer is not None
+
+
+def test_inputs_keep_the_location_the_value_travels_in():
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "GET",
+                "url": "http://lab.local/2fa?otp=1234",
+                "parameters": {"otp": "1234"},
+            },
+            "response": {"status_code": 200, "headers": {}, "body": ""},
+        }
+    )
+    assert [i.location for i in extract_inputs(transaction)] == ["query.otp"]

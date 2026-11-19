@@ -1,0 +1,31 @@
+{
+  "id": "RESET-B005",
+  "family": "password_reset",
+  "label": "benign",
+  "reference": "PortSwigger lab: Password brute-force via password change",
+  "description": "Password change that asks for the current password",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/my-account/change-password",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy2",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=wiener&current-password=peter&new-password-1=x&new-password-2=x",
+      "parameters": {
+        "username": "wiener",
+        "current-password": "peter",
+        "new-password-1": "x",
+        "new-password-2": "x"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>Password changed successfully!</p>"
+    }
+  },
+  "expected": []
+}

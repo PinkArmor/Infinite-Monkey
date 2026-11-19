@@ -1,0 +1,29 @@
+{
+  "id": "RESET-V007",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG-ATHN-09: account enumeration",
+  "description": "Forgot-password says the account does not exist",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/forgot-password",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=nosuchuser",
+      "parameters": {
+        "username": "nosuchuser"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>Invalid username</p>"
+    }
+  },
+  "expected": [
+    "Account enumeration via password reset response"
+  ]
+}

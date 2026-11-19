@@ -1,0 +1,28 @@
+{
+  "id": "NOSQLI-B003",
+  "family": "nosql_injection",
+  "label": "benign",
+  "reference": "False-positive guard: apostrophe in a name",
+  "description": "Search for O'Brien returns results normally",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://lab.local/search?q=O%27Brien",
+      "headers": {
+        "Host": "lab.local"
+      },
+      "body": null,
+      "parameters": {
+        "q": "O'Brien"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "body": "<p>1 result</p>"
+    }
+  },
+  "expected": []
+}

@@ -1,0 +1,33 @@
+{
+  "id": "MFA-V002",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: 2FA broken logic (step 1)",
+  "description": "Password step stores the account to verify in a client cookie",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/login",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=wiener&password=peter",
+      "parameters": {
+        "username": "wiener",
+        "password": "peter"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/login2",
+        "Set-Cookie": "verify=wiener; HttpOnly"
+      },
+      "body": null
+    }
+  },
+  "expected": [
+    "MFA step trusts client-supplied account identifier"
+  ]
+}

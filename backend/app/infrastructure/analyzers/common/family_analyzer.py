@@ -1,0 +1,125 @@
+from abc import abstractmethod
+from functools import partial
+from typing import ClassVar
+
+from app.domain.interfaces.analyzer import Analyzer
+from app.domain.interfaces.llm_client import LLMClient
+from app.domain.interfaces.retriever import Retriever
+from app.domain.models.finding import Evidence, Finding
+from app.domain.models.http_transaction import HttpTransaction
+from app.infrastructure.analyzers.common.context import TransactionContext
+from app.infrastructure.analyzers.common.http import Marker
+from app.infrastructure.analyzers.common.llm_review import LlmOutputError, LlmReviewer
+from app.infrastructure.analyzers.composite_analyzer import (
+    review_rejected_finding,
+    run_isolated,
+)
+
+# Rule findings at or above this confidence rest on deterministic evidence (a
+# leaked code, a DBMS error after a payload); the model may re-word or add to
+# them but cannot silently drop them.
+KEEP_RULE_CONFIDENCE = 0.7
+
+
+def marker_evidence(markers: list[Marker], prefix: str) -> list[Evidence]:
+    return [
+        Evidence(location=m.location, description=f"{prefix} [{m.kind}]: {m.excerpt}")
+        for m in markers
+    ]
+
+
+def keep_strong_rule_findings(
+    rule: list[Finding], reviewed: list[Finding]
+) -> list[Finding]:
+    """Model findings plus high-confidence rule findings the model left out."""
+    kept = {f.weakness for f in reviewed}
+    return reviewed + [
+        f
+        for f in rule
+        if f.confidence >= KEEP_RULE_CONFIDENCE and f.weakness not in kept
+    ]
+
+
+class FamilyAnalyzer[F](Analyzer):
+    """Template for one vulnerability family: features → rules → optional LLM/RAG.
+
+    ``F`` is the family's feature dataclass. Without an ``LLMClient`` the analyzer
+    is deterministic and returns the passive rule findings. With one, relevant
+    transactions are reviewed by the model, whose validated answer replaces the
+    rule candidates. A ``Retriever`` adds knowledge-base context to that prompt.
+
+    ``weaknesses`` lists every weakness name the family may report; the model must
+    pick from it so results stay comparable with labelled test cases.
+    """
+
+    prompt_name: ClassVar[str]
+    allowed_cwes: ClassVar[set[str]]
+    weaknesses: ClassVar[set[str]]
+    rag_topic: ClassVar[str]
+
+    def __init__(
+        self,
+        llm_client: LLMClient | None = None,
+        retriever: Retriever | None = None,
+    ):
+        if retriever and not llm_client:
+            raise ValueError("A retriever requires an LLM client.")
+        self.reviewer = (
+            LlmReviewer(
+                llm_client,
+                self.prompt_name,
+                self.allowed_cwes,
+                retriever,
+                weaknesses=self.weaknesses,
+            )
+            if llm_client
+            else None
+        )
+
+    def analyze(self, transaction: HttpTransaction) -> list[Finding]:
+        return self.analyze_context(TransactionContext(transaction))
+
+    def analyze_context(self, context: TransactionContext) -> list[Finding]:
+        features = self.extract(context)
+        findings = self.rule_findings(features)
+        if self.reviewer and self.is_relevant(features):
+            query = " ".join([self.rag_topic, *(f.weakness for f in findings)])
+            try:
+                reviewed = self.reviewer.review(
+                    context.transaction, features, findings, query, context.inputs
+                )
+            except LlmOutputError as exc:
+                return [*findings, review_rejected_finding(type(self).__name__, exc)]
+            return keep_strong_rule_findings(findings, reviewed)
+        return findings
+
+    @abstractmethod
+    def extract(self, context: TransactionContext) -> F:
+        """Return this family's passive features (use ``context`` caches)."""
+
+    @abstractmethod
+    def rule_findings(self, features: F) -> list[Finding]:
+        """Deterministic findings from the extracted features."""
+
+    @abstractmethod
+    def is_relevant(self, features: F) -> bool:
+        """Whether the transaction is worth an LLM call for this family."""
+
+
+class FamilySuite(Analyzer):
+    """Run family analyzers over one shared ``TransactionContext``.
+
+    A failing family yields an "Analysis incomplete" finding; the rest still run.
+    """
+
+    def __init__(self, analyzers: list[FamilyAnalyzer]):
+        self.analyzers = analyzers
+
+    def analyze(self, transaction: HttpTransaction) -> list[Finding]:
+        context = TransactionContext(transaction)
+        return run_isolated(
+            [
+                (type(a).__name__, partial(a.analyze_context, context))
+                for a in self.analyzers
+            ]
+        )

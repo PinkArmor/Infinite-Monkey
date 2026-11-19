@@ -16,14 +16,20 @@ from app.classification.input_semantics import InputSemanticClassifier
 from app.observation.models import ObservedInput
 
 _SKIP_CONTROLS = frozenset(
-    {"submit", "button", "image", "reset", "file", "hidden", "checkbox", "radio", "password"}
+    {
+        "submit",
+        "button",
+        "image",
+        "reset",
+        "file",
+        "hidden",
+        "checkbox",
+        "radio",
+        "password",
+    }
 )
-_SKIP_TAGS = frozenset(
-    {"IDENTIFIER_LIKE", "TOKEN_LIKE", "SESSION_LIKE", "CODE_LIKE"}
-)
-_PREFER_TAGS = frozenset(
-    {"CONTENT_LIKE", "HTML_LIKE", "SEARCH_LIKE", "URL_LIKE"}
-)
+_SKIP_TAGS = frozenset({"IDENTIFIER_LIKE", "TOKEN_LIKE", "SESSION_LIKE", "CODE_LIKE"})
+_PREFER_TAGS = frozenset({"CONTENT_LIKE", "HTML_LIKE", "SEARCH_LIKE", "URL_LIKE"})
 _CLASSIFIER = InputSemanticClassifier()
 
 
@@ -197,10 +203,7 @@ def rule_examples_for_prompt() -> dict[str, list[str]]:
 
 def unknown_param_prompt(name: str) -> str:
     examples = rule_examples_for_prompt()
-    lines = [
-        f"{tag}: {', '.join(names)}"
-        for tag, names in examples.items()
-    ]
+    lines = [f"{tag}: {', '.join(names)}" for tag, names in examples.items()]
     return (
         "META-PROMPT: XSS_PARAM_RULE_GENERALIZATION_V1\n"
         "Purpose: the parameter name matched none of the input-name rules. "
@@ -209,9 +212,7 @@ def unknown_param_prompt(name: str) -> str:
         "Identifier, token, session, and code tags are not reflectable XSS inputs.\n"
         "Use only the examples below. A plural or shortened form of an example "
         "can match that example's tag. A date, language, or counter name does not.\n\n"
-        "Rule examples:\n"
-        + "\n".join(lines)
-        + f"\n\nParameter name: {name}\n\n"
+        "Rule examples:\n" + "\n".join(lines) + f"\n\nParameter name: {name}\n\n"
         "Return strict JSON. reflectable is yes only when tag is one reflectable tag. "
         "Otherwise reflectable is no and tag is NONE.\n"
     )
@@ -237,7 +238,9 @@ def generalization_is_reflectable(payload: dict) -> bool:
     return payload.get("reflectable") == "yes" and payload.get("tag") in _PREFER_TAGS
 
 
-def should_replace_selected(selected_name: str, fields: list[ResponseFormField]) -> bool:
+def should_replace_selected(
+    selected_name: str, fields: list[ResponseFormField]
+) -> bool:
     """Read the response only after the request parameter misses the XSS rules."""
     if parameter_matches_xss_rule(selected_name):
         return False
@@ -250,7 +253,8 @@ def form_probe(
     same = [
         field
         for field in fields
-        if field.form_action == chosen.form_action and field.form_method == chosen.form_method
+        if field.form_action == chosen.form_action
+        and field.form_method == chosen.form_method
     ]
     return ResponseFormProbe(
         method=chosen.form_method,
@@ -273,4 +277,3 @@ def _companion_value(field: ResponseFormField, target_name: str) -> str:
     if field.control in {"text", "textarea"}:
         return "im"
     return field.value
-

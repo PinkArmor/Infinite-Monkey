@@ -1,10 +1,29 @@
 import re
 
+from app.correlation.reflection import shown_script, sink_name
 from app.domain.interfaces.analyzer import Analyzer
 from app.domain.models.finding import Evidence, Finding, Severity
 from app.domain.models.http_transaction import HttpTransaction
 from app.features.injection_feature_extractor import InjectionFeatureExtractor
 from app.services.http_normalizer import HttpNormalizer
+
+
+def _reflection_line(parameter, match, body: str) -> str:
+    context = match.context.value
+    line = (
+        f"Input {parameter.location}:{parameter.name!r} "
+        f"occurrence={parameter.occurrence}, path={parameter.path}; "
+        f"context={context}, character={match.offset}, "
+        f"length={match.length}: {match.excerpt}"
+    )
+    if context != "JAVASCRIPT":
+        return line
+    block = shown_script(body, match.offset, match.offset + match.length)
+    if not block or block in match.excerpt:
+        return line
+    label = sink_name(block)
+    sink = f"\nSink: {label}" if label else ""
+    return f"{line}{sink}\n{block}"
 
 
 class RuleAnalyzer(Analyzer):
@@ -85,10 +104,7 @@ class RuleAnalyzer(Analyzer):
                 if feature.reflected:
                     parameter = feature.input
                     descriptions = [
-                        f"Input {parameter.location}:{parameter.name!r} "
-                        f"occurrence={parameter.occurrence}, path={parameter.path}; "
-                        f"context={match.context}, character={match.offset}, "
-                        f"length={match.length}: {match.excerpt}"
+                        _reflection_line(parameter, match, body)
                         for match in feature.reflection_locations
                     ]
                     add(

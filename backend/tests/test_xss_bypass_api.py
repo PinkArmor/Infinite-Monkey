@@ -305,9 +305,9 @@ def attribute_payload(
     signal: BrowserSignalType = BrowserSignalType.DIALOG_MARKER,
 ) -> BrowserPayloadCandidate:
     if signal == BrowserSignalType.WINDOW_MARKER:
-        template = "\" autofocus onfocus=alert(document.domain) x=\""
+        template = '" autofocus onfocus=alert(document.domain) x="'
     else:
-        template = "\" onmouseover=alert(document.domain) x=\""
+        template = '" onmouseover=alert(document.domain) x="'
     return BrowserPayloadCandidate(
         payload_id=payload_id,
         target_parameter="q",
@@ -452,7 +452,10 @@ def test_html_route_confirms_xss_from_qwen_payload():
     assert final["rounds"][0]["parser_status"] == "parsed"
     assert final["payload_attempts"][0]["payload_source"] == "qwen"
     assert runner.calls
-    assert final["selected_payload_template"] == "<img src=x onerror=alert(document.domain)>"
+    assert (
+        final["selected_payload_template"]
+        == "<img src=x onerror=alert(document.domain)>"
+    )
 
 
 def test_confirm_execution_reruns_the_payload_bypass_selected():
@@ -525,7 +528,16 @@ def test_escape_angle_route_not_confirmed_after_bypass_budget():
     assert final["verdict"] == "not_confirmed_after_bypass_budget"
     assert final["confirmed_by"] == "none"
     assert final["qwen_success"] is False
-    assert len([item for item in final["payload_attempts"] if item["payload_source"] == "qwen"]) == 4
+    assert (
+        len(
+            [
+                item
+                for item in final["payload_attempts"]
+                if item["payload_source"] == "qwen"
+            ]
+        )
+        == 4
+    )
     # Round 3 never runs: rounds 2 and 3 only re-proposed templates that were
     # already tried, so the generator produced no new information.
     assert len(final["rounds"]) == 2
@@ -576,7 +588,7 @@ def test_diversity_feedback_includes_prior_failures():
         payload_source="qwen",
         target_parameter="q",
         expected_signal=BrowserSignalType.CONSOLE_MARKER,
-        payload_template_preview='<img src=x onerror="console.log(\'__TOKEN__\')">',
+        payload_template_preview="<img src=x onerror=\"console.log('__TOKEN__')\">",
         payload_hash="hash",
         encoded_payload_preview="<img src=x onerror=\"console.log('imxss_token')\">",
         policy_status=BrowserPayloadPolicyStatus.SKIPPED,
@@ -864,6 +876,7 @@ def test_qwen_bypass_prompt_and_schema_require_executable_payloads():
     assert "Do not append a token" in client.prompt
     assert "allOf" not in item_schema
 
+
 def test_all_duplicate_round_stops_before_next_round():
     # A round that only re-proposes already-tried templates carries no new
     # information, so the loop must stop instead of re-asking the same model and
@@ -888,9 +901,9 @@ def test_all_duplicate_round_stops_before_next_round():
     assert "no_new_payload_candidates" in final["limitations"]
     assert final["payload_attempts"][1]["skipped_reason"] == "duplicate_payload"
     assert all(
-        attempt["payload_id"] != "qwen_3"
-        for attempt in final["payload_attempts"]
+        attempt["payload_id"] != "qwen_3" for attempt in final["payload_attempts"]
     )
+
 
 def test_dom_only_stop_requires_a_tag_primitive():
     # Two attribute-breakout primitives landing inert do not prove the tag route is
@@ -970,15 +983,12 @@ def exchange_transaction(
             "request": {
                 "method": "GET",
                 "url": "http://127.0.0.1:9001/xss/none?q=seed",
-                "header_entries": headers
-                or [{"name": "Accept", "value": "text/html"}],
+                "header_entries": headers or [{"name": "Accept", "value": "text/html"}],
                 "parameters": {"q": "seed"},
             },
             "response": {
                 "status_code": 200,
-                "header_entries": [
-                    {"name": "Content-Type", "value": "text/html"}
-                ],
+                "header_entries": [{"name": "Content-Type", "value": "text/html"}],
                 "body": body,
             },
         }
@@ -1018,7 +1028,7 @@ def test_bypass_prompt_carries_the_probe_response():
         + "tail" * 400
         + "</body></html>"
     )
-    excerpt = '&quot;seed&quot;'
+    excerpt = "&quot;seed&quot;"
     tx = exchange_transaction(body)
     run = active_run(
         transformation_status="html_entity_encoded",
@@ -1060,12 +1070,42 @@ def test_bypass_prompt_includes_catalog_templates_and_the_context_hint():
     assert "html_text_simple_tag" in families
     assert facts["correlator_hints"][0]["context"] == "HTML_ATTRIBUTE"
     templates = [
-        template
-        for item in facts["catalog"]
-        for template in item["payload_templates"]
+        template for item in facts["catalog"] for template in item["payload_templates"]
     ]
     assert any("alert(document.domain)" in template for template in templates)
     assert all("__TOKEN__" not in template for template in templates)
+
+
+def test_confirm_execution_marks_ready_bypass_as_confirmed():
+    from app.domain.models.xss_active import (
+        XssBypassConfirmedBy,
+        XssBypassRunResponse,
+        XssBypassRunState,
+        XssBypassVerdict,
+    )
+    from app.services.xss_bypass_service import XssBypassService
+
+    service = XssBypassService(None)
+    now = "2026-11-07T00:00:00Z"
+    run = XssBypassRunResponse(
+        bypass_run_id="bypass-1",
+        source_active_run_id="run-1",
+        source_plan_id="plan-1",
+        candidate_id="cand-1",
+        state=XssBypassRunState.COMPLETED,
+        target_parameter="search",
+        verdict=XssBypassVerdict.READY_FOR_CONFIRM,
+        confirmed_by=XssBypassConfirmedBy.FALLBACK,
+        confidence=1.0,
+        created_at=now,
+        updated_at=now,
+    )
+    service._jobs[run.bypass_run_id] = run
+    service.record_browser_confirmation(run.bypass_run_id, True)
+    updated = service.get(run.bypass_run_id)
+    assert updated.verdict == XssBypassVerdict.CONFIRMED_XSS
+    assert updated.evidence[0].summary == "Bypass loop verdict: confirmed_xss"
+    assert "browser_confirmed" in updated.limitations
 
 
 def test_bypass_prompt_redacts_sensitive_request_headers():

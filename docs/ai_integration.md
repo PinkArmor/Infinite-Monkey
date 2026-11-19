@@ -1,10 +1,16 @@
 # AI integration — hiện trạng v0.0
 
+Từ 2026-11-18, Burp hỗ trợ XSS, SSTI, Authentication Logic và Horizontal IDOR.
+Authentication/Authorization dùng RAG top-5 trên corpus riêng, sau đó Qwen chỉ
+chọn hypothesis/ứng viên/biến thể trong allowlist. Backend gửi request bounded,
+confirmation replay và xuất evidence/report. `/api/v1/analyze` vẫn là đường
+injection/passive và có thể trả optional `analysis_scope`, `technologies`.
+
 Tài liệu này mô tả code đang chạy để thành viên và AI agent tiếp quản. Kế hoạch, lần chạy thử và quyết định từng bước nằm trong plan/ trên máy local. Xem [API contract](api_contract_v0.0.md) và [TargetObservation](target_observation.md) để biết schema và phần tiền xử lý.
 
 ## Luồng đang có
 
-Burp chỉ gửi transaction khi người dùng chọn request/response trong HTTP History và bấm Send to Infinite Monkey. FastAPI nhận một HttpTransaction tại POST /api/v1/analyze rồi trả Finding[] và optional technology summary cho Burp. Mode mặc định là rule, không cần Ollama. Các mode được hỗ trợ:
+Burp chỉ gửi transaction khi người dùng chọn request/response trong HTTP History và bấm Send to Infinite Monkey. FastAPI chạy triage trước; sau lựa chọn của người dùng, XSS đi injection analyzer, SSTI đi active route, Authentication/Authorization đi RAG + active route. Mode mặc định là rule, không cần Ollama. Các mode được hỗ trợ:
 
 | Mode | Vai trò |
 |---|---|

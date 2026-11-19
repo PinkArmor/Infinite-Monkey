@@ -17,6 +17,14 @@ import java.time.Duration;
 import java.util.HashSet;
 import java.util.Set;
 import model.AnalysisResponse;
+import model.AuthenticationActiveConfirm;
+import model.AuthenticationActivePlan;
+import model.AuthenticationActiveRun;
+import model.AuthenticationAnalysisResult;
+import model.AuthorizationActiveConfirm;
+import model.AuthorizationActivePlan;
+import model.AuthorizationActiveRun;
+import model.AuthorizationAnalysisResult;
 import model.BrowserVerificationResponse;
 import model.HttpTransaction;
 import model.TriageResponse;
@@ -31,8 +39,17 @@ public final class AiHttpClient implements AutoCloseable {
   private final URI triageEndpoint;
   private final URI activePlanEndpoint;
   private final URI activeRunsEndpoint;
+  private final URI sstiAnalyzeEndpoint;
+  private final URI authenticationAnalyzeEndpoint;
+  private final URI authenticationActivePlanEndpoint;
+  private final URI authenticationActiveRunsEndpoint;
+  private final URI sstiPlanEndpoint;
+  private final URI sstiRunsEndpoint;
   private final URI browserVerificationsEndpoint;
   private final URI bypassRunsEndpoint;
+  private final URI authorizationAnalyzeEndpoint;
+  private final URI authorizationActivePlanEndpoint;
+  private final URI authorizationActiveRunsEndpoint;
   private final Duration timeout;
   private final Gson gson = new GsonBuilder().serializeNulls().create();
 
@@ -41,7 +58,16 @@ public final class AiHttpClient implements AutoCloseable {
     triageEndpoint = endpoint.resolve("triage");
     activePlanEndpoint = endpoint.resolve("xss/active/plan");
     activeRunsEndpoint = endpoint.resolve("xss/active/runs");
+    sstiAnalyzeEndpoint = endpoint.resolve("ssti/analyze");
+    authenticationAnalyzeEndpoint = endpoint.resolve("authentication/analyze");
+    authenticationActivePlanEndpoint = endpoint.resolve("authentication/active/plan");
+    authenticationActiveRunsEndpoint = endpoint.resolve("authentication/active/runs");
+    sstiPlanEndpoint = endpoint.resolve("ssti/active/plan");
+    sstiRunsEndpoint = endpoint.resolve("ssti/active/runs");
     browserVerificationsEndpoint = endpoint.resolve("xss/browser-verifications");
+    authorizationAnalyzeEndpoint = endpoint.resolve("authorization/analyze");
+    authorizationActivePlanEndpoint = endpoint.resolve("authorization/active/plan");
+    authorizationActiveRunsEndpoint = endpoint.resolve("authorization/active/runs");
     bypassRunsEndpoint = endpoint.resolve("xss/bypass-runs");
     timeout = config.requestTimeout();
     client =
@@ -94,6 +120,265 @@ public final class AiHttpClient implements AutoCloseable {
       return gson.fromJson(root, AnalysisResponse.class);
     } catch (RuntimeException e) {
       throw new IOException("Backend returned an invalid analysis response");
+    }
+  }
+
+  public AnalysisResponse analyzeSsti(HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(sstiAnalyzeEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpRequest request =
+        builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(transaction))).build();
+    HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      JsonArray findings = root.getAsJsonArray("findings");
+      if (findings == null) throw new IllegalArgumentException();
+      for (JsonElement element : findings) validateFinding(element.getAsJsonObject());
+      if (root.has("analysis_scope") && !root.get("analysis_scope").isJsonNull())
+        validateScope(root.getAsJsonObject("analysis_scope"));
+      return gson.fromJson(root, AnalysisResponse.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid analysis response");
+    }
+  }
+
+  public AuthenticationAnalysisResult analyzeAuthentication(
+      HttpTransaction transaction, String jobId) throws IOException, InterruptedException {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(authenticationAnalyzeEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpRequest request =
+        builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(transaction))).build();
+    HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"authentication".equals(requiredString(root, "category")))
+        throw new IllegalArgumentException();
+      boundedString(root, "observed", 4000);
+      boundedString(root, "endpoint_function", 240);
+      JsonArray hypotheses = root.getAsJsonArray("hypotheses");
+      if (hypotheses == null || hypotheses.size() > 3) throw new IllegalArgumentException();
+      for (JsonElement element : hypotheses) validateHypothesis(element.getAsJsonObject());
+      JsonArray sources = root.getAsJsonArray("retrieved_sources");
+      if (sources == null || sources.size() > 5) throw new IllegalArgumentException();
+      for (JsonElement element : sources) validateSource(element.getAsJsonObject());
+      JsonElement verified = root.get("needs_verification");
+      if (verified == null
+          || !verified.isJsonPrimitive()
+          || !verified.getAsJsonPrimitive().isBoolean()
+          || !verified.getAsBoolean()) throw new IllegalArgumentException();
+      return gson.fromJson(root, AuthenticationAnalysisResult.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid analysis response");
+    }
+  }
+
+  public AuthenticationActivePlan createAuthenticationActivePlan(
+      HttpTransaction transaction, java.util.List<String> hypothesisTypes, String jobId)
+      throws IOException, InterruptedException {
+    JsonObject body = new JsonObject();
+    body.add("transaction", gson.toJsonTree(transaction));
+    body.add("hypothesis_types", gson.toJsonTree(hypothesisTypes));
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(authenticationActivePlanEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body))).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      boundedString(root, "plan_id", 64);
+      JsonArray candidates = root.getAsJsonArray("candidates");
+      if (candidates == null || candidates.isEmpty() || candidates.size() > 16)
+        throw new IllegalArgumentException();
+      boundedString(root, "selected_candidate_id", 128);
+      boundedString(root, "decision_reason", 240);
+      if (root.getAsJsonArray("retrieved_sources") == null) throw new IllegalArgumentException();
+      return gson.fromJson(root, AuthenticationActivePlan.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid authentication active plan");
+    }
+  }
+
+  public AuthorizationAnalysisResult analyzeAuthorization(HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(authorizationAnalyzeEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpRequest request =
+        builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(transaction))).build();
+    HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"authorization".equals(requiredString(root, "category")))
+        throw new IllegalArgumentException();
+      boundedString(root, "observed", 4000);
+      boundedString(root, "endpoint_function", 240);
+      JsonArray hypotheses = root.getAsJsonArray("hypotheses");
+      if (hypotheses == null || hypotheses.size() > 3) throw new IllegalArgumentException();
+      for (JsonElement element : hypotheses) validateHypothesis(element.getAsJsonObject());
+      JsonArray sources = root.getAsJsonArray("retrieved_sources");
+      if (sources == null || sources.size() > 5) throw new IllegalArgumentException();
+      for (JsonElement element : sources) validateSource(element.getAsJsonObject());
+      JsonElement verified = root.get("needs_verification");
+      if (verified == null || !verified.isJsonPrimitive() || !verified.getAsBoolean())
+        throw new IllegalArgumentException();
+      return gson.fromJson(root, AuthorizationAnalysisResult.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid authorization analysis response");
+    }
+  }
+
+  public AuthorizationActivePlan createAuthorizationActivePlan(
+      HttpTransaction transaction, String victimReference, String victimMarker, String jobId)
+      throws IOException, InterruptedException {
+    JsonObject body = new JsonObject();
+    body.add("transaction", gson.toJsonTree(transaction));
+    body.addProperty("victim_object_reference", victimReference == null ? "" : victimReference);
+    body.addProperty("victim_marker", victimMarker == null ? "" : victimMarker);
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(authorizationActivePlanEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body))).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      boundedString(root, "plan_id", 64);
+      JsonArray candidates = root.getAsJsonArray("candidates");
+      if (candidates == null || candidates.isEmpty()) throw new IllegalArgumentException();
+      return gson.fromJson(root, AuthorizationActivePlan.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid authorization active plan");
+    }
+  }
+
+  public AuthorizationActiveRun startAuthorizationActiveRun(
+      String planId, String candidateId, String jobId) throws IOException, InterruptedException {
+    JsonObject body = new JsonObject();
+    body.addProperty("plan_id", planId);
+    body.addProperty("candidate_id", candidateId);
+    body.addProperty("user_confirmed", true);
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(authorizationActiveRunsEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body))).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      boundedString(root, "run_id", 64);
+      return gson.fromJson(root, AuthorizationActiveRun.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid authorization active run");
+    }
+  }
+
+  public AuthorizationActiveConfirm confirmAuthorizationActiveRun(String runId, String jobId)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(
+                URI.create(authorizationActiveRunsEndpoint.toString() + "/" + runId + "/confirm"))
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.noBody()).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      return gson.fromJson(root, AuthorizationActiveConfirm.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid authorization confirmation");
+    }
+  }
+
+  public AuthenticationActiveRun startAuthenticationActiveRun(
+      String planId, String candidateId, String jobId) throws IOException, InterruptedException {
+    JsonObject body = new JsonObject();
+    body.addProperty("plan_id", planId);
+    body.addProperty("candidate_id", candidateId);
+    body.addProperty("user_confirmed", true);
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(authenticationActiveRunsEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body))).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    return parseAuthenticationActiveRun(response.body());
+  }
+
+  public AuthenticationActiveConfirm confirmAuthenticationActiveRun(String runId, String jobId)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(
+                URI.create(authenticationActiveRunsEndpoint.toString() + "/" + runId + "/confirm"))
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.noBody()).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      boundedString(root, "run_id", 64);
+      boundedString(root, "classification", 64);
+      boundedString(root, "bug_type", 64);
+      return gson.fromJson(root, AuthenticationActiveConfirm.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid authentication confirmation");
+    }
+  }
+
+  private AuthenticationActiveRun parseAuthenticationActiveRun(String body) throws IOException {
+    try {
+      JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      boundedString(root, "run_id", 64);
+      boundedString(root, "plan_id", 64);
+      if (!Set.of("COMPLETED", "FAILED").contains(requiredString(root, "state")))
+        throw new IllegalArgumentException();
+      if (root.getAsJsonObject("selected_candidate") == null) throw new IllegalArgumentException();
+      return gson.fromJson(root, AuthenticationActiveRun.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid authentication active run");
     }
   }
 
@@ -208,6 +493,93 @@ public final class AiHttpClient implements AutoCloseable {
     }
   }
 
+  public XssActivePlan createSstiActivePlan(HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
+    JsonObject body = new JsonObject();
+    body.add("transaction", gson.toJsonTree(transaction));
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(sstiPlanEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body))).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    try {
+      JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      boundedString(root, "plan_id", 64);
+      JsonArray candidates = root.getAsJsonArray("candidates");
+      JsonArray catalog = root.getAsJsonArray("payload_catalog");
+      if (candidates == null || candidates.isEmpty() || candidates.size() > 64)
+        throw new IllegalArgumentException();
+      if (catalog == null || catalog.isEmpty() || catalog.size() > 16)
+        throw new IllegalArgumentException();
+      return gson.fromJson(root, XssActivePlan.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid active plan response");
+    }
+  }
+
+  public XssActiveRun startSstiActiveRun(String planId, String candidateId, String jobId)
+      throws IOException, InterruptedException {
+    JsonObject body = new JsonObject();
+    body.addProperty("plan_id", planId);
+    body.addProperty("candidate_id", candidateId);
+    body.addProperty("user_confirmed", true);
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(sstiRunsEndpoint)
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body))).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    return parseActiveRun(response.body());
+  }
+
+  public XssActiveRun startSstiBypass(String runId) throws IOException, InterruptedException {
+    HttpResponse<String> response =
+        client.send(
+            HttpRequest.newBuilder(
+                    URI.create(sstiRunsEndpoint.toString() + "/" + runId + "/bypass"))
+                .timeout(timeout)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    return parseActiveRun(response.body());
+  }
+
+  public XssActiveRun getSstiActiveRun(String runId) throws IOException, InterruptedException {
+    HttpResponse<String> response =
+        client.send(
+            HttpRequest.newBuilder(URI.create(sstiRunsEndpoint.toString() + "/" + runId))
+                .timeout(timeout)
+                .GET()
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    return parseActiveRun(response.body());
+  }
+
+  public void cancelSstiActiveRun(String runId) throws IOException, InterruptedException {
+    HttpResponse<String> response =
+        client.send(
+            HttpRequest.newBuilder(
+                    URI.create(sstiRunsEndpoint.toString() + "/" + runId + "/cancel"))
+                .timeout(timeout)
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+  }
+
   public XssActiveRun startXssActiveRun(String planId, String candidateId, String jobId)
       throws IOException, InterruptedException {
     JsonObject body = new JsonObject();
@@ -249,6 +621,21 @@ public final class AiHttpClient implements AutoCloseable {
                 .build(),
             HttpResponse.BodyHandlers.ofString());
     if (response.statusCode() != 200) throw backendError(response.body());
+  }
+
+  public BrowserVerificationResponse confirmSsti(String runId, String jobId)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(URI.create(sstiRunsEndpoint.toString() + "/" + runId + "/confirm"))
+            .timeout(timeout)
+            .header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.noBody()).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    return parseBrowserVerification(response.body());
   }
 
   public BrowserVerificationResponse startXssBrowserVerification(
@@ -355,6 +742,7 @@ public final class AiHttpClient implements AutoCloseable {
       if (root.has("verdict") && !root.get("verdict").isJsonNull()) {
         if (!Set.of(
                 "confirmed_xss",
+                "confirmed_ssti",
                 "not_confirmed",
                 "inconclusive",
                 "unsupported_browser_flow",
@@ -486,9 +874,43 @@ public final class AiHttpClient implements AutoCloseable {
             "ACTIVE_RUN_NOT_VERIFIABLE",
             "CANDIDATE_NOT_IN_ACTIVE_RUN",
             "BROWSER_UNSUPPORTED_FLOW",
+            "SSTI_NO_MUTABLE_INPUT",
+            "SSTI_CONFIRMATION_REQUIRED",
+            "SSTI_CANDIDATE_NOT_FOUND",
+            "SSTI_PLAN_NOT_FOUND",
+            "SSTI_PLAN_EXPIRED",
+            "SSTI_RUN_NOT_FOUND",
+            "SSTI_NOT_EVALUATED",
+            "SSTI_ORIGIN_NOT_ALLOWED",
+            "SSTI_INPUT_NOT_FOUND",
+            "SSTI_REQUEST_BUDGET",
+            "SSTI_BYPASS_NOT_AVAILABLE",
+            "AUTH_ACTIVE_NO_CANDIDATE",
+            "AUTH_ACTIVE_CONFIRMATION_REQUIRED",
+            "AUTH_ACTIVE_PLAN_NOT_FOUND",
+            "AUTH_ACTIVE_PLAN_EXPIRED",
+            "AUTH_ACTIVE_CANDIDATE_NOT_FOUND",
+            "AUTH_ACTIVE_RUN_NOT_FOUND",
+            "AUTH_ACTIVE_NOT_READY",
+            "AUTH_ACTIVE_LOCAL_ONLY",
             "INVALID_HTTP_TRANSACTION",
             "ANALYSIS_FAILED",
-            "INTERNAL_ERROR")
+            "INTERNAL_ERROR",
+            "AUTH_INDEX_NOT_READY",
+            "AUTHORIZATION_TARGET_NOT_ALLOWED",
+            "AUTHORIZATION_ACTIVE_NO_CANDIDATE",
+            "AUTHORIZATION_INDEX_NOT_READY",
+            "AUTHORIZATION_ACTIVE_MODEL_UNAVAILABLE",
+            "AUTHORIZATION_ACTIVE_MODEL_OUTPUT",
+            "AUTHORIZATION_ACTIVE_MODEL_OUTPUT_LIMIT",
+            "AUTHORIZATION_ACTIVE_CITATION",
+            "AUTHORIZATION_VARIANT_REJECTED",
+            "AUTHORIZATION_PLAN_NOT_FOUND",
+            "AUTHORIZATION_PLAN_EXPIRED",
+            "AUTHORIZATION_CONFIRMATION_REQUIRED",
+            "AUTHORIZATION_RUN_NOT_FOUND",
+            "AUTHORIZATION_CANDIDATE_MISMATCH",
+            "AUTHORIZATION_EXTERNAL_TEST_REQUIRES_CONTEXT")
         .contains(code)) {
       code = "UNKNOWN_BACKEND_ERROR";
     }
@@ -508,6 +930,8 @@ public final class AiHttpClient implements AutoCloseable {
       case "OUTPUT_SCHEMA_INVALID" -> "The model response did not match the required format.";
       case "OUTPUT_GROUNDING_FAILED" ->
           "The model response could not be verified against the transaction.";
+      case "AUTH_INDEX_NOT_READY" ->
+          "Authentication index is not ready. Rebuild it or restart the backend.";
       case "ANALYSIS_LIMIT_EXCEEDED" -> "This transaction exceeds the analysis call limit.";
       case "ACTIVE_ORIGIN_NOT_ALLOWED" ->
           "Active XSS testing supports HTTP/HTTPS targets without URL credentials.";
@@ -539,7 +963,7 @@ public final class AiHttpClient implements AutoCloseable {
           "The selected candidate does not belong to the active run.";
       case "ACTIVE03_LOCAL_ONLY" -> "The bypass loop is local-only. Use a localhost lab target.";
       case "ACTIVE03_UNSUPPORTED_FLOW" ->
-          "The bypass loop currently supports GET query candidates only.";
+          "Bypass supports a GET query, or a stored form whose probe reached the stored page.";
       case "ACTIVE03_INPUT_NOT_FOUND" -> "The selected input cannot be found for bypass testing.";
       case "ACTIVE_RUN_NOT_COMPLETED" ->
           "Active probing must complete before browser verification.";
@@ -548,8 +972,48 @@ public final class AiHttpClient implements AutoCloseable {
       case "CANDIDATE_NOT_IN_ACTIVE_RUN" ->
           "The selected candidate does not belong to the active run.";
       case "BROWSER_UNSUPPORTED_FLOW" ->
-          "Browser verification currently supports GET query candidates only.";
+          "Browser verification supports a GET query, or a stored form whose probe reached the stored page.";
+      case "SSTI_NO_MUTABLE_INPUT" -> "No query or form input is available for SSTI planning.";
+      case "SSTI_CONFIRMATION_REQUIRED" -> "SSTI active testing requires confirmation.";
+      case "SSTI_CANDIDATE_NOT_FOUND", "SSTI_INPUT_NOT_FOUND" ->
+          "The selected SSTI input was not found.";
+      case "SSTI_PLAN_NOT_FOUND", "SSTI_PLAN_EXPIRED" -> "The SSTI plan is missing or expired.";
+      case "SSTI_RUN_NOT_FOUND" -> "The SSTI run was not found.";
+      case "SSTI_NOT_EVALUATED" -> "SSTI confirm needs a completed arithmetic evaluation.";
+      case "SSTI_BYPASS_NOT_AVAILABLE" -> "SSTI bypass is not available for this run.";
+      case "SSTI_ORIGIN_NOT_ALLOWED" -> "The SSTI target URL is not allowed.";
+      case "SSTI_REQUEST_BUDGET" -> "The SSTI request budget was exhausted.";
+      case "AUTH_ACTIVE_NO_CANDIDATE" ->
+          "No Authentication Logic mutation is available for this request.";
+      case "AUTH_ACTIVE_CONFIRMATION_REQUIRED" ->
+          "Authentication active testing requires confirmation.";
+      case "AUTH_ACTIVE_PLAN_NOT_FOUND", "AUTH_ACTIVE_PLAN_EXPIRED" ->
+          "The Authentication active plan is missing or expired.";
+      case "AUTH_ACTIVE_CANDIDATE_NOT_FOUND" -> "The Authentication mutation was not found.";
+      case "AUTH_ACTIVE_RUN_NOT_FOUND" -> "The Authentication active run was not found.";
+      case "AUTH_ACTIVE_NOT_READY" ->
+          "Authentication active testing must complete before confirmation.";
+      case "AUTH_ACTIVE_LOCAL_ONLY" ->
+          "Authentication active testing supports loopback lab targets only.";
       case "INVALID_HTTP_TRANSACTION" -> "The selected HTTP transaction is invalid.";
+      case "AUTHORIZATION_TARGET_NOT_ALLOWED" ->
+          "Horizontal IDOR active testing allows the local lab or an Academy host.";
+      case "AUTHORIZATION_ACTIVE_NO_CANDIDATE" ->
+          "No object-reference mutation is available for this request.";
+      case "AUTHORIZATION_INDEX_NOT_READY" -> "The authorization note index is not ready.";
+      case "AUTHORIZATION_ACTIVE_MODEL_UNAVAILABLE",
+          "AUTHORIZATION_ACTIVE_MODEL_OUTPUT",
+          "AUTHORIZATION_ACTIVE_MODEL_OUTPUT_LIMIT" ->
+          "The authorization planner model failed. Retry after the model responds.";
+      case "AUTHORIZATION_ACTIVE_CITATION", "AUTHORIZATION_VARIANT_REJECTED" ->
+          "The authorization planner selected a note or variant outside the plan.";
+      case "AUTHORIZATION_PLAN_NOT_FOUND", "AUTHORIZATION_PLAN_EXPIRED" ->
+          "The authorization active plan is missing or expired.";
+      case "AUTHORIZATION_CONFIRMATION_REQUIRED" ->
+          "Horizontal IDOR active testing requires confirmation.";
+      case "AUTHORIZATION_RUN_NOT_FOUND" -> "The authorization active run was not found.";
+      case "AUTHORIZATION_EXTERNAL_TEST_REQUIRES_CONTEXT" ->
+          "This Academy page does not show another user's id. Open a page that contains it, then send that request.";
       case "ANALYSIS_FAILED" -> "AI analysis could not complete.";
       case "INTERNAL_ERROR" -> "The backend encountered an unexpected error.";
       default -> "AI analysis failed due to an unexpected backend response.";
@@ -647,6 +1111,34 @@ public final class AiHttpClient implements AutoCloseable {
       if (!id.isJsonPrimitive()
           || !id.getAsJsonPrimitive().isString()
           || id.getAsString().length() > 128) throw new IllegalArgumentException();
+    }
+  }
+
+  private static void validateHypothesis(JsonObject hypothesis) {
+    boundedString(hypothesis, "type", 80);
+    boundedString(hypothesis, "reason", 240);
+    validateStringList(hypothesis.getAsJsonArray("evidence"), 8, 200);
+    validateStringList(hypothesis.getAsJsonArray("missing_information"), 4, 200);
+    validateStringList(hypothesis.getAsJsonArray("recommended_checks"), 3, 200);
+  }
+
+  private static void validateSource(JsonObject source) {
+    boundedString(source, "logic_id", 64);
+    boundedString(source, "category", 80);
+    boundedString(source, "source_url", 300);
+    JsonElement score = source.get("score");
+    if (score == null || !score.isJsonPrimitive() || !score.getAsJsonPrimitive().isNumber())
+      throw new IllegalArgumentException();
+    if (!Double.isFinite(score.getAsDouble())) throw new IllegalArgumentException();
+  }
+
+  private static void validateStringList(JsonArray values, int maximum, int itemLimit) {
+    if (values == null || values.size() > maximum) throw new IllegalArgumentException();
+    for (JsonElement element : values) {
+      if (!element.isJsonPrimitive() || !element.getAsJsonPrimitive().isString())
+        throw new IllegalArgumentException();
+      String text = element.getAsString();
+      if (text.isBlank() || text.length() > itemLimit) throw new IllegalArgumentException();
     }
   }
 

@@ -11,5 +11,7 @@ public record TriageResponse(
     @SerializedName("backend_capabilities") BackendCapabilities backendCapabilities) {
   public record BackendCapabilities(
       @SerializedName("analyzer_mode") String analyzerMode,
-      @SerializedName("xss_analysis_supported") boolean xssAnalysisSupported) {}
+      @SerializedName("xss_analysis_supported") boolean xssAnalysisSupported,
+      @SerializedName("authentication_analysis_supported") boolean authenticationAnalysisSupported,
+      @SerializedName("authorization_analysis_supported") boolean authorizationAnalysisSupported) {}
 }

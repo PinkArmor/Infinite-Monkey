@@ -1,5 +1,14 @@
 # Infinite Monkey v0.0 — Team handoff
 
+## Current implementation addendum (2026-11-18)
+
+Burp now exposes four supported test families: XSS, SSTI, Authentication Logic
+and Horizontal IDOR. Authentication and Authorization have separate FAISS
+corpora under `backend/data/knowledge`, bounded active plans/runs, explicit
+confirmation replay, and Markdown/PDF report export. `POST /api/v1/analyze`
+remains the injection/passive route with optional `analysis_scope` and
+`technologies`. Historical limitations below remain only where not superseded.
+
 ## Mục tiêu và trạng thái
 
 Prototype hiện có manual Burp submission, queue/job UI, FastAPI backend,
@@ -22,8 +31,8 @@ Luồng chạy:
 HTTP History → Send to Infinite Monkey → AnalysisSubmissionService
 → job Queued/Triage Running → extractor → AiHttpClient → /api/v1/triage
 → Technology + Bug Boundary review hints/actions → Waiting Confirmation
-→ user bấm Run Security Test..., chọn XSS (xác nhận nếu không được gợi ý mạnh) → /api/v1/analyze
-→ AnalysisService → Analyzer → Finding[] → Completed/XSS Failed → UI detail
+→ user bấm Run Security Test... và chọn XSS, SSTI, Authentication Logic hoặc Horizontal IDOR
+→ injection analyzer hoặc RAG/active route → evidence/plan/run/confirm → UI detail/report
 ```
 
 ## Chia trách nhiệm
@@ -37,11 +46,11 @@ Cách làm đi theo họ lỗ hổng. Thời gian trong `Kế hoạch thực hi�
 
 Nguyễn Hồng Giáp không nhận JWT, MFA hay OAuth. Đặng Đức Tài và Nguyễn Thanh Sơn không nhận XSS, SSTI, password-based, session, horizontal hay IDOR.
 
-UI job của Burp, `POST /api/v1/analyze` và schema Finding giữ nguyên. Họ mới không tách một process backend riêng và không sửa các DTO đó. `RAGAnalyzer` giữ placeholder, không bật trên `/api/v1/analyze`. Bug Boundary có thể vẫn ghi Authentication là `future`: nghĩa là nút test trên Burp chưa chạy họ đó, không có nghĩa họ đó bị rút khỏi người được giao. Quyết định: [ADR 002](adr/002-rag-scope-and-next-injection-family.md).
+UI job dùng chung một process backend. `POST /api/v1/analyze` giữ vai trò injection/passive và schema Finding vẫn ổn định; Authentication, Authorization và SSTI dùng router riêng. `RAGAnalyzer` vẫn không bật trên `/api/v1/analyze`. Quyết định: [ADR 002](adr/002-rag-scope-and-next-injection-family.md).
 
-`main` đã publish (`9726057`) có `ANALYZER_MODE=family` với năm họ của Đặng Đức Tài: `sql_injection`, `nosql_injection`, `mfa`, `password_reset`, `vertical_access_control`. `FAMILY_REVIEW=llm` thêm một lần gọi Ollama. Retriever chưa được nối. SQL và NoSQL giữ retriever trống. MFA, password reset và vertical mới là chỗ gắn RAG. Dialog Burp vẫn chỉ chọn được XSS. Đề xuất `?family=` và endpoint nhiều request nằm ở [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md) và chưa được làm.
+`main` đã publish (`9726057`) có `ANALYZER_MODE=family` với năm họ passive của Đặng Đức Tài. `FAMILY_REVIEW=llm` thêm một lần gọi Ollama. SQL và NoSQL giữ retriever trống; MFA, password reset và vertical là chỗ gắn RAG. Dialog Burp hiện chọn trực tiếp XSS, SSTI, Authentication Logic và Horizontal IDOR. Đề xuất `?family=` và endpoint nhiều request vẫn chưa được làm.
 
-Mẫu RAG để chép là password-based và session của Nguyễn Hồng Giáp: `backend/app/rag/`, `backend/app/api/authentication.py`, `POST /api/v1/authentication/retrieve`, `POST /api/v1/authentication/analyze`. Mỗi file note là một đoạn. Index là FAISS `IndexFlatIP` với `BAAI/bge-small-en-v1.5`. Không tạo `backend/app/infrastructure/vectorstore/`. Không gọi index đó là vector database. Không thêm note MFA, JWT, OAuth hay authorization vào các file đó. Mẫu này chưa có trong commit `main` đã publish. Họ mới không tách một process backend riêng.
+Authentication và Authorization có corpus, index và route riêng: `backend/app/rag/`, `backend/app/api/authentication*.py`, `backend/app/api/authorization*.py`. Mỗi note là một passage; FAISS dùng `IndexFlatIP` với `BAAI/bge-small-en-v1.5`. Raw/extracted/source metadata, audit, index và evaluation thuộc `backend/data/`.
 
 ## File bắt đầu
 

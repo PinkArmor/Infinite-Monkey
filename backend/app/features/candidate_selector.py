@@ -35,6 +35,21 @@ def _observed_spread_ratio(feature: InputFeature, body_length: int) -> float | N
     return (max(offsets) - min(offsets)) / body_length
 
 
+def _repeated_route_word(feature: InputFeature) -> bool:
+    """A short path word repeated through the template is not an XSS input."""
+    if feature.input.location != InputLocation.PATH:
+        return False
+    return len(feature.input.value) < 12 and len(feature.reflection_locations) >= 3
+
+
+def _short_numeric_id(feature: InputFeature) -> bool:
+    """A one or two digit id matches incidental numbers, not an XSS sink."""
+    if feature.input.location not in {InputLocation.QUERY, InputLocation.PATH}:
+        return False
+    value = feature.input.value
+    return value.isdigit() and len(value) <= 2
+
+
 def _path_navigation_only(feature: InputFeature) -> bool:
     """A route repeated only in links/navigation is not XSS evidence."""
     if feature.input.location != InputLocation.PATH:
@@ -110,6 +125,8 @@ class CandidateSelector:
             if not feature.reflected:
                 continue
             if _path_navigation_only(feature):
+                continue
+            if _repeated_route_word(feature) or _short_numeric_id(feature):
                 continue
             primary = feature.input.location in _PRIMARY_LOCATIONS
             value_length = len(feature.input.value)

@@ -1,6 +1,33 @@
 {
   "components": {
     "schemas": {
+      "ActiveRunStage": {
+        "enum": [
+          "PLANNING",
+          "SENDING_PROBE",
+          "OBSERVING_RESPONSE",
+          "WAITING_FOR_MODEL_DECISION",
+          "VERIFYING",
+          "COMPLETED",
+          "FAILED",
+          "CANCELLED",
+          "STOPPED_BY_LIMIT"
+        ],
+        "title": "ActiveRunStage",
+        "type": "string"
+      },
+      "ActiveRunState": {
+        "enum": [
+          "QUEUED",
+          "RUNNING",
+          "COMPLETED",
+          "FAILED",
+          "CANCELLED",
+          "STOPPED_BY_LIMIT"
+        ],
+        "title": "ActiveRunState",
+        "type": "string"
+      },
       "AnalysisScope": {
         "additionalProperties": false,
         "properties": {
@@ -91,6 +118,1589 @@
         "title": "AnalyzeResponse",
         "type": "object"
       },
+      "AuthHypothesisModel": {
+        "properties": {
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "missing_information": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Information",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recommended_checks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended Checks",
+            "type": "array"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "reason",
+          "evidence",
+          "missing_information",
+          "recommended_checks"
+        ],
+        "title": "AuthHypothesisModel",
+        "type": "object"
+      },
+      "AuthSource": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "logic_id": {
+            "title": "Logic Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logic_id",
+          "category",
+          "source_url",
+          "score"
+        ],
+        "title": "AuthSource",
+        "type": "object"
+      },
+      "AuthenticationActiveCandidate": {
+        "properties": {
+          "body_preview": {
+            "title": "Body Preview",
+            "type": "string"
+          },
+          "bug_type": {
+            "title": "Bug Type",
+            "type": "string"
+          },
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "expected_signal": {
+            "title": "Expected Signal",
+            "type": "string"
+          },
+          "hypothesis": {
+            "default": "",
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mutations": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationMutation"
+            },
+            "title": "Mutations",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "source_logic_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Logic Ids",
+            "type": "array"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationVariant"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "bug_type",
+          "label",
+          "reason",
+          "mutations",
+          "body_preview",
+          "expected_signal"
+        ],
+        "title": "AuthenticationActiveCandidate",
+        "type": "object"
+      },
+      "AuthenticationActiveChange": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "operation": {
+            "enum": [
+              "removed",
+              "added",
+              "changed"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "target": {
+            "enum": [
+              "request",
+              "response"
+            ],
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "operation",
+          "location",
+          "description"
+        ],
+        "title": "AuthenticationActiveChange",
+        "type": "object"
+      },
+      "AuthenticationActiveConfirmResponse": {
+        "properties": {
+          "bug_type": {
+            "title": "Bug Type",
+            "type": "string"
+          },
+          "classification": {
+            "enum": [
+              "confirmed_bypass",
+              "not_confirmed"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "confirmed": {
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "cvss_score": {
+            "title": "Cvss Score",
+            "type": "number"
+          },
+          "cvss_vector": {
+            "title": "Cvss Vector",
+            "type": "string"
+          },
+          "cwe": {
+            "title": "Cwe",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationActiveEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "mutations": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationMutation"
+            },
+            "title": "Mutations",
+            "type": "array"
+          },
+          "run_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationActiveEvidence"
+            },
+            "title": "Run Evidence",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "confirmed",
+          "classification",
+          "bug_type",
+          "severity",
+          "cwe",
+          "cvss_score",
+          "cvss_vector",
+          "mutations",
+          "evidence",
+          "explanation"
+        ],
+        "title": "AuthenticationActiveConfirmResponse",
+        "type": "object"
+      },
+      "AuthenticationActiveEvidence": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationActiveChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "observed_signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Observed Signals",
+            "type": "array"
+          },
+          "original_request": {
+            "$ref": "#/components/schemas/AuthenticationActiveRequestEvidence"
+          },
+          "original_response": {
+            "$ref": "#/components/schemas/AuthenticationActiveResponseEvidence"
+          },
+          "request": {
+            "$ref": "#/components/schemas/AuthenticationActiveRequestEvidence"
+          },
+          "response": {
+            "$ref": "#/components/schemas/AuthenticationActiveResponseEvidence"
+          }
+        },
+        "required": [
+          "description",
+          "original_request",
+          "original_response",
+          "request",
+          "response",
+          "changes"
+        ],
+        "title": "AuthenticationActiveEvidence",
+        "type": "object"
+      },
+      "AuthenticationActivePlanRequest": {
+        "properties": {
+          "hypothesis_types": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Hypothesis Types",
+            "type": "array"
+          },
+          "transaction": {
+            "$ref": "#/components/schemas/HttpTransaction"
+          }
+        },
+        "required": [
+          "transaction"
+        ],
+        "title": "AuthenticationActivePlanRequest",
+        "type": "object"
+      },
+      "AuthenticationActivePlanResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationActiveCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "decision_reason": {
+            "title": "Decision Reason",
+            "type": "string"
+          },
+          "expires_in_seconds": {
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "hypothesis": {
+            "default": "",
+            "title": "Hypothesis",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "string"
+          },
+          "retrieved_sources": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationActiveSource"
+            },
+            "title": "Retrieved Sources",
+            "type": "array"
+          },
+          "selected_candidate_id": {
+            "title": "Selected Candidate Id",
+            "type": "string"
+          },
+          "selected_variant_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Selected Variant Ids",
+            "type": "array"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          },
+          "used_logic_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Used Logic Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plan_id",
+          "expires_in_seconds",
+          "candidates",
+          "selected_candidate_id",
+          "decision_reason",
+          "retrieved_sources",
+          "preview"
+        ],
+        "title": "AuthenticationActivePlanResponse",
+        "type": "object"
+      },
+      "AuthenticationActiveRequestEvidence": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "relevant_headers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Relevant Headers",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "url",
+          "content_type",
+          "body"
+        ],
+        "title": "AuthenticationActiveRequestEvidence",
+        "type": "object"
+      },
+      "AuthenticationActiveResponseEvidence": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "relevant_headers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Relevant Headers",
+            "type": "array"
+          },
+          "status_code": {
+            "title": "Status Code",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status_code",
+          "content_type",
+          "body"
+        ],
+        "title": "AuthenticationActiveResponseEvidence",
+        "type": "object"
+      },
+      "AuthenticationActiveRunResponse": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuthenticationActiveRunResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "selected_candidate": {
+            "$ref": "#/components/schemas/AuthenticationActiveCandidate"
+          },
+          "state": {
+            "enum": [
+              "COMPLETED",
+              "FAILED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "plan_id",
+          "state",
+          "selected_candidate"
+        ],
+        "title": "AuthenticationActiveRunResponse",
+        "type": "object"
+      },
+      "AuthenticationActiveRunResult": {
+        "properties": {
+          "bug_type": {
+            "title": "Bug Type",
+            "type": "string"
+          },
+          "cvss_score": {
+            "title": "Cvss Score",
+            "type": "number"
+          },
+          "cvss_vector": {
+            "title": "Cvss Vector",
+            "type": "string"
+          },
+          "cwe": {
+            "title": "Cwe",
+            "type": "string"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationActiveEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "final_classification": {
+            "enum": [
+              "confirmed_bypass",
+              "not_confirmed"
+            ],
+            "title": "Final Classification",
+            "type": "string"
+          },
+          "mutations": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationMutation"
+            },
+            "title": "Mutations",
+            "type": "array"
+          },
+          "replanned_variant_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Replanned Variant Ids",
+            "type": "array"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "tested_variant_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tested Variant Ids",
+            "type": "array"
+          },
+          "untested_variant_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Untested Variant Ids",
+            "type": "array"
+          },
+          "winning_variant_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winning Variant Id"
+          }
+        },
+        "required": [
+          "final_classification",
+          "bug_type",
+          "severity",
+          "cwe",
+          "cvss_score",
+          "cvss_vector",
+          "explanation",
+          "mutations",
+          "evidence"
+        ],
+        "title": "AuthenticationActiveRunResult",
+        "type": "object"
+      },
+      "AuthenticationActiveRunStartRequest": {
+        "properties": {
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "user_confirmed": {
+            "title": "User Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan_id",
+          "candidate_id",
+          "user_confirmed"
+        ],
+        "title": "AuthenticationActiveRunStartRequest",
+        "type": "object"
+      },
+      "AuthenticationActiveSource": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "logic_id": {
+            "title": "Logic Id",
+            "type": "string"
+          },
+          "mechanism": {
+            "default": "",
+            "title": "Mechanism",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logic_id",
+          "category",
+          "source_url",
+          "score"
+        ],
+        "title": "AuthenticationActiveSource",
+        "type": "object"
+      },
+      "AuthenticationAnalysisResponse": {
+        "properties": {
+          "category": {
+            "const": "authentication",
+            "default": "authentication",
+            "title": "Category",
+            "type": "string"
+          },
+          "endpoint_function": {
+            "title": "Endpoint Function",
+            "type": "string"
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/AuthHypothesisModel"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "needs_verification": {
+            "const": true,
+            "default": true,
+            "title": "Needs Verification",
+            "type": "boolean"
+          },
+          "observed": {
+            "title": "Observed",
+            "type": "string"
+          },
+          "retrieved_sources": {
+            "items": {
+              "$ref": "#/components/schemas/AuthSource"
+            },
+            "title": "Retrieved Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "observed",
+          "endpoint_function",
+          "hypotheses",
+          "retrieved_sources"
+        ],
+        "title": "AuthenticationAnalysisResponse",
+        "type": "object"
+      },
+      "AuthenticationMutation": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "logic_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Logic Ids",
+            "type": "array"
+          },
+          "operation": {
+            "enum": [
+              "remove",
+              "set",
+              "replace_body",
+              "set_collection",
+              "change_content_type"
+            ],
+            "title": "Operation",
+            "type": "string"
+          },
+          "value_preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Preview"
+          },
+          "variant_id": {
+            "default": "",
+            "title": "Variant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "description"
+        ],
+        "title": "AuthenticationMutation",
+        "type": "object"
+      },
+      "AuthenticationRetrievalResponse": {
+        "properties": {
+          "category": {
+            "const": "authentication",
+            "default": "authentication",
+            "title": "Category",
+            "type": "string"
+          },
+          "retrieved_notes": {
+            "items": {
+              "$ref": "#/components/schemas/RetrievedNote"
+            },
+            "title": "Retrieved Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "retrieved_notes"
+        ],
+        "title": "AuthenticationRetrievalResponse",
+        "type": "object"
+      },
+      "AuthenticationVariant": {
+        "properties": {
+          "body_preview": {
+            "title": "Body Preview",
+            "type": "string"
+          },
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "expected_signal": {
+            "title": "Expected Signal",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mutations": {
+            "items": {
+              "$ref": "#/components/schemas/AuthenticationMutation"
+            },
+            "title": "Mutations",
+            "type": "array"
+          },
+          "variant_id": {
+            "title": "Variant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant_id",
+          "label",
+          "mutations",
+          "body_preview",
+          "content_type",
+          "expected_signal"
+        ],
+        "title": "AuthenticationVariant",
+        "type": "object"
+      },
+      "AuthorizationAnalysisResponse": {
+        "properties": {
+          "category": {
+            "const": "authorization",
+            "default": "authorization",
+            "title": "Category",
+            "type": "string"
+          },
+          "endpoint_function": {
+            "title": "Endpoint Function",
+            "type": "string"
+          },
+          "hypotheses": {
+            "items": {
+              "$ref": "#/components/schemas/AuthorizationHypothesisModel"
+            },
+            "title": "Hypotheses",
+            "type": "array"
+          },
+          "needs_verification": {
+            "const": true,
+            "default": true,
+            "title": "Needs Verification",
+            "type": "boolean"
+          },
+          "observed": {
+            "title": "Observed",
+            "type": "string"
+          },
+          "retrieved_sources": {
+            "items": {
+              "$ref": "#/components/schemas/AuthorizationSourceModel"
+            },
+            "title": "Retrieved Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "observed",
+          "endpoint_function",
+          "hypotheses",
+          "retrieved_sources"
+        ],
+        "title": "AuthorizationAnalysisResponse",
+        "type": "object"
+      },
+      "AuthorizationHypothesisModel": {
+        "properties": {
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "missing_information": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Information",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "recommended_checks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recommended Checks",
+            "type": "array"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "reason",
+          "evidence",
+          "missing_information",
+          "recommended_checks"
+        ],
+        "title": "AuthorizationHypothesisModel",
+        "type": "object"
+      },
+      "AuthorizationPlanRequest": {
+        "properties": {
+          "transaction": {
+            "$ref": "#/components/schemas/HttpTransaction"
+          },
+          "victim_marker": {
+            "default": "",
+            "title": "Victim Marker",
+            "type": "string"
+          },
+          "victim_object_reference": {
+            "default": "",
+            "title": "Victim Object Reference",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transaction"
+        ],
+        "title": "AuthorizationPlanRequest",
+        "type": "object"
+      },
+      "AuthorizationRunStartRequest": {
+        "properties": {
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "user_confirmed": {
+            "default": false,
+            "title": "User Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan_id",
+          "candidate_id"
+        ],
+        "title": "AuthorizationRunStartRequest",
+        "type": "object"
+      },
+      "AuthorizationSourceModel": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "logic_id": {
+            "title": "Logic Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logic_id",
+          "category",
+          "source_url",
+          "score"
+        ],
+        "title": "AuthorizationSourceModel",
+        "type": "object"
+      },
+      "BackendCapabilities": {
+        "properties": {
+          "analyzer_mode": {
+            "enum": [
+              "rule",
+              "mock",
+              "llm",
+              "llm_context",
+              "unknown"
+            ],
+            "title": "Analyzer Mode",
+            "type": "string"
+          },
+          "authentication_analysis_supported": {
+            "default": true,
+            "title": "Authentication Analysis Supported",
+            "type": "boolean"
+          },
+          "authorization_analysis_supported": {
+            "default": true,
+            "title": "Authorization Analysis Supported",
+            "type": "boolean"
+          },
+          "xss_analysis_supported": {
+            "default": true,
+            "title": "Xss Analysis Supported",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "analyzer_mode"
+        ],
+        "title": "BackendCapabilities",
+        "type": "object"
+      },
+      "BoundaryActions": {
+        "properties": {
+          "analyze_xss_anyway": {
+            "$ref": "#/components/schemas/TriageAction"
+          },
+          "run_xss_analysis": {
+            "$ref": "#/components/schemas/TriageAction"
+          }
+        },
+        "required": [
+          "run_xss_analysis",
+          "analyze_xss_anyway"
+        ],
+        "title": "BoundaryActions",
+        "type": "object"
+      },
+      "BoundaryEvidence": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "source",
+          "description"
+        ],
+        "title": "BoundaryEvidence",
+        "type": "object"
+      },
+      "BrowserPayloadAttempt": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_number": {
+            "minimum": 1.0,
+            "title": "Attempt Number",
+            "type": "integer"
+          },
+          "encoded_payload_preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Encoded Payload Preview"
+          },
+          "executed": {
+            "default": false,
+            "title": "Executed",
+            "type": "boolean"
+          },
+          "expected_signal": {
+            "$ref": "#/components/schemas/BrowserSignalType"
+          },
+          "payload_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload Hash"
+          },
+          "payload_id": {
+            "title": "Payload Id",
+            "type": "string"
+          },
+          "payload_source": {
+            "enum": [
+              "qwen",
+              "fallback",
+              "policy",
+              "lab_sheet"
+            ],
+            "title": "Payload Source",
+            "type": "string"
+          },
+          "payload_template_preview": {
+            "title": "Payload Template Preview",
+            "type": "string"
+          },
+          "policy_status": {
+            "$ref": "#/components/schemas/BrowserPayloadPolicyStatus"
+          },
+          "reject_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reject Reason"
+          },
+          "skipped_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped Reason"
+          },
+          "target_parameter": {
+            "title": "Target Parameter",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_number",
+          "payload_id",
+          "payload_source",
+          "target_parameter",
+          "expected_signal",
+          "payload_template_preview",
+          "policy_status"
+        ],
+        "title": "BrowserPayloadAttempt",
+        "type": "object"
+      },
+      "BrowserPayloadPolicyStatus": {
+        "enum": [
+          "accepted",
+          "rejected",
+          "skipped",
+          "not_run"
+        ],
+        "title": "BrowserPayloadPolicyStatus",
+        "type": "string"
+      },
+      "BrowserSignalPhase": {
+        "enum": [
+          "baseline",
+          "attack"
+        ],
+        "title": "BrowserSignalPhase",
+        "type": "string"
+      },
+      "BrowserSignalType": {
+        "enum": [
+          "console_marker",
+          "window_marker",
+          "dialog_marker",
+          "dom_marker",
+          "page_error",
+          "csp_violation",
+          "response_status",
+          "final_url",
+          "external_request_blocked",
+          "external_navigation_blocked"
+        ],
+        "title": "BrowserSignalType",
+        "type": "string"
+      },
+      "BrowserVerificationEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "default": "",
+            "title": "Details",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "signal_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Signal Ids",
+            "type": "array"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "summary"
+        ],
+        "title": "BrowserVerificationEvidence",
+        "type": "object"
+      },
+      "BrowserVerificationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "attack_signals": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserVerificationSignal"
+            },
+            "title": "Attack Signals",
+            "type": "array"
+          },
+          "baseline_signals": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserVerificationSignal"
+            },
+            "title": "Baseline Signals",
+            "type": "array"
+          },
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserVerificationEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "mode": {
+            "const": "headless",
+            "title": "Mode",
+            "type": "string"
+          },
+          "payload_attempts": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserPayloadAttempt"
+            },
+            "title": "Payload Attempts",
+            "type": "array"
+          },
+          "source_active_run_id": {
+            "title": "Source Active Run Id",
+            "type": "string"
+          },
+          "source_plan_id": {
+            "title": "Source Plan Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/BrowserVerificationState"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          },
+          "target_parameter": {
+            "title": "Target Parameter",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrowserVerificationVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "verification_id": {
+            "title": "Verification Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verification_id",
+          "source_active_run_id",
+          "source_plan_id",
+          "candidate_id",
+          "state",
+          "mode",
+          "target_parameter",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BrowserVerificationResponse",
+        "type": "object"
+      },
+      "BrowserVerificationSignal": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_number": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt Number"
+          },
+          "excerpt": {
+            "default": "",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "observed": {
+            "title": "Observed",
+            "type": "boolean"
+          },
+          "payload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload Id"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/BrowserSignalPhase"
+          },
+          "signal_id": {
+            "title": "Signal Id",
+            "type": "string"
+          },
+          "signal_type": {
+            "$ref": "#/components/schemas/BrowserSignalType"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "signal_id",
+          "phase",
+          "signal_type",
+          "token",
+          "observed",
+          "source"
+        ],
+        "title": "BrowserVerificationSignal",
+        "type": "object"
+      },
+      "BrowserVerificationStartRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "bypass_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bypass Run Id"
+          },
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "mode": {
+            "const": "headless",
+            "default": "headless",
+            "title": "Mode",
+            "type": "string"
+          },
+          "source_active_run_id": {
+            "title": "Source Active Run Id",
+            "type": "string"
+          },
+          "user_confirmed": {
+            "title": "User Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_active_run_id",
+          "candidate_id",
+          "user_confirmed"
+        ],
+        "title": "BrowserVerificationStartRequest",
+        "type": "object"
+      },
+      "BrowserVerificationState": {
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "BrowserVerificationState",
+        "type": "string"
+      },
+      "BrowserVerificationVerdict": {
+        "enum": [
+          "confirmed_xss",
+          "confirmed_ssti",
+          "not_confirmed",
+          "inconclusive",
+          "unsupported_browser_flow",
+          "payload_rejected_by_policy",
+          "browser_unavailable"
+        ],
+        "title": "BrowserVerificationVerdict",
+        "type": "string"
+      },
+      "BugBoundary": {
+        "properties": {
+          "actions": {
+            "$ref": "#/components/schemas/BoundaryActions"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/BoundaryEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "review_hints": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewHint"
+            },
+            "title": "Review Hints",
+            "type": "array"
+          },
+          "suggested_family": {
+            "anyOf": [
+              {
+                "enum": [
+                  "xss",
+                  "ssti",
+                  "authentication_logic",
+                  "authorization_logic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Family"
+          }
+        },
+        "required": [
+          "actions"
+        ],
+        "title": "BugBoundary",
+        "type": "object"
+      },
+      "BugTriageRequest": {
+        "properties": {
+          "request": {
+            "$ref": "#/components/schemas/HttpRequestData"
+          },
+          "response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HttpResponseData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "request"
+        ],
+        "title": "BugTriageRequest",
+        "type": "object"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -161,6 +1771,40 @@
         "title": "Evidence",
         "type": "object"
       },
+      "FamilyCapability": {
+        "properties": {
+          "domain": {
+            "enum": [
+              "injection",
+              "authentication",
+              "authorization"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "support_status": {
+            "enum": [
+              "supported_now",
+              "triage_only",
+              "planned",
+              "future"
+            ],
+            "title": "Support Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "family",
+          "support_status"
+        ],
+        "title": "FamilyCapability",
+        "type": "object"
+      },
       "Finding": {
         "properties": {
           "confidence": {
@@ -211,6 +1855,19 @@
           "recommendation"
         ],
         "title": "Finding",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
         "type": "object"
       },
       "HeaderEntry": {
@@ -324,11 +1981,57 @@
             "title": "Headers",
             "type": "object"
           },
+          "request_sent_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Sent At"
+          },
+          "response_time_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Time Ms"
+          },
+          "response_time_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Time Source"
+          },
           "status_code": {
             "maximum": 599.0,
             "minimum": 100.0,
             "title": "Status Code",
             "type": "integer"
+          },
+          "time_to_first_byte_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time To First Byte Ms"
           }
         },
         "required": [
@@ -353,6 +2056,100 @@
         "title": "HttpTransaction",
         "type": "object"
       },
+      "RetrievedNote": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "logic_id": {
+            "title": "Logic Id",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logic_id",
+          "category",
+          "content",
+          "source_url",
+          "score"
+        ],
+        "title": "RetrievedNote",
+        "type": "object"
+      },
+      "ReviewHint": {
+        "properties": {
+          "confidence": {
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "injection",
+              "authentication",
+              "authorization"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "support_status": {
+            "enum": [
+              "supported_now",
+              "triage_only",
+              "planned",
+              "future"
+            ],
+            "title": "Support Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "domain",
+          "family",
+          "confidence",
+          "support_status",
+          "reason"
+        ],
+        "title": "ReviewHint",
+        "type": "object"
+      },
       "Severity": {
         "enum": [
           "info",
@@ -362,6 +2159,652 @@
           "critical"
         ],
         "title": "Severity",
+        "type": "string"
+      },
+      "SstiActiveAction": {
+        "enum": [
+          "STOP",
+          "SEND_MARKER_PROBE",
+          "REQUEST_CONFIRM",
+          "REQUEST_BYPASS"
+        ],
+        "title": "SstiActiveAction",
+        "type": "string"
+      },
+      "SstiActiveCancelResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SstiRunState"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "state"
+        ],
+        "title": "SstiActiveCancelResponse",
+        "type": "object"
+      },
+      "SstiActiveCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "eligible_probe_families": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Eligible Probe Families",
+            "type": "array"
+          },
+          "initial_observation": {
+            "title": "Initial Observation",
+            "type": "string"
+          },
+          "masked_value_preview": {
+            "title": "Masked Value Preview",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occurrence": {
+            "minimum": 1.0,
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "original_value_hash": {
+            "title": "Original Value Hash",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "source",
+          "name",
+          "occurrence",
+          "masked_value_preview",
+          "original_value_hash",
+          "eligible_probe_families",
+          "initial_observation"
+        ],
+        "title": "SstiActiveCandidate",
+        "type": "object"
+      },
+      "SstiActiveClassification": {
+        "enum": [
+          "payload_catalog_empty",
+          "template_evaluated",
+          "reflected_not_evaluated",
+          "no_template_signal"
+        ],
+        "title": "SstiActiveClassification",
+        "type": "string"
+      },
+      "SstiActiveEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "engine_hint": {
+            "title": "Engine Hint",
+            "type": "string"
+          },
+          "evaluation_status": {
+            "title": "Evaluation Status",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "excerpt": {
+            "default": "",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "payload_id": {
+            "title": "Payload Id",
+            "type": "string"
+          },
+          "reflection_status": {
+            "title": "Reflection Status",
+            "type": "string"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "integer"
+          },
+          "response_status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Status Code"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "request_number",
+          "payload_id",
+          "reflection_status",
+          "engine_hint",
+          "evaluation_status"
+        ],
+        "title": "SstiActiveEvidence",
+        "type": "object"
+      },
+      "SstiActivePlanRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "transaction": {
+            "$ref": "#/components/schemas/HttpTransaction"
+          }
+        },
+        "required": [
+          "transaction"
+        ],
+        "title": "SstiActivePlanRequest",
+        "type": "object"
+      },
+      "SstiActivePlanResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_actions": {
+            "items": {
+              "$ref": "#/components/schemas/SstiActiveAction"
+            },
+            "title": "Allowed Actions",
+            "type": "array"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SstiActiveCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "expires_in_seconds": {
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "payload_catalog": {
+            "items": {
+              "$ref": "#/components/schemas/SstiPayloadOption"
+            },
+            "title": "Payload Catalog",
+            "type": "array"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "string"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "expires_in_seconds",
+          "candidates",
+          "payload_catalog",
+          "allowed_actions",
+          "preview"
+        ],
+        "title": "SstiActivePlanResponse",
+        "type": "object"
+      },
+      "SstiActiveRunResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_trace": {
+            "items": {
+              "$ref": "#/components/schemas/SstiDecisionTraceEntry"
+            },
+            "title": "Decision Trace",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/SstiActiveEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "evidence_summary": {
+            "$ref": "#/components/schemas/SstiEvidenceSummary"
+          },
+          "model_decisions_total": {
+            "title": "Model Decisions Total",
+            "type": "integer"
+          },
+          "model_decisions_used": {
+            "title": "Model Decisions Used",
+            "type": "integer"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "request_budget_total": {
+            "title": "Request Budget Total",
+            "type": "integer"
+          },
+          "request_budget_used": {
+            "title": "Request Budget Used",
+            "type": "integer"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SstiActiveRunResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "selected_candidate": {
+            "$ref": "#/components/schemas/SstiActiveCandidate"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/SstiRunStage"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SstiRunState"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/SstiProbeStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "plan_id",
+          "state",
+          "stage",
+          "request_budget_used",
+          "request_budget_total",
+          "model_decisions_used",
+          "model_decisions_total",
+          "selected_candidate",
+          "evidence_summary"
+        ],
+        "title": "SstiActiveRunResponse",
+        "type": "object"
+      },
+      "SstiActiveRunResult": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_summary": {
+            "$ref": "#/components/schemas/SstiEvidenceSummary"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "final_classification": {
+            "$ref": "#/components/schemas/SstiActiveClassification"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "observation_confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Observation Confidence",
+            "type": "number"
+          },
+          "ssti_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssti Family"
+          }
+        },
+        "required": [
+          "final_classification",
+          "observation_confidence",
+          "explanation",
+          "evidence_summary"
+        ],
+        "title": "SstiActiveRunResult",
+        "type": "object"
+      },
+      "SstiActiveRunStartRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "user_confirmed": {
+            "title": "User Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan_id",
+          "candidate_id",
+          "user_confirmed"
+        ],
+        "title": "SstiActiveRunStartRequest",
+        "type": "object"
+      },
+      "SstiDecisionTraceEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "input_evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Input Evidence Ids",
+            "type": "array"
+          },
+          "policy_result": {
+            "default": "not_required",
+            "enum": [
+              "accepted",
+              "rejected",
+              "not_required"
+            ],
+            "title": "Policy Result",
+            "type": "string"
+          },
+          "proposed_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SstiActiveAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed_payload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Payload Id"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rejection_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Code"
+          },
+          "source": {
+            "enum": [
+              "rule",
+              "qwen",
+              "policy"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "source",
+          "stage",
+          "reason"
+        ],
+        "title": "SstiDecisionTraceEntry",
+        "type": "object"
+      },
+      "SstiEvidenceSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation_status": {
+            "default": "not_run",
+            "title": "Confirmation Status",
+            "type": "string"
+          },
+          "differential_status": {
+            "default": "not_tested",
+            "title": "Differential Status",
+            "type": "string"
+          },
+          "engine_hint": {
+            "default": "unknown",
+            "title": "Engine Hint",
+            "type": "string"
+          },
+          "evaluation_status": {
+            "default": "not_tested",
+            "title": "Evaluation Status",
+            "type": "string"
+          },
+          "reflection_status": {
+            "default": "not_tested",
+            "title": "Reflection Status",
+            "type": "string"
+          },
+          "structural_status": {
+            "default": "not_tested",
+            "title": "Structural Status",
+            "type": "string"
+          },
+          "transformation_status": {
+            "default": "not_tested",
+            "title": "Transformation Status",
+            "type": "string"
+          },
+          "verification_status": {
+            "default": "not_run",
+            "title": "Verification Status",
+            "type": "string"
+          }
+        },
+        "title": "SstiEvidenceSummary",
+        "type": "object"
+      },
+      "SstiPayloadOption": {
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "payload_id": {
+            "title": "Payload Id",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payload_id",
+          "family",
+          "purpose"
+        ],
+        "title": "SstiPayloadOption",
+        "type": "object"
+      },
+      "SstiProbeStep": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/SstiActiveAction"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "limitation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limitation"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "payload_family": {
+            "title": "Payload Family",
+            "type": "string"
+          },
+          "payload_id": {
+            "title": "Payload Id",
+            "type": "string"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "sent",
+              "skipped",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_number",
+          "action",
+          "payload_id",
+          "payload_family",
+          "state",
+          "observation"
+        ],
+        "title": "SstiProbeStep",
+        "type": "object"
+      },
+      "SstiRunStage": {
+        "enum": [
+          "PLANNING",
+          "SENDING_PROBE",
+          "OBSERVING_RESPONSE",
+          "WAITING_FOR_MODEL_DECISION",
+          "CONFIRMING",
+          "COMPLETED",
+          "FAILED",
+          "CANCELLED",
+          "STOPPED_BY_LIMIT"
+        ],
+        "title": "SstiRunStage",
+        "type": "string"
+      },
+      "SstiRunState": {
+        "enum": [
+          "QUEUED",
+          "RUNNING",
+          "COMPLETED",
+          "FAILED",
+          "CANCELLED",
+          "STOPPED_BY_LIMIT"
+        ],
+        "title": "SstiRunState",
         "type": "string"
       },
       "TechnologyHint": {
@@ -424,6 +2867,1079 @@
         ],
         "title": "TechnologyHint",
         "type": "object"
+      },
+      "TriageAction": {
+        "properties": {
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "reason_code": {
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "requires_confirmation": {
+            "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "enabled",
+              "disabled",
+              "hidden"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason_code",
+          "reason",
+          "requires_confirmation"
+        ],
+        "title": "TriageAction",
+        "type": "object"
+      },
+      "TriageResponse": {
+        "properties": {
+          "backend_capabilities": {
+            "$ref": "#/components/schemas/BackendCapabilities"
+          },
+          "bug_boundary": {
+            "$ref": "#/components/schemas/BugBoundary"
+          },
+          "family_catalog": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyCapability"
+            },
+            "title": "Family Catalog",
+            "type": "array"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          },
+          "technologies": {
+            "items": {
+              "$ref": "#/components/schemas/TechnologyHint"
+            },
+            "title": "Technologies",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bug_boundary",
+          "backend_capabilities"
+        ],
+        "title": "TriageResponse",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "XssActiveAction": {
+        "enum": [
+          "STOP",
+          "SEND_CONTEXT_PROBE",
+          "SEND_DIFFERENTIAL_PROBE",
+          "REQUEST_VERIFICATION",
+          "REQUEST_BYPASS"
+        ],
+        "title": "XssActiveAction",
+        "type": "string"
+      },
+      "XssActiveCancelResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ActiveRunState"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "state"
+        ],
+        "title": "XssActiveCancelResponse",
+        "type": "object"
+      },
+      "XssActiveCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "eligible_probe_families": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Eligible Probe Families",
+            "type": "array"
+          },
+          "initial_observation": {
+            "title": "Initial Observation",
+            "type": "string"
+          },
+          "masked_value_preview": {
+            "title": "Masked Value Preview",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "occurrence": {
+            "minimum": 1.0,
+            "title": "Occurrence",
+            "type": "integer"
+          },
+          "original_value_hash": {
+            "title": "Original Value Hash",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidate_id",
+          "source",
+          "name",
+          "occurrence",
+          "masked_value_preview",
+          "original_value_hash",
+          "eligible_probe_families",
+          "initial_observation"
+        ],
+        "title": "XssActiveCandidate",
+        "type": "object"
+      },
+      "XssActiveClassification": {
+        "enum": [
+          "no_active_reflection_signal",
+          "active_reflection_evidence",
+          "harmless_encoded_reflection",
+          "reflected_but_needs_bypass_attempt",
+          "possible_xss_needs_browser_verify",
+          "possible_filter_bypass_needs_browser_verify",
+          "inconclusive"
+        ],
+        "title": "XssActiveClassification",
+        "type": "string"
+      },
+      "XssActiveEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "title": "Context",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "excerpt": {
+            "default": "",
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "match_type": {
+            "title": "Match Type",
+            "type": "string"
+          },
+          "payload_id": {
+            "title": "Payload Id",
+            "type": "string"
+          },
+          "reflection_status": {
+            "title": "Reflection Status",
+            "type": "string"
+          },
+          "render_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Render Url"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "integer"
+          },
+          "response_status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Status Code"
+          },
+          "structural_status": {
+            "title": "Structural Status",
+            "type": "string"
+          },
+          "transformation_status": {
+            "title": "Transformation Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "request_number",
+          "payload_id",
+          "reflection_status",
+          "transformation_status",
+          "structural_status",
+          "context",
+          "match_type"
+        ],
+        "title": "XssActiveEvidence",
+        "type": "object"
+      },
+      "XssActivePlanRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "transaction": {
+            "$ref": "#/components/schemas/HttpTransaction"
+          }
+        },
+        "required": [
+          "transaction"
+        ],
+        "title": "XssActivePlanRequest",
+        "type": "object"
+      },
+      "XssActivePlanResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed_actions": {
+            "items": {
+              "$ref": "#/components/schemas/XssActiveAction"
+            },
+            "title": "Allowed Actions",
+            "type": "array"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/XssActiveCandidate"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "expires_in_seconds": {
+            "title": "Expires In Seconds",
+            "type": "integer"
+          },
+          "payload_catalog": {
+            "items": {
+              "$ref": "#/components/schemas/XssPayloadOption"
+            },
+            "title": "Payload Catalog",
+            "type": "array"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "preview": {
+            "title": "Preview",
+            "type": "string"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "expires_in_seconds",
+          "candidates",
+          "payload_catalog",
+          "allowed_actions",
+          "preview"
+        ],
+        "title": "XssActivePlanResponse",
+        "type": "object"
+      },
+      "XssActiveRunResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_trace": {
+            "items": {
+              "$ref": "#/components/schemas/XssDecisionTraceEntry"
+            },
+            "title": "Decision Trace",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/XssActiveEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "evidence_summary": {
+            "$ref": "#/components/schemas/XssEvidenceSummary"
+          },
+          "model_decisions_total": {
+            "title": "Model Decisions Total",
+            "type": "integer"
+          },
+          "model_decisions_used": {
+            "title": "Model Decisions Used",
+            "type": "integer"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "request_budget_total": {
+            "title": "Request Budget Total",
+            "type": "integer"
+          },
+          "request_budget_used": {
+            "title": "Request Budget Used",
+            "type": "integer"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XssActiveRunResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "selected_candidate": {
+            "$ref": "#/components/schemas/XssActiveCandidate"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/ActiveRunStage"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ActiveRunState"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/XssProbeStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "plan_id",
+          "state",
+          "stage",
+          "request_budget_used",
+          "request_budget_total",
+          "model_decisions_used",
+          "model_decisions_total",
+          "selected_candidate",
+          "evidence_summary"
+        ],
+        "title": "XssActiveRunResponse",
+        "type": "object"
+      },
+      "XssActiveRunResult": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_summary": {
+            "$ref": "#/components/schemas/XssEvidenceSummary"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "final_classification": {
+            "$ref": "#/components/schemas/XssActiveClassification"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "observation_confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Observation Confidence",
+            "type": "number"
+          }
+        },
+        "required": [
+          "final_classification",
+          "observation_confidence",
+          "explanation",
+          "evidence_summary"
+        ],
+        "title": "XssActiveRunResult",
+        "type": "object"
+      },
+      "XssActiveRunStartRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "user_confirmed": {
+            "title": "User Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "plan_id",
+          "candidate_id",
+          "user_confirmed"
+        ],
+        "title": "XssActiveRunStartRequest",
+        "type": "object"
+      },
+      "XssBypassConfirmedBy": {
+        "enum": [
+          "qwen",
+          "fallback",
+          "none"
+        ],
+        "title": "XssBypassConfirmedBy",
+        "type": "string"
+      },
+      "XssBypassRound": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_payload_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Accepted Payload Count",
+            "type": "integer"
+          },
+          "attempt_numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Attempt Numbers",
+            "type": "array"
+          },
+          "executed_payload_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Executed Payload Count",
+            "type": "integer"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "parser_status": {
+            "default": "not_run",
+            "enum": [
+              "not_run",
+              "parsed",
+              "failed"
+            ],
+            "title": "Parser Status",
+            "type": "string"
+          },
+          "proposed_payload_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Proposed Payload Count",
+            "type": "integer"
+          },
+          "raw_qwen_output_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Qwen Output Hash"
+          },
+          "raw_qwen_output_preview": {
+            "default": "",
+            "title": "Raw Qwen Output Preview",
+            "type": "string"
+          },
+          "round_number": {
+            "minimum": 1.0,
+            "title": "Round Number",
+            "type": "integer"
+          },
+          "schema_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Error"
+          }
+        },
+        "required": [
+          "round_number",
+          "goal"
+        ],
+        "title": "XssBypassRound",
+        "type": "object"
+      },
+      "XssBypassRunResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "attack_signals": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserVerificationSignal"
+            },
+            "title": "Attack Signals",
+            "type": "array"
+          },
+          "baseline_signals": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserVerificationSignal"
+            },
+            "title": "Baseline Signals",
+            "type": "array"
+          },
+          "bypass_run_id": {
+            "title": "Bypass Run Id",
+            "type": "string"
+          },
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "confidence": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "confirmed_by": {
+            "$ref": "#/components/schemas/XssBypassConfirmedBy",
+            "default": "none"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserVerificationEvidence"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "payload_attempts": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserPayloadAttempt"
+            },
+            "title": "Payload Attempts",
+            "type": "array"
+          },
+          "qwen_success": {
+            "default": false,
+            "title": "Qwen Success",
+            "type": "boolean"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/XssBypassRound"
+            },
+            "title": "Rounds",
+            "type": "array"
+          },
+          "selected_payload_confirmed": {
+            "default": false,
+            "title": "Selected Payload Confirmed",
+            "type": "boolean"
+          },
+          "selected_payload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Payload Id"
+          },
+          "selected_payload_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Payload Source"
+          },
+          "selected_payload_template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Payload Template"
+          },
+          "source_active_run_id": {
+            "title": "Source Active Run Id",
+            "type": "string"
+          },
+          "source_plan_id": {
+            "title": "Source Plan Id",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/XssBypassRunState"
+          },
+          "status": {
+            "const": "success",
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          },
+          "stopped_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped Reason"
+          },
+          "target_parameter": {
+            "title": "Target Parameter",
+            "type": "string"
+          },
+          "updated_at": {
+            "title": "Updated At",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XssBypassVerdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bypass_run_id",
+          "source_active_run_id",
+          "source_plan_id",
+          "candidate_id",
+          "state",
+          "target_parameter",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "XssBypassRunResponse",
+        "type": "object"
+      },
+      "XssBypassRunStartRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "candidate_id": {
+            "title": "Candidate Id",
+            "type": "string"
+          },
+          "source_active_run_id": {
+            "title": "Source Active Run Id",
+            "type": "string"
+          },
+          "user_confirmed": {
+            "title": "User Confirmed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_active_run_id",
+          "candidate_id",
+          "user_confirmed"
+        ],
+        "title": "XssBypassRunStartRequest",
+        "type": "object"
+      },
+      "XssBypassRunState": {
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed"
+        ],
+        "title": "XssBypassRunState",
+        "type": "string"
+      },
+      "XssBypassVerdict": {
+        "enum": [
+          "confirmed_xss",
+          "ready_for_confirm",
+          "not_confirmed_after_bypass_budget",
+          "payload_rejected_by_policy",
+          "inconclusive"
+        ],
+        "title": "XssBypassVerdict",
+        "type": "string"
+      },
+      "XssDecisionTraceEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "input_evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Input Evidence Ids",
+            "type": "array"
+          },
+          "model_output_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Output Summary"
+          },
+          "policy_result": {
+            "default": "not_required",
+            "enum": [
+              "accepted",
+              "rejected",
+              "not_required"
+            ],
+            "title": "Policy Result",
+            "type": "string"
+          },
+          "proposed_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XssActiveAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed_payload_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposed Payload Id"
+          },
+          "raw_model_output_redacted": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Model Output Redacted"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rejection_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Code"
+          },
+          "source": {
+            "enum": [
+              "rule",
+              "qwen",
+              "policy",
+              "verifier"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "source",
+          "stage",
+          "reason",
+          "created_at"
+        ],
+        "title": "XssDecisionTraceEntry",
+        "type": "object"
+      },
+      "XssEvidenceSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "differential_status": {
+            "default": "not_tested",
+            "title": "Differential Status",
+            "type": "string"
+          },
+          "reflection_status": {
+            "default": "unknown",
+            "title": "Reflection Status",
+            "type": "string"
+          },
+          "structural_status": {
+            "default": "not_tested",
+            "title": "Structural Status",
+            "type": "string"
+          },
+          "transformation_status": {
+            "default": "unknown",
+            "title": "Transformation Status",
+            "type": "string"
+          },
+          "verification_status": {
+            "default": "not_run",
+            "title": "Verification Status",
+            "type": "string"
+          }
+        },
+        "title": "XssEvidenceSummary",
+        "type": "object"
+      },
+      "XssPayloadOption": {
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "payload_id": {
+            "title": "Payload Id",
+            "type": "string"
+          },
+          "purpose": {
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payload_id",
+          "family",
+          "purpose"
+        ],
+        "title": "XssPayloadOption",
+        "type": "object"
+      },
+      "XssProbeStep": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/XssActiveAction"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "limitation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limitation"
+          },
+          "observation": {
+            "title": "Observation",
+            "type": "string"
+          },
+          "payload_family": {
+            "title": "Payload Family",
+            "type": "string"
+          },
+          "payload_id": {
+            "title": "Payload Id",
+            "type": "string"
+          },
+          "request_number": {
+            "title": "Request Number",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "sent",
+              "skipped",
+              "rejected"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_number",
+          "action",
+          "payload_id",
+          "payload_family",
+          "state",
+          "observation"
+        ],
+        "title": "XssProbeStep",
+        "type": "object"
       }
     }
   },
@@ -479,6 +3995,1195 @@
           }
         },
         "summary": "Analyze"
+      }
+    },
+    "/api/v1/authentication/active/plan": {
+      "post": {
+        "operationId": "create_authentication_active_plan_api_v1_authentication_active_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthenticationActivePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationActivePlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Authentication Active Plan"
+      }
+    },
+    "/api/v1/authentication/active/runs": {
+      "post": {
+        "operationId": "start_authentication_active_run_api_v1_authentication_active_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthenticationActiveRunStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationActiveRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Authentication Active Run"
+      }
+    },
+    "/api/v1/authentication/active/runs/{run_id}": {
+      "get": {
+        "operationId": "get_authentication_active_run_api_v1_authentication_active_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationActiveRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Authentication Active Run"
+      }
+    },
+    "/api/v1/authentication/active/runs/{run_id}/confirm": {
+      "post": {
+        "operationId": "confirm_authentication_active_run_api_v1_authentication_active_runs__run_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationActiveConfirmResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Authentication Active Run"
+      }
+    },
+    "/api/v1/authentication/analyze": {
+      "post": {
+        "operationId": "analyze_authentication_api_v1_authentication_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpTransaction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationAnalysisResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Authentication"
+      }
+    },
+    "/api/v1/authentication/retrieve": {
+      "post": {
+        "operationId": "retrieve_authentication_api_v1_authentication_retrieve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpTransaction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthenticationRetrievalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retrieve Authentication"
+      }
+    },
+    "/api/v1/authorization/active/plan": {
+      "post": {
+        "operationId": "create_plan_api_v1_authorization_active_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Plan"
+      }
+    },
+    "/api/v1/authorization/active/runs": {
+      "post": {
+        "operationId": "start_run_api_v1_authorization_active_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizationRunStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Run"
+      }
+    },
+    "/api/v1/authorization/active/runs/{run_id}/confirm": {
+      "post": {
+        "operationId": "confirm_run_api_v1_authorization_active_runs__run_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Run"
+      }
+    },
+    "/api/v1/authorization/analyze": {
+      "post": {
+        "operationId": "analyze_authorization_api_v1_authorization_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpTransaction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizationAnalysisResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Authorization"
+      }
+    },
+    "/api/v1/authorization/retrieve": {
+      "post": {
+        "operationId": "retrieve_authorization_api_v1_authorization_retrieve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpTransaction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retrieve Authorization"
+      }
+    },
+    "/api/v1/ssti/active/plan": {
+      "post": {
+        "operationId": "create_ssti_active_plan_api_v1_ssti_active_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SstiActivePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SstiActivePlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Ssti Active Plan"
+      }
+    },
+    "/api/v1/ssti/active/runs": {
+      "post": {
+        "operationId": "start_ssti_active_run_api_v1_ssti_active_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SstiActiveRunStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SstiActiveRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start Ssti Active Run"
+      }
+    },
+    "/api/v1/ssti/active/runs/{run_id}": {
+      "get": {
+        "operationId": "get_ssti_active_run_api_v1_ssti_active_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SstiActiveRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Ssti Active Run"
+      }
+    },
+    "/api/v1/ssti/active/runs/{run_id}/bypass": {
+      "post": {
+        "operationId": "start_ssti_bypass_api_v1_ssti_active_runs__run_id__bypass_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SstiActiveRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start Ssti Bypass"
+      }
+    },
+    "/api/v1/ssti/active/runs/{run_id}/cancel": {
+      "post": {
+        "operationId": "cancel_ssti_active_run_api_v1_ssti_active_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SstiActiveCancelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Cancel Ssti Active Run"
+      }
+    },
+    "/api/v1/ssti/active/runs/{run_id}/confirm": {
+      "post": {
+        "operationId": "confirm_ssti_active_run_api_v1_ssti_active_runs__run_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserVerificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Confirm Ssti Active Run"
+      }
+    },
+    "/api/v1/ssti/analyze": {
+      "post": {
+        "operationId": "analyze_ssti_api_v1_ssti_analyze_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HttpTransaction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyzeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Analyze Ssti"
+      }
+    },
+    "/api/v1/triage": {
+      "post": {
+        "operationId": "triage_api_v1_triage_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BugTriageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TriageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Triage"
+      }
+    },
+    "/api/v1/xss/active/plan": {
+      "post": {
+        "operationId": "create_xss_active_plan_api_v1_xss_active_plan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/XssActivePlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XssActivePlanResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create Xss Active Plan"
+      }
+    },
+    "/api/v1/xss/active/runs": {
+      "post": {
+        "operationId": "start_xss_active_run_api_v1_xss_active_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/XssActiveRunStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XssActiveRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start Xss Active Run"
+      }
+    },
+    "/api/v1/xss/active/runs/{run_id}": {
+      "get": {
+        "operationId": "get_xss_active_run_api_v1_xss_active_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XssActiveRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Xss Active Run"
+      }
+    },
+    "/api/v1/xss/active/runs/{run_id}/cancel": {
+      "post": {
+        "operationId": "cancel_xss_active_run_api_v1_xss_active_runs__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XssActiveCancelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Cancel Xss Active Run"
+      }
+    },
+    "/api/v1/xss/browser-verifications": {
+      "post": {
+        "operationId": "start_xss_browser_verification_api_v1_xss_browser_verifications_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrowserVerificationStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserVerificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start Xss Browser Verification"
+      }
+    },
+    "/api/v1/xss/browser-verifications/{verification_id}": {
+      "get": {
+        "operationId": "get_xss_browser_verification_api_v1_xss_browser_verifications__verification_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "verification_id",
+            "required": true,
+            "schema": {
+              "title": "Verification Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrowserVerificationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Xss Browser Verification"
+      }
+    },
+    "/api/v1/xss/bypass-runs": {
+      "post": {
+        "operationId": "start_xss_bypass_run_api_v1_xss_bypass_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/XssBypassRunStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XssBypassRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start Xss Bypass Run"
+      }
+    },
+    "/api/v1/xss/bypass-runs/{bypass_run_id}": {
+      "get": {
+        "operationId": "get_xss_bypass_run_api_v1_xss_bypass_runs__bypass_run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bypass_run_id",
+            "required": true,
+            "schema": {
+              "title": "Bypass Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/XssBypassRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get Xss Bypass Run"
       }
     }
   }

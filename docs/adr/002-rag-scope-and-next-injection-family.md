@@ -2,6 +2,14 @@
 
 Date: 2026-10-05. Amended 2026-11-04. Version remains v0.0.
 
+## Amendment 2026-11-18
+
+Authentication Logic and Horizontal IDOR now have implemented corpora, FAISS
+indexes, active plans/runs, confirmation replay and reports. They use separate
+routes and do not pass through `POST /api/v1/analyze`. All raw, extracted,
+research metadata, evaluations and indexes live under `backend/data/`.
+Injection families remain rule/prompt based and do not retrieve these corpora.
+
 ## Current assignment (2026-11-04)
 
 This amendment supersedes the member names in Decision item 3 and the "next family" wording in item 4. Items 1 and 2 stand: an injection family does not use retrieval.

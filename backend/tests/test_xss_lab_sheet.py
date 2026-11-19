@@ -39,7 +39,9 @@ def test_dom_source_excerpt_quotes_the_script_that_reads_search() -> None:
     assert ".attr" in (dom_source_excerpt(jquery, "returnPath") or "")
     stored = "<span id='user-comments'></span><script>\nloadComments('/post/comment')\n</script>"
     assert "loadComments('/post/comment')" in (stored_comment_dom_excerpt(stored) or "")
-    external = "<script src='/resources/js/loadCommentsWithVulnerableEscapeHtml.js'></script>"
+    external = (
+        "<script src='/resources/js/loadCommentsWithVulnerableEscapeHtml.js'></script>"
+    )
     assert "loadComments" in (stored_comment_dom_excerpt(external) or "")
     assert stored_comment_dom_excerpt("<script>var x = 1;</script>") is None
 
@@ -66,9 +68,10 @@ def test_sheet_covers_every_lab_in_the_plan_file() -> None:
     ):
         assert payload in text
         assert any(item.payload == payload for item in LABS)
-    assert '"></select><img src=1 onerror=alert(1)>' == lab_by_id(
-        "dom_select_storeid"
-    ).payload
+    assert (
+        '"></select><img src=1 onerror=alert(1)>'
+        == lab_by_id("dom_select_storeid").payload
+    )
     assert urllib_store_id() in text
 
 
@@ -99,7 +102,9 @@ def test_search_probe_keeps_reflected_labs_apart() -> None:
             f"<h1>0 search results for '{_html_encode(probe)}'</h1>"
             f'<input name="search" value="{probe[:5]}\'">'
         ),
-        "js_string_angle": _script(f"var searchTerms = '{probe.replace('<', '&lt;')}';"),
+        "js_string_angle": _script(
+            f"var searchTerms = '{probe.replace('<', '&lt;')}';"
+        ),
         "js_string_escaped_quote": _script(
             "var searchTerms = '"
             + probe.replace("\\", "\\\\").replace("'", "\\'")
@@ -108,7 +113,9 @@ def test_search_probe_keeps_reflected_labs_apart() -> None:
         "js_string_encoded_break": _script(
             "var searchTerms = '" + _js_then_html(probe) + "';"
         ),
-        "template_literal": _script("var searchTerms = `" + _unicode_escape(probe) + "`;"),
+        "template_literal": _script(
+            "var searchTerms = `" + _unicode_escape(probe) + "`;"
+        ),
     }
     for lab_id, html in cases.items():
         found = match_search_probe(html, probe)
@@ -180,6 +187,8 @@ def test_confirmation_page_points_back_at_the_blog() -> None:
     html = "<a href='/post?postId=3'>Back to the blog</a>"
     assert blog_back_href(html) == "/post?postId=3"
     assert blog_back_href("<a href='/'>Home</a>") is None
+    both = "<a href='/'>Back to Blog</a><a href='/post?postId=3'>Back to blog</a>"
+    assert blog_back_href(both) == "/post?postId=3"
 
 
 def _html_encode(value: str) -> str:

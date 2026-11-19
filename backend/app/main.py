@@ -8,6 +8,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.api.analyze import ErrorDetail, ErrorResponse, router
+from app.api.authentication import router as authentication_router
+from app.api.authentication_active import router as authentication_active_router
+from app.api.authorization import router as authorization_router
+from app.api.authorization_active import router as authorization_active_router
+from app.api.ssti_active import router as ssti_active_router
 from app.api.triage import router as triage_router
 from app.api.xss_active import router as xss_active_router
 from app.api.xss_bypass import router as xss_bypass_router
@@ -32,11 +37,21 @@ from app.parsers.xss_structured_output_parser import (
     XssStructuredOutputParser,
 )
 from app.prompts.xss_prompt_builder import XssPromptBuilder
+from app.rag.auth_analysis_service import AuthenticationAnalysisService
+from app.rag.auth_retrieval import AuthenticationRetrievalService
+from app.rag.authorization_analysis_service import AuthorizationAnalysisService
+from app.rag.authorization_retrieval import AuthorizationRetrievalService
 from app.services.analysis_service import AnalysisError, AnalysisService
 from app.services.analysis_trace import job_id_context, stage_event
+from app.services.authentication_active_service import (
+    AuthenticationActiveError,
+    AuthenticationActiveService,
+)
+from app.services.authorization_active_service import AuthorizationActiveService
 from app.services.bug_boundary_service import BugBoundaryService
 from app.services.error_codes import error_code
 from app.services.http_normalizer import HttpNormalizer
+from app.services.ssti_active_service import SstiActiveError, SstiActiveService
 from app.services.xss_active_service import XssActiveError, XssActiveService
 from app.services.xss_analysis_input_builder import XssAnalysisInputBuilder
 from app.services.xss_browser_verification_service import (
@@ -58,6 +73,12 @@ def completion_stage(request: Request) -> str:
         return "xss_browser_verification_complete"
     if request.url.path.startswith("/api/v1/xss/bypass-runs"):
         return "xss_bypass_complete"
+    if request.url.path.startswith("/api/v1/ssti/active"):
+        return "ssti_active_complete"
+    if request.url.path.startswith("/api/v1/authentication/active"):
+        return "authentication_active_complete"
+    if request.url.path.startswith("/api/v1/authentication/"):
+        return "authentication_retrieve_complete"
     return "analysis_complete"
 
 
@@ -99,6 +120,13 @@ def create_app(
     xss_active_service: XssActiveService | None = None,
     xss_browser_verification_service: XssBrowserVerificationService | None = None,
     xss_bypass_service: XssBypassService | None = None,
+    ssti_active_service: SstiActiveService | None = None,
+    auth_retrieval_service: AuthenticationRetrievalService | None = None,
+    auth_analysis_service: AuthenticationAnalysisService | None = None,
+    authentication_active_service: AuthenticationActiveService | None = None,
+    authorization_retrieval_service: AuthorizationRetrievalService | None = None,
+    authorization_analysis_service: AuthorizationAnalysisService | None = None,
+    authorization_active_service: AuthorizationActiveService | None = None,
 ) -> FastAPI:
     """Composition root: swap the analyzer here without changing the router."""
     application = FastAPI(title="Infinite Monkey Backend", version="0.0")
@@ -109,6 +137,7 @@ def create_app(
         configured_mode = "unknown"
     application.state.analysis_service = AnalysisService(analyzer)
     application.state.triage_service = BugBoundaryService()
+
     def llm_factory():
         return OllamaClient(OllamaConfig.from_env(), response_schema=None)
 
@@ -127,11 +156,50 @@ def create_app(
         application.state.xss_active_service,
         llm_client_factory=llm_factory,
     )
+    application.state.xss_browser_verification_service.bypass_service = (
+        application.state.xss_bypass_service
+    )
+    application.state.llm_client_factory = llm_factory
+    application.state.ssti_active_service = ssti_active_service or SstiActiveService(
+        llm_client_factory=llm_factory,
+    )
+    application.state.auth_retrieval = (
+        auth_retrieval_service or AuthenticationRetrievalService()
+    )
+    application.state.auth_analysis = auth_analysis_service or (
+        AuthenticationAnalysisService(application.state.auth_retrieval)
+    )
+    application.state.authentication_active_service = (
+        authentication_active_service
+        or AuthenticationActiveService(
+            retrieval=application.state.auth_retrieval,
+            llm_client_factory=llm_factory,
+        )
+    )
     application.state.analyzer_mode = configured_mode
     application.include_router(router)
     application.include_router(triage_router)
     application.include_router(xss_active_router)
     application.include_router(xss_bypass_router)
+    application.include_router(ssti_active_router)
+    application.state.authorization_retrieval = (
+        authorization_retrieval_service or AuthorizationRetrievalService()
+    )
+    application.state.authorization_analysis = (
+        authorization_analysis_service
+        or AuthorizationAnalysisService(application.state.authorization_retrieval)
+    )
+    application.state.authorization_active_service = (
+        authorization_active_service
+        or AuthorizationActiveService(
+            retrieval=application.state.authorization_retrieval,
+            llm_client_factory=llm_factory,
+        )
+    )
+    application.include_router(authentication_router)
+    application.include_router(authentication_active_router)
+    application.include_router(authorization_router)
+    application.include_router(authorization_active_router)
 
     @application.middleware("http")
     async def analysis_trace(request: Request, call_next):
@@ -140,6 +208,9 @@ def create_app(
             and not request.url.path.startswith("/api/v1/xss/active")
             and not request.url.path.startswith("/api/v1/xss/browser-verifications")
             and not request.url.path.startswith("/api/v1/xss/bypass-runs")
+            and not request.url.path.startswith("/api/v1/ssti/")
+            and not request.url.path.startswith("/api/v1/authentication/")
+            and not request.url.path.startswith("/api/v1/authorization/")
         ):
             return await call_next(request)
         candidate = request.headers.get("X-Infinite-Monkey-Job-Id")
@@ -194,6 +265,44 @@ def create_app(
             error_code=code,
         )
         return error_response(500, code, "Analysis could not complete.")
+
+    @application.exception_handler(SstiActiveError)
+    async def ssti_active_failed(
+        request: Request, exc: SstiActiveError
+    ) -> JSONResponse:
+        logger.error("ssti_active_failed error_code=%s", exc.code)
+        stage_event(
+            completion_stage(request),
+            "failed",
+            request.state.analysis_started,
+            error_code=exc.code,
+        )
+        return JSONResponse(
+            status_code=500,
+            content={
+                "status": "error",
+                "error": {"code": exc.code, "message": str(exc)},
+            },
+        )
+
+    @application.exception_handler(AuthenticationActiveError)
+    async def authentication_active_failed(
+        request: Request, exc: AuthenticationActiveError
+    ) -> JSONResponse:
+        logger.error("authentication_active_failed error_code=%s", exc.code)
+        stage_event(
+            completion_stage(request),
+            "failed",
+            request.state.analysis_started,
+            error_code=exc.code,
+        )
+        return JSONResponse(
+            status_code=422,
+            content={
+                "status": "error",
+                "error": {"code": exc.code, "message": str(exc)},
+            },
+        )
 
     @application.exception_handler(XssActiveError)
     async def xss_active_failed(request: Request, exc: XssActiveError) -> JSONResponse:

@@ -27,9 +27,17 @@ from app.services.response_form_inputs import (
     parse_response_forms,
     reflection_candidates,
 )
-from app.services.xss_lab_sheet import dom_sink_parameters, dom_source_excerpt
 from app.services.xss_context_finding_mapper import XssContextFindingMapper
 from app.services.xss_context_input_builder import XssContextInputBuilder
+from app.services.xss_hidden_parameter import (
+    dom_script_finding,
+    hidden_parameter_finding,
+)
+from app.services.xss_lab_sheet import (
+    dom_sink_parameters,
+    dom_source_excerpt,
+    hidden_added_parameter,
+)
 
 _PRIORITY = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
 _LOCATION_RANK = {"QUERY": 0, "FORM": 1, "JSON": 2, "PATH": 3}
@@ -57,7 +65,10 @@ def _passive_review_candidate(
         return False
     if candidate.input.location not in {"QUERY", "FORM", "JSON"}:
         return False
-    if correlation.reflection_status != "OBSERVED_REFLECTION" or not correlation.occurrences:
+    if (
+        correlation.reflection_status != "OBSERVED_REFLECTION"
+        or not correlation.occurrences
+    ):
         return False
     if any(item.significance == "MEANINGFUL" for item in correlation.occurrences):
         return False
@@ -115,9 +126,23 @@ def _passive_reflection_finding(
     )
 
 
+def _hidden_parameter_finding(
+    transaction: HttpTransaction, observation
+) -> Finding | None:
+    """Name a query parameter that exists only in the response script."""
+    html = transaction.response.body if transaction.response else ""
+    request_names = {
+        item.name
+        for item in observation.request.inputs
+        if item.location in {"QUERY", "FORM"}
+    }
+    return hidden_parameter_finding(html or "", request_names)
+
+
 def _dom_url_review(transaction: HttpTransaction, observation) -> Finding | None:
     """Report a URL parameter the page script reads and writes in the browser."""
     html = transaction.response.body if transaction.response else ""
+    hidden = hidden_added_parameter(html or "")
     names: list[str] = []
     for item in observation.request.inputs:
         if item.location not in {"QUERY", "FORM"}:
@@ -128,6 +153,8 @@ def _dom_url_review(transaction: HttpTransaction, observation) -> Finding | None
         if name not in names:
             names.append(name)
     for name in names:
+        if hidden is not None and name == hidden.parameter:
+            continue
         excerpt = dom_source_excerpt(html or "", name)
         if not excerpt:
             continue
@@ -176,9 +203,10 @@ def _response_form_review(transaction: HttpTransaction, observation) -> Finding 
     if not chosen:
         return None
     field = chosen[0]
-    tags = ", ".join(
-        tag for tag in field.tags if tag != "USER_CONTROLLED"
-    ) or "text control"
+    tags = (
+        ", ".join(tag for tag in field.tags if tag != "USER_CONTROLLED")
+        or "text control"
+    )
     excerpt = field.excerpt.strip() or f'<{field.control} name="{field.name}">'
     return Finding(
         weakness="Response Form Input May Reflect",
@@ -385,7 +413,22 @@ class LLMContextAnalyzer(Analyzer):
                 raise
             stage_event("grounding", "success", parse_started)
             findings.append(self.finding_mapper.map(result, packet))
-        if not eligible:
+        hidden = _hidden_parameter_finding(transaction, observation)
+        script = None
+        if hidden is None:
+            script = dom_script_finding(
+                transaction.response.body or "" if transaction.response else "",
+                [
+                    (item.name, item.value or "")
+                    for item in observation.request.inputs
+                    if item.location in {"QUERY", "FORM"}
+                ],
+            )
+        if hidden is not None:
+            findings.insert(0, hidden)
+        elif script is not None:
+            findings.insert(0, script)
+        if not eligible and hidden is None and script is None:
             review = _dom_url_review(transaction, observation) or _response_form_review(
                 transaction, observation
             )

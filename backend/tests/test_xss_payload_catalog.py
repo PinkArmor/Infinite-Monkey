@@ -196,9 +196,7 @@ def test_next_attempt_treats_raw_string_outcomes_as_encoded_reflection():
 
 def test_next_attempt_returns_none_when_plan_is_exhausted():
     plan = catalog().plan_run(["HTML_TEXT"], TOKEN)
-    history = [
-        AttemptResult(attempt, AttemptOutcome.NOT_REFLECTED) for attempt in plan
-    ]
+    history = [AttemptResult(attempt, AttemptOutcome.NOT_REFLECTED) for attempt in plan]
     assert next_attempt(plan, history) is None
 
 

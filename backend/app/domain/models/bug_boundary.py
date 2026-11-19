@@ -43,6 +43,8 @@ class BoundaryActions(BaseModel):
 class BackendCapabilities(BaseModel):
     analyzer_mode: Literal["rule", "mock", "llm", "llm_context", "unknown"]
     xss_analysis_supported: bool = True
+    authentication_analysis_supported: bool = True
+    authorization_analysis_supported: bool = True
 
 
 class FamilyCapability(BaseModel):
@@ -55,6 +57,9 @@ class BugBoundary(BaseModel):
     review_hints: list[ReviewHint] = Field(default_factory=list)
     evidence: list[BoundaryEvidence] = Field(default_factory=list)
     actions: BoundaryActions
+    suggested_family: (
+        Literal["xss", "ssti", "authentication_logic", "authorization_logic"] | None
+    ) = None
 
 
 class TriageResponse(BaseModel):

@@ -26,6 +26,11 @@ public final class AnalysisTableModel extends AbstractTableModel {
             || status == model.AnalysisStatus.BROWSER_VERIFY_FAILED
             || status == model.AnalysisStatus.BYPASS_COMPLETED
             || status == model.AnalysisStatus.BYPASS_FAILED
+            || status == model.AnalysisStatus.AUTHENTICATION_COMPLETED
+            || status == model.AnalysisStatus.AUTHENTICATION_FAILED
+            || status == model.AnalysisStatus.AUTHENTICATION_ACTIVE_COMPLETED
+            || status == model.AnalysisStatus.AUTHENTICATION_ACTIVE_FAILED
+            || status == model.AnalysisStatus.AUTHENTICATION_CONFIRMED
             || status == model.AnalysisStatus.WAITING_CONFIRMATION) {
           evicted = jobs.get(i).id();
           jobs.remove(i);
@@ -121,8 +126,42 @@ public final class AnalysisTableModel extends AbstractTableModel {
             case BYPASS_RUNNING -> "Bypass Running";
             case BYPASS_COMPLETED -> "Bypass Completed";
             case BYPASS_FAILED -> "Bypass Failed";
+            case AUTHENTICATION_ANALYZING -> "Authentication Analyzing";
+            case AUTHENTICATION_COMPLETED -> "Authentication Completed";
+            case AUTHENTICATION_FAILED -> "Authentication Failed";
+            case AUTHENTICATION_ACTIVE_PLANNING -> "Authentication Active Planning";
+            case AUTHENTICATION_ACTIVE_READY -> "Authentication Active Ready";
+            case AUTHENTICATION_ACTIVE_RUNNING -> "Authentication Active Running";
+            case AUTHENTICATION_ACTIVE_COMPLETED -> "Authentication Active Completed";
+            case AUTHENTICATION_ACTIVE_FAILED -> "Authentication Active Failed";
+            case AUTHENTICATION_CONFIRMED -> "Authentication Confirmed";
+            case AUTHORIZATION_ANALYZING -> "Authorization Analyzing";
+            case AUTHORIZATION_COMPLETED -> "Authorization Completed";
+            case AUTHORIZATION_FAILED -> "Authorization Failed";
+            case AUTHORIZATION_ACTIVE_PLANNING -> "Authorization Active Planning";
+            case AUTHORIZATION_ACTIVE_READY -> "Authorization Active Ready";
+            case AUTHORIZATION_ACTIVE_RUNNING -> "Authorization Active Running";
+            case AUTHORIZATION_ACTIVE_COMPLETED -> "Authorization Active Completed";
+            case AUTHORIZATION_ACTIVE_FAILED -> "Authorization Active Failed";
+            case AUTHORIZATION_CONFIRMED -> "Authorization Confirmed";
           };
-      case 3 -> job.result() == null ? "-" : Integer.toString(job.result().findings().size());
+      case 3 -> {
+        if (job.authorizationResult() != null
+            && job.authenticationResult() == null
+            && job.result() == null) {
+          var hypotheses = job.authorizationResult().hypotheses();
+          yield hypotheses == null || hypotheses.isEmpty()
+              ? "info"
+              : Integer.toString(hypotheses.size());
+        }
+        if (job.authenticationResult() != null && job.result() == null) {
+          var hypotheses = job.authenticationResult().hypotheses();
+          yield hypotheses == null || hypotheses.isEmpty()
+              ? "info"
+              : Integer.toString(hypotheses.size());
+        }
+        yield job.result() == null ? "-" : Integer.toString(job.result().findings().size());
+      }
       default -> throw new IndexOutOfBoundsException(column);
     };
   }

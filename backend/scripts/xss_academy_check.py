@@ -88,9 +88,7 @@ def run_checks(
 ) -> list[CheckResult]:
     results: list[CheckResult] = []
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(
-            channel="chrome", headless=not headed
-        )
+        browser = playwright.chromium.launch(channel="chrome", headless=not headed)
         context = browser.new_context()
         context.add_init_script("window.print = function () { alert('print'); };")
         page = context.new_page()
@@ -240,7 +238,9 @@ def _comment_probe(page, origin: str) -> str | None:
     )
 
 
-def _submit_comment(page, origin: str, post_url: str, *, comment: str, website: str) -> str:
+def _submit_comment(
+    page, origin: str, post_url: str, *, comment: str, website: str
+) -> str:
     """POST the comment form from the raw page, then open the post that renders it."""
     body = _goto(page, post_url)
     csrf = _hidden(body, "csrf")

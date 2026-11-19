@@ -31,10 +31,10 @@ if "cursor-sandbox-cache" in os.environ.get("PLAYWRIGHT_BROWSERS_PATH", ""):
         Path.home() / "AppData" / "Local" / "ms-playwright"
     )
 
+import xss_academy_check as academy
 from fastapi.testclient import TestClient
 from playwright.sync_api import sync_playwright
 
-import xss_academy_check as academy
 from app.main import create_app
 from app.services.xss_lab_sheet import LABS, lab_by_id
 
@@ -61,7 +61,12 @@ def main() -> int:
     results = []
     for lab, transaction, error in captured:
         if error:
-            row = {"lab_id": lab.lab_id, "stage": "capture", "ok": False, "detail": error}
+            row = {
+                "lab_id": lab.lab_id,
+                "stage": "capture",
+                "ok": False,
+                "detail": error,
+            }
         else:
             row = press_buttons(client, lab, transaction)
         results.append(row)

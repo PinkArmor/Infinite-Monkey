@@ -2,11 +2,20 @@
 
 Current version: **v0.0**. Chỉ bump version cho milestone lớn; thay đổi nhỏ giữ v0.0.
 
+## Trạng thái triển khai hiện tại
+
+Extension hiện hỗ trợ bốn luồng do người dùng chọn: XSS, SSTI, Authentication
+Logic và Horizontal IDOR. XSS/SSTI đi theo rule, prompt và active verification;
+Authentication/Authorization có corpus FAISS riêng, Qwen chọn hypothesis hoặc
+biến thể trong allowlist, backend gửi request bounded và confirmation replay.
+Lab local dùng gateway `127.0.0.1:9010`, lab Authorization dùng
+`127.0.0.1:9020`, backend dùng `127.0.0.1:8000`.
+
 **Bàn giao team:** [team_handoff.md](docs/team_handoff.md). Contract v0.0 được freeze tại
 [api_contract_v0.0.md](docs/api_contract_v0.0.md), có OpenAPI snapshot và test chống drift.
 
 **Trạng thái AI:** runtime hỗ trợ `rule|mock|llm|llm_context|family`; mặc định vẫn là
-`rule`. Mode `family` có trên `main` đã publish và chạy năm họ của Đặng Đức Tài. Dialog Burp chưa chọn được các họ đó. Mode `llm_context` thử nghiệm đã nối Burp → FastAPI → Qwen local → Finding,
+`rule`. Mode `family` chạy các họ passive của Đặng Đức Tài. Dialog Burp chọn trực tiếp XSS, SSTI, Authentication Logic và Horizontal IDOR; ba họ logic/RAG dùng route riêng thay vì ép provider-specific output vào `/api/v1/analyze`. Mode `llm_context` đã nối Burp → FastAPI → Qwen local → Finding,
 nhưng literal reflection còn có false positive và chưa đo độ chính xác XSS.
 LLM-02 planner V1 đã có trong backend/eval để chọn test hypothesis có cấu trúc từ
 evidence LLM-01 đã ground; nó chưa chạy trong `/api/v1/analyze` hoặc Burp UI.
@@ -20,7 +29,7 @@ thành và kết quả recheck từng bước ở máy local; không publish lê
 
 Phân công nằm ở [team rules](INFINITE_MONKEY_RULES.md). Injection dùng rule và prompt để hướng LLM. Authentication và Broken Access Control dùng RAG với LLM để tăng true positive. `RAGAnalyzer` vẫn là skeleton `NotImplementedError` và không gắn vào `/api/v1/analyze`. Mode mặc định `rule` không cần model hay API key. Quyết định: [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md).
 
-Chọn đúng một request trong Proxy → HTTP History, hoặc right-click trong Request/Response viewer của item đó → **Send to Infinite Monkey** → `/api/v1/triage` → xem Bug Boundary → bấm **Run Security Test...** và chọn XSS → `/api/v1/analyze` → kết quả trong tab **Infinite Monkey**. Nếu triage không gợi ý mạnh XSS, cần xác nhận chạy thủ công. Không tự phân tích traffic và không gửi hàng loạt khi multi-select.
+Chọn đúng một request trong Proxy → HTTP History, hoặc right-click trong Request/Response viewer của item đó → **Send to Infinite Monkey** → `/api/v1/triage` → xem Security Test Planner → bấm **Run Security Test...** và chọn XSS, SSTI, Authentication Logic hoặc Horizontal IDOR. XSS đi `/api/v1/analyze`; SSTI và hai họ RAG dùng active route riêng. Không tự phân tích traffic và không gửi hàng loạt khi multi-select.
 
 Backend mặc định dùng RuleAnalyzer (5 rule baseline); có thể chọn MockAnalyzer qua ANALYZER_MODE=mock. Menu chỉ enqueue; extraction/network chạy worker, UI cập nhật EDT. Bảng job hiển thị Method / URL / Status / Findings. Mỗi lần gửi có ID riêng: Queued → Triage Running → Waiting Confirmation → XSS Analyzing → Completed, hoặc trạng thái lỗi riêng của triage/XSS để Retry. Chọn job để xem Request, Response, Technology, Bug Boundary và kết quả XSS. `Clear` xóa job đang chọn khỏi bảng và hủy task Java của job đó; chuột phải vào dòng rồi chọn `Delete selected` cũng làm vậy. `Clear History` hỏi xác nhận rồi xóa mọi job trong bộ nhớ và hủy các task tương ứng. Request chưa có response vẫn được triage nhưng nút chạy test bị tắt; `/analyze` vẫn yêu cầu response. Completed với 0 finding vẫn hợp lệ. Chi tiết contract: [Bug Boundary](docs/bug_boundary.md).
 
@@ -41,10 +50,11 @@ backend/
     services/analysis_service.py
     services/http_normalizer.py    # query/form/JSON/cookie/header/path
     features/                      # literal reflection + lexical context
-    infrastructure/analyzers/      # rule, mock, llm, llm_context; RAGAnalyzer là placeholder
+    infrastructure/analyzers/      # rule, mock, llm, llm_context, family
     infrastructure/llm/            # Ollama adapter hiện có
-    rag/                           # RAG password-based và session, không dùng cho Injection
-    api/authentication.py          # /api/v1/authentication/retrieve và /analyze
+    rag/                           # RAG riêng cho Authentication và Authorization
+    api/authentication.py          # retrieve/analyze + active Authentication
+    api/authorization.py           # retrieve/analyze + active Horizontal IDOR
     observation/                    # request/response observation
     classification/                 # input semantics + bug candidates
     correlation/                    # response reflection + context
@@ -52,6 +62,12 @@ backend/
     parsers/                        # strict JSON/schema/source grounding
   tests/
   requirements.txt
+  data/
+    knowledge/                     # LOGIC-* corpus của hai họ RAG
+    indexes/                       # FAISS index sinh từ knowledge
+    research/                      # raw/extracted/sources/audit
+    evaluations/                   # Recall@K
+  labs/                            # Authentication, Authorization, XSS, SSTI
 burp-extension/
   src/main/java/
     extension/BurpExtension.java   # wiring + context menu + unload
@@ -167,7 +183,7 @@ Test này dùng Java `AiHttpClient` thật và cùng fixture với Python tests,
 4. Dùng browser của Burp, Intercept off, truy cập `http://127.0.0.1:9000/transaction.json`. Chỉ duyệt web phải **không** tạo finding hay gọi backend.
 5. Vào **Proxy → HTTP History**, chọn dòng vừa có response → right-click → **Send to Infinite Monkey** (có thể nằm trong submenu Extensions tùy Burp).
 6. Mở tab **Infinite Monkey**: thấy job chuyển Queued → Triage Running → Waiting Confirmation. Chọn job, mở **Bug Boundary** để xem review hints và backend analyzer mode. Chưa có `/analyze` call ở bước này.
-7. Bấm **Run Security Test...**, chọn XSS trong **Choose a Security Test** rồi bấm **Run Selected Test**. Các family chưa hỗ trợ chỉ hiển thị trạng thái và không thể chọn. Nếu Bug Boundary không gợi ý mạnh XSS, xác nhận chạy thủ công. Job chuyển XSS Analyzing → Completed; chọn finding để xem evidence. Nếu lỗi, dùng Retry XSS trên cùng job.
+7. Bấm **Run Security Test...**, chọn XSS, SSTI, Authentication Logic hoặc Horizontal IDOR rồi bấm **Run Selected Test**. XSS/SSTI dùng active flow injection; Authentication/Authorization chuyển sang RAG + active plan/run/confirm. Với job lỗi, dùng nút Retry tương ứng trên planner.
 8. Chọn nhiều dòng HTTP History rồi mở context menu: Infinite Monkey không gửi hàng loạt; phải chọn đúng một item. Tắt backend rồi gửi một item: Triage Failed; bật lại backend và bấm Retry Triage. UI vẫn phản hồi.
 9. Dòng chưa có response vẫn triage được nhưng không bật nút XSS. Body quá giới hạn chuyển Triage Failed. Queue đầy báo rejected. Unload đóng worker/client và ngăn UI update tiếp.
 
@@ -251,6 +267,6 @@ Job Failed hiển thị nguyên nhân trong detail. Kết quả rỗng vẫn Com
 
 `FAMILY_REVIEW=llm` thêm một lần gọi Ollama với schema `{"findings": [...]}` khi transaction liên quan. `FamilyAnalyzer` có chỗ nhận `Retriever`, và `main.py` chưa truyền retriever. `rag_topic` của SQL và NoSQL không được dùng để thêm corpus. MFA, password reset và vertical gắn retrieval ở đối số retriever đó, với note và index riêng, không ghi vào `backend/data/knowledge/authentication/`.
 
-Dialog **Run Security Test** vẫn chỉ bật XSS. Nhãn `planned` nghĩa là analyzer có ở mode `family` nhưng Burp chưa chạy được. Đề xuất `?family=` và phân tích nhiều request nằm ở [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md) và chưa được làm.
+Dialog **Run Security Test** bật XSS, SSTI, Authentication Logic và Horizontal IDOR. `?family=` và phân tích nhiều request vẫn là proposal ở [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md).
 
 Test Java ↔ backend thật mặc định kỳ vọng rule mode. Nếu chạy mock, thêm `"-Dbackend.mode=mock"` bên cạnh `"-Dbackend.integration=true"`.

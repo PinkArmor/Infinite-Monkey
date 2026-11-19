@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Authentication Lab</title>
+  <style>
+    :root {
+      --bg: #14120f;
+      --panel: #211c17;
+      --ink: #f6f1e7;
+      --muted: #b3a696;
+      --line: #3d342b;
+      --secure: #8fbf9f;
+      --secure-dim: #1c2b24;
+      --vulnerable: #e2a15a;
+      --vulnerable-dim: #2e2418;
+      --chip: #2a241c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(720px 280px at 8% -8%, #3a3126 0%, transparent 62%),
+        var(--bg);
+      font-family: "Segoe UI", sans-serif;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px 20px;
+      padding: 22px 24px 0;
+    }
+    .kicker {
+      margin: 0 0 4px;
+      color: var(--vulnerable);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    h1 {
+      margin: 0;
+      font-family: Palatino, "Palatino Linotype", Georgia, serif;
+      font-weight: 500;
+      font-size: 32px;
+      letter-spacing: -0.03em;
+    }
+    .mode {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--chip);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .mode strong { color: var(--ink); font-weight: 600; }
+    .lede {
+      margin: 10px 24px 0;
+      max-width: 720px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 16px 24px 0;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .picker button {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      padding: 8px 12px;
+      color: var(--ink);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .picker button em {
+      color: var(--muted);
+      font-style: normal;
+      font-size: 12px;
+    }
+    .picker button strong { font-weight: 600; font-size: 14px; }
+    .picker button:hover { background: var(--panel); border-color: #6b5a46; }
+    .picker button.active {
+      background: #3a3126;
+      border-color: var(--vulnerable);
+    }
+    section { padding: 18px 24px 40px; }
+    .empty {
+      margin: 8px 0 0;
+      color: var(--muted);
+    }
+    .title {
+      margin: 0;
+      font-family: Palatino, Georgia, serif;
+      font-weight: 500;
+      font-size: 28px;
+    }
+    .columns {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-top: 16px;
+    }
+    article {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px 14px 6px;
+      min-width: 0;
+    }
+    article.secure { box-shadow: inset 3px 0 0 var(--secure); }
+    article.vulnerable { box-shadow: inset 3px 0 0 var(--vulnerable); }
+    article h2 {
+      margin: 0 0 4px;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    article.secure h2 { color: var(--secure); }
+    article.vulnerable h2 { color: var(--vulnerable); }
+    .step { border-top: 1px solid var(--line); padding: 12px 0; }
+    .step:first-of-type { border-top: 0; }
+    .req {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 13px;
+    }
+    .status {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--secure-dim);
+      color: var(--secure);
+      font-weight: 700;
+    }
+    .status.warn {
+      background: var(--vulnerable-dim);
+      color: var(--vulnerable);
+    }
+    .block { margin: 8px 0 0; }
+    .block.warn pre { background: var(--vulnerable-dim); border-radius: 8px; }
+    .block span {
+      display: block;
+      margin-bottom: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: #efe6d6;
+    }
+    .note { margin: 4px 0 12px; color: var(--muted); font-size: 13px; }
+    .tools { display: flex; gap: 8px; margin-top: 14px; }
+    .tools button {
+      border: 1px solid var(--line);
+      background: var(--chip);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 8px 14px;
+      cursor: pointer;
+    }
+    @media (max-width: 820px) {
+      .columns { grid-template-columns: 1fr; }
+      h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <p class="kicker">Local HTTP lab</p>
+      <h1>Authentication Lab</h1>
+    </div>
+    <div class="mode">Lab <strong>Vulnerable</strong></div>
+  </header>
+  <p class="lede">Ten scenarios on the vulnerable lab. The shop is at <a href="/shop">/shop</a>. Accounts: alice, bob, pinkarmor, pinkarmor.ops, pinkarmor.shop, password Password123. empty-secret has an empty password. Comparison labs: <a href="/python/login">Python</a>, <a href="/php/login">PHP</a>, <a href="/node/login">Node</a>, <a href="/java/login">Java</a>, <a href="/go/login">Go</a>, <a href="/dotnet/login">C#</a>, <a href="/ruby/login">Ruby</a>.</p>
+  <div class="picker" id="list"></div>
+  <section id="detail"><p class="empty">Choose a scenario. The result appears here.</p></section>
+  <script>
+    const list = document.querySelector("#list");
+    const detail = document.querySelector("#detail");
+
+    fetch("/lab/meta").then((response) => response.json()).then((meta) => {
+      meta.scenarios.forEach((item, index) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        const number = String(index + 1).padStart(2, "0");
+        button.innerHTML = `<em>${number}</em><strong>${item.title}</strong>`;
+        button.addEventListener("click", () => choose(item.id, button));
+        list.appendChild(button);
+      });
+    });
+
+    function choose(id, button) {
+      document.querySelectorAll(".picker button").forEach((node) => node.classList.remove("active"));
+      button.classList.add("active");
+      detail.innerHTML = "<p class='empty'>Running…</p>";
+      fetch("/lab/run", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ scenario_id: id }),
+      }).then((response) => response.json()).then(render);
+    }
+
+    function render(data) {
+      detail.innerHTML = `
+        <h2 class="title">${escapeText(data.title)}</h2>
+        <p class="lede" style="margin:8px 0 0;padding:0;">${escapeText(data.summary)}</p>
+        <p class="note">Mechanism ${escapeText(data.mechanism)}. Observe ${escapeText((data.what_to_observe || []).join(", "))}.</p>
+        <p class="note">${escapeText(data.expectation)}</p>
+        <div class="columns">
+          ${column("vulnerable", "Result", data.result)}
+        </div>
+        <div class="tools"><button id="reset" type="button">Reset listening lab</button></div>`;
+      document.querySelector("#reset").addEventListener("click", async () => {
+        const button = document.querySelector("#reset");
+        await fetch("/lab/reset", { method: "POST" });
+        button.textContent = "Lab reset";
+      });
+    }
+
+    function column(kind, label, result) {
+      const steps = result.steps.map((step) => {
+        const cookie = cookieReport(step);
+        const warn = step.status >= 400 ? " warn" : "";
+        const headers = Object.entries(step.request_headers)
+          .map(([key, value]) => `${key}: ${value}`)
+          .join("\n");
+        return `<div class="step">
+          <div class="req">${escapeText(step.method)} ${escapeText(step.path)}<span class="status${warn}">${step.status}</span></div>
+          ${block("Request headers", headers)}
+          ${block("Request body", step.request_body)}
+          ${block("Response", step.response_body)}
+          ${block("Set-Cookie", cookie.text, false)}
+        </div>`;
+      }).join("");
+      const password = result.alice_password
+        ? `<p class="note">Stored password for alice: ${escapeText(result.alice_password)}</p>`
+        : "";
+      return `<article class="${kind}"><h2>${label}</h2>${steps}${password}</article>`;
+    }
+
+    function cookieReport(step) {
+      const header = (step.response_headers && step.response_headers["set-cookie"]) || "";
+      const requestCookie = (step.request_headers && step.request_headers.cookie) || "";
+      if (!header) return { text: "Set-Cookie absent", key: "absent" };
+      const issued = header.split(";")[0].trim();
+      const kept = requestCookie !== "" && requestCookie === issued;
+      const secure = /(^|;\s*)secure(\s*(;|$))/i.test(header);
+      const httpOnly = /httponly/i.test(header);
+      const sameSite = ((header.match(/samesite=([^;]+)/i) || [])[1] || "absent").trim();
+      const text = [
+        header,
+        "Secure: " + (secure ? "yes" : "no"),
+        "HttpOnly: " + (httpOnly ? "yes" : "no"),
+        "SameSite: " + sameSite,
+        "session id " + (kept ? "kept" : "rotated"),
+      ].join("\n");
+      const key = ["present", secure, httpOnly, sameSite, kept ? "kept" : "rotated"].join("|");
+      return { text, key };
+    }
+
+    function block(label, value, warn) {
+      if (!value) return "";
+      const mark = warn ? " warn" : "";
+      return `<div class="block${mark}"><span>${label}</span><pre>${escapeText(value)}</pre></div>`;
+    }
+
+    function escapeText(value) {
+      return String(value).replace(/[&<>]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[char]));
+    }
+  </script>
+</body>
+</html>

@@ -66,9 +66,7 @@ def _variants(value: str) -> tuple[tuple[str, str], ...]:
     return tuple(result)
 
 
-def script_block_at(
-    html: str, start: int, end: int, limit: int = 800
-) -> str | None:
+def script_block_at(html: str, start: int, end: int, limit: int = 800) -> str | None:
     """Return the script element that contains this response offset."""
     if not html or start < 0 or end < start:
         return None
@@ -80,6 +78,51 @@ def script_block_at(
             pivot = max(0, start - match.start())
             left = max(0, pivot - limit // 2)
             return block[left : left + limit]
+    return None
+
+
+_SINK_NAMES = (
+    ("document.write", re.compile(r"document\.write", re.IGNORECASE)),
+    ("innerHTML", re.compile(r"\.innerHTML", re.IGNORECASE)),
+    ("outerHTML", re.compile(r"\.outerHTML", re.IGNORECASE)),
+    ("eval", re.compile(r"\beval\s*\(", re.IGNORECASE)),
+    ("attr", re.compile(r"\.attr\s*\(", re.IGNORECASE)),
+)
+_FOLLOWING_ELEMENT = re.compile(
+    r"(?is)\s*<(section|div|p|a|h1|form|header)\b[^>]*>.*?</\1>"
+)
+
+
+def sink_name(text: str) -> str | None:
+    """Name the browser sink in this snippet, when one is visible."""
+    for name, pattern in _SINK_NAMES:
+        if pattern.search(text or ""):
+            return name
+    return None
+
+
+def shown_script(html: str, start: int, end: int) -> str | None:
+    """Return the script that holds this offset, plus the next element.
+
+    The short reflection window cuts sinks such as document.write mid-token.
+    The displayed evidence keeps the whole script and the markup after it.
+    """
+    if not html or start < 0 or end < start:
+        return None
+    for match in _SCRIPT_BLOCK.finditer(html):
+        if match.start() <= start and end <= match.end():
+            stop = match.end()
+            following = _FOLLOWING_ELEMENT.match(html, stop)
+            if following is None:
+                following = _FOLLOWING_ELEMENT.search(html, stop)
+                if following is not None and following.start() - stop > 80:
+                    following = None
+            if following is not None:
+                stop = following.end()
+            piece = html[match.start() : stop].strip()
+            if len(piece) <= 1800:
+                return piece
+            return script_block_at(html, start, end, 1200)
     return None
 
 

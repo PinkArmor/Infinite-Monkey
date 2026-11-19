@@ -1,0 +1,1 @@
+A horizontal object read must check that the current actor owns the submitted identifier before the object is returned. A second actor with the same role is still outside that boundary. This distillation is mapped to LOGIC-IDOR-001.

@@ -33,7 +33,8 @@ def test_all_enabled_analyzers_obey_the_same_wire_contract():
             response = client.post("/api/v1/analyze", json=payload)
         assert response.status_code == 200
         data = response.json()
-        assert set(data) == {"status", "findings"}
+        assert {"status", "findings"} <= set(data)
+        assert set(data) <= {"status", "findings", "analysis_scope", "technologies"}
         assert data["status"] == "success"
         for finding in data["findings"]:
             assert set(finding) == set(Finding.model_fields)
@@ -51,4 +52,7 @@ def test_analyzer_extension_boundary():
             "/api/v1/analyze", json=json.loads(FIXTURE.read_text(encoding="utf-8"))
         )
     assert response.status_code == 200
-    assert response.json() == {"status": "success", "findings": []}
+    data = response.json()
+    assert data["status"] == "success"
+    assert data["findings"] == []
+    assert set(data) <= {"status", "findings", "analysis_scope", "technologies"}

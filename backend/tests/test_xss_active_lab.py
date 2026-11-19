@@ -30,12 +30,7 @@ def test_escape_angle_filter_encodes_angle_brackets():
 def test_strip_script_filter_leaves_non_script_execution_primitive():
     response = client.get(
         "/xss/filter/strip-script",
-        params={
-            "q": (
-                "<script>alert(1)</script>"
-                '<img src=x onerror="console.log(1)">'
-            )
-        },
+        params={"q": ('<script>alert(1)</script><img src=x onerror="console.log(1)">')},
     )
 
     assert response.status_code == 200
@@ -48,10 +43,7 @@ def test_block_onerror_filter_keeps_other_local_primitive_observable():
     response = client.get(
         "/xss/filter/block-onerror",
         params={
-            "q": (
-                '<img src=x OnError="console.log(1)">'
-                '<svg onload="console.log(2)">'
-            )
+            "q": ('<img src=x OnError="console.log(1)"><svg onload="console.log(2)">')
         },
     )
 
@@ -70,9 +62,7 @@ def test_attribute_double_quote_filter_encodes_quote_boundary():
     )
 
     assert response.status_code == 200
-    assert response.headers["x-infinite-monkey-transform"] == (
-        "attribute-double-quote"
-    )
+    assert response.headers["x-infinite-monkey-transform"] == ("attribute-double-quote")
     assert "&quot; autofocus x=&quot;safe" in response.text
 
 

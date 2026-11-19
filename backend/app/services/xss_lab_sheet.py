@@ -250,11 +250,29 @@ def dom_source_excerpt(html: str, parameter: str) -> str | None:
     )
     for match in re.finditer(r"(?is)<script\b([^>]*)>(.*?)</script>", text):
         attrs, body = match.group(1), match.group(2)
-        if body.strip() and source.search(body) and sink.search(body) and getter.search(body):
+        if (
+            body.strip()
+            and source.search(body)
+            and sink.search(body)
+            and getter.search(body)
+        ):
             return " ".join(body.split())[:700]
         src = re.search(r"""(?i)\bsrc\s*=\s*(['"])(.*?)\1""", attrs)
         if parameter == "search" and src and "searchResults.js" in src.group(2):
             return " ".join(match.group(0).split())[:500]
+    return None
+
+
+def hidden_added_parameter(html: str) -> LabSheetEntry | None:
+    """A PortSwigger lab whose vulnerable parameter is named in the page script.
+
+    Only the labs that add a query parameter the page does not show as a
+    control: storeId inside the stock <select>, and returnPath on the feedback
+    link. Other labs keep their visible search or form field.
+    """
+    found = match_static(html or "")
+    if found is not None and found.add_parameter:
+        return found
     return None
 
 
@@ -309,9 +327,7 @@ def match_comment_render(
     if comment in (html or ""):
         return lab_by_id("stored_html")
     encoded = comment.replace("<", "&lt;").replace(">", "&gt;")
-    website_in_href = (
-        f'href="{website}"' in html or f"href='{website}'" in html
-    )
+    website_in_href = f'href="{website}"' in html or f"href='{website}'" in html
     if website_in_href and encoded in html:
         return lab_by_id("stored_href")
     return None
@@ -389,11 +405,40 @@ def hidden_value(html: str, name: str) -> str:
 
 
 def blog_back_href(html: str) -> str | None:
-    """Link on the comment confirmation page that renders the stored value."""
-    for href, text in _anchors(html):
-        if re.search(r"back to (the )?blog", text, re.IGNORECASE):
+    """Link on the comment confirmation page that renders the stored value.
+
+    A blog page can also contain a home link with the same words. Prefer the
+    link that returns to the post itself.
+    """
+    matches = [
+        href
+        for href, text in _anchors(html)
+        if re.search(r"back to (the )?blog", text, re.IGNORECASE)
+    ]
+    if not matches:
+        return None
+    for href in matches:
+        if "post" in href.lower():
             return href
-    return None
+    return matches[0]
+
+
+def merge_cookie(cookie: str | None, set_cookie_headers: list[str]) -> str | None:
+    """Keep the captured cookie and overlay names from Set-Cookie."""
+    jar: dict[str, str] = {}
+    if cookie:
+        for part in cookie.split(";"):
+            name, separator, value = part.strip().partition("=")
+            if separator and name:
+                jar[name] = value
+    for raw in set_cookie_headers:
+        pair = raw.split(";", 1)[0]
+        name, separator, value = pair.strip().partition("=")
+        if separator and name:
+            jar[name] = value
+    if not jar:
+        return cookie
+    return "; ".join(f"{name}={value}" for name, value in jar.items())
 
 
 def _same_origin_scripts(url: str, html: str, fetch: Callable[[str], str]) -> str:
@@ -488,7 +533,7 @@ def _classify_script(script: str, probe: str) -> str | None:
 
 def _attribute_quote_break(outside: str, probe: str) -> bool:
     prefix = probe[:4]
-    if f'="{prefix}\'' not in outside and f"='{prefix}\"" not in outside:
+    if f"=\"{prefix}'" not in outside and f"='{prefix}\"" not in outside:
         return False
     lowered = outside.lower()
     return "&lt;" in lowered or "&#60;" in lowered or "&#x3c;" in lowered

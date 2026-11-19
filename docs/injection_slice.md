@@ -71,8 +71,7 @@ finding `Injection analysis coverage limited` để UI không thể hiện như 
 Legacy-origin warning nằm trong normalized/features; evidence ghi rõ `unknown`.
 Chưa hỗ trợ XML, multipart, GraphQL, browser DOM, resource collection, transformed
 reflection, active probes hoặc retrieval. Local LLM đã có ở mode `llm` riêng;
-mode mặc định vẫn là `rule`. Không tự fetch URL trong transaction. RAG thuộc module
-Authentication/Authorization, không thuộc XSS.
+mode mặc định vẫn là `rule`. Không tự fetch URL trong transaction. Họ Injection, gồm XSS, không dùng RAG. Authentication và Broken Access Control dùng RAG với LLM. Phân công nằm ở [team rules](../INFINITE_MONKEY_RULES.md).
 
 ## Kiểm tra API và Burp
 
@@ -110,5 +109,4 @@ Giữ UI/shared core ổn định. LLM baseline, candidate selection và evidenc
 selection hiện đã tồn tại ở
 mode `llm`; bước đánh giá chất lượng cần dataset positive/negative có nhãn và
 provenance độc lập. Các fixture hiện tại là test kỹ thuật, chưa phải dataset đánh
-giá XSS. DOM context vẫn là hướng phát triển sau; RAG thuộc module
-Authentication/Authorization (hai thành viên còn lại), không thuộc luồng XSS.
+giá XSS. DOM context vẫn là hướng phát triển sau. RAG không thuộc họ Injection. Authentication và Broken Access Control mới dùng RAG với LLM. Phân công nằm ở [team rules](../INFINITE_MONKEY_RULES.md).

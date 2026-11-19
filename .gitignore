@@ -5,6 +5,12 @@ __pycache__/
 *.py[cod]
 .env
 .tools/
+backend/labs/ssti/php/vendor/
+backend/labs/authentication/runtimes/logs/
+backend/labs/authentication/runtimes/go/authlab.exe
+backend/labs/authentication/runtimes/dotnet/bin/
+backend/labs/authentication/runtimes/dotnet/obj/
+backend/labs/authentication/runtimes/java/*.class
 .codegraph/
 .codegraph-wsl/
 target/

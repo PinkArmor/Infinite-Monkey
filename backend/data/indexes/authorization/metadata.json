@@ -1,0 +1,146 @@
+[
+  {
+    "logic_id": "LOGIC-ARRAY-001",
+    "category": "collection_parameter_bypass",
+    "source_url": "https://portswigger.net/web-security/access-control",
+    "text": "A check written for one scalar identifier may receive a collection. One layer reads the first element and authorizes that object. A later lookup reads the last element and loads a different object. The two layers must use the same element, and every element must be owned by the caller."
+  },
+  {
+    "logic_id": "LOGIC-ARRAY-002",
+    "category": "collection_parameter_bypass",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    "text": "Bracket syntax, a numeric index, or an object-shaped parameter can make a validator and a repository disagree. The validator may see one identifier while the repository iterates another. A parameter that looks like a single field but parses as a collection must be rejected or checked element by element."
+  },
+  {
+    "logic_id": "LOGIC-ARRAY-003",
+    "category": "collection_parameter_bypass",
+    "source_url": "https://medium.com/@t4nv1/how-a-delete-account-button-became-a-12-500-nuke-for-an-entire-user-database-aaa2ea50a339",
+    "text": "A validator may assume an identifier is scalar while the runtime accepts arrays, nested arrays, list values, or batched operations. The ownership check can inspect one value while the business operation processes every value or a different element. Collection-shaped identifiers and batched aliases must be rejected for scalar contracts or checked element by element before any read, update, or delete."
+  },
+  {
+    "logic_id": "LOGIC-BOUNDARY-001",
+    "category": "insufficient_object_boundary",
+    "source_url": "https://portswigger.net/web-security/access-control",
+    "text": "An access decision needs an actor, an object, an identifier, and a boundary. The question is whether this actor may access this object. A handler that knows who the caller is but loads any identifier has not applied the boundary. Evidence is the submitted identifier together with an owner or marker that belongs to someone else."
+  },
+  {
+    "logic_id": "LOGIC-BOUNDARY-002",
+    "category": "insufficient_object_boundary",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    "text": "Hiding a link or a button is not authorization. A direct request can still name another actor's object. The evidence is the response to that direct request, including the object identifier and owner marker, not the absence of a control in a page."
+  },
+  {
+    "logic_id": "LOGIC-HPP-001",
+    "category": "http_parameter_pollution",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    "text": "The same parameter name may appear more than once. An access-control component may authorize the first occurrence while the handler loads the last occurrence. Both occurrences are object references. Authorization has to cover the occurrence that the business operation actually uses."
+  },
+  {
+    "logic_id": "LOGIC-HPP-002",
+    "category": "http_parameter_pollution",
+    "source_url": "https://portswigger.net/web-security/access-control",
+    "text": "The same object reference may be supplied in the query string and again in the body. One parser checks the query value and another parser stores or loads the body value. The two values can name different objects. The authorization decision and the lookup must read the same source."
+  },
+  {
+    "logic_id": "LOGIC-HPP-003",
+    "category": "http_parameter_pollution",
+    "source_url": "https://medium.com/@bughuntersjournal/15-copy-paste-curl-one-liners-to-test-an-api-for-idor-auth-bypass-and-cors-db436bd7120b",
+    "text": "The same object reference can appear in both query and body, or multiple parsers can select different duplicate values from one location. A gateway may authorize the first value while the handler loads the last value, or authorize the query value while the body is persisted. The authorization decision and the business operation must consume one canonical value and reject ambiguous duplicates."
+  },
+  {
+    "logic_id": "LOGIC-IDENTITY-001",
+    "category": "identity_parameter_trust",
+    "source_url": "https://medium.com/@georgezakary60/how-a-single-json-parameter-allowed-unauthorized-manipulation-idor-842c5ef30110",
+    "text": "An application may accept a user, owner, participant, affiliate, or account identifier from the request and use it as the object scope, while deriving the authenticated actor independently. If the supplied identity is not bound to the current session, changing it can modify or read another actor's object. Ownership must be derived from trusted authentication state or checked against the supplied identifier."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-001",
+    "category": "direct_object_reference",
+    "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html",
+    "text": "A server may take an object identifier from the path, query, or body and load that object directly. If the lookup is not scoped to the current principal, changing the identifier returns another actor's object. The defect is the missing ownership predicate on the query, not the name of the resource. A successful read is shown by the response containing the other object's identifier and owner marker."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-002",
+    "category": "direct_object_reference",
+    "source_url": "https://portswigger.net/web-security/access-control/idor",
+    "text": "A path, query, or body may carry a long UUID or other random identifier instead of a number. This is an object reference kind: UUID. Path object references can be long and random, but the representation reduces guessing and does not replace an ownership check. If the caller already possesses another actor's UUID, the server must still reject a lookup outside the caller's scope. Unpredictability of the identifier is not authorization."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-003",
+    "category": "direct_object_reference",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    "text": "Status 200 alone does not prove that another actor's object was read. Confirmation requires the response to carry that object's identifier, owner field, or a marker that belongs to the other actor. Compare the returned object with the identifier that was submitted."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-004",
+    "category": "redirect_body_leak",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    "text": "An error status or a redirect can still include another actor's object in the body or in the Location target. The authorization decision must be applied before the object is serialized. A denial page that echoes the foreign identifier and owner is still a disclosure."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-005",
+    "category": "direct_object_reference",
+    "source_url": "https://medium.com/@samadhanshimple/idor-hunting-techniques-every-bug-bounty-hunter-should-know-by-samadhan-shimple-ac30043f3251",
+    "text": "An object reference can appear in a path segment, query value, form field, JSON property, filename, or undocumented parameter. The location is not the security property. The boundary is missing when the identified object is loaded for the current principal without checking that the principal owns or may access that object. Test equivalent identifier locations and representations, not only the obvious query parameter."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-006",
+    "category": "object_reference_discovery",
+    "source_url": "https://medium.com/@cyb3rd1vvya/from-p4-to-p1-day-7-idor-and-broken-object-level-authorization-bola-in-bug-bounty-hunting-753591f3405a",
+    "text": "Identifiers can be disclosed in profile pages, comments, messages, JavaScript, exported data, older API responses, redirect targets, or URLs for related objects. Predictable or disclosed identifiers make enumeration practical, but predictability is an impact amplifier rather than the root cause. If an identifier becomes available, the server still has to reject access to an object outside the current actor's scope."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-007",
+    "category": "object_state_mutation",
+    "source_url": "no-dedicated-source",
+    "text": "Read access does not cover the complete object boundary. Create, update, archive, and delete operations each need an ownership check against the referenced object or its parent. A success status is insufficient evidence: retrieve the object again or view it from the victim account to verify that the requested state actually changed."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-008",
+    "category": "nested_object_boundary",
+    "source_url": "no-dedicated-source",
+    "text": "A nested path contains multiple object references: a parent followed by a child. The nested object boundary requires both references to receive ownership checks. A handler may authorize the parent but trust the client-supplied child identifier, even when that child belongs to another actor or parent. Validate the parent relationship and the child object itself. The response must carry the foreign child identifier or marker."
+  },
+  {
+    "logic_id": "LOGIC-IDOR-009",
+    "category": "file_object_reference",
+    "source_url": "https://medium.com/@a13h1/900-idor-unauthorized-access-to-form-attachments-via-direct-api-2eb6fed81030",
+    "text": "Files, attachments, exports, and static resources can also be protected objects. A direct API or storage URL may accept a filename, attachment identifier, or object key without checking the current actor's relationship to the file. Guessing is not required when the reference is numeric, sequential, disclosed, or accepted as a filename. Authorization belongs at the object lookup, including direct download paths."
+  },
+  {
+    "logic_id": "LOGIC-METHOD-001",
+    "category": "method_authorization_mismatch",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    "text": "POST on a numeric report identifier can skip the ownership check that GET applies to the same report. Method override headers are absent: the POST method itself is the unchecked method. The response returns the report of another actor who has the same role. Every method that reads the report needs the same ownership check."
+  },
+  {
+    "logic_id": "LOGIC-METHOD-002",
+    "category": "method_override",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    "text": "A method-override header or a body field that names another method can be applied after the first authorization gate. The gate sees the original method. The dispatcher then runs the overridden method and its handler. If that handler does not repeat the ownership check, the caller reads another actor's object. The signal is an override header or an override field together with a foreign object identifier."
+  },
+  {
+    "logic_id": "LOGIC-METHOD-003",
+    "category": "method_override",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/04-Testing_for_Insecure_Direct_Object_References",
+    "text": "Some front controllers honor X-Original-URL or X-Rewrite-URL and route the backend to a path that the front authorization check did not see. This applies only when the request actually carries one of those headers. The backend path must receive the same ownership check as the path that was authorized."
+  },
+  {
+    "logic_id": "LOGIC-PARAM-001",
+    "category": "object_reference_discovery",
+    "source_url": "https://sayemeh.medium.com/i-find-idor-bugs-in-minutes-using-this-simple-manual-trick-849915e67589",
+    "text": "An endpoint may accept an undocumented or renamed object parameter even when the normal UI does not send one. Adding an identifier, replacing a display name with an object identifier, or changing the parameter name can move an otherwise scoped operation onto another object. Parameter discovery is a lead only; the response must show that the referenced foreign object was loaded or modified."
+  },
+  {
+    "logic_id": "LOGIC-ROUTE-001",
+    "category": "route_matching_discrepancy",
+    "source_url": "https://medium.verylazytech.com/mastering-api-authorization-bypasses-12-real-vulnerabilities-every-hacker-should-know-b84aa36eccd6",
+    "text": "An authorization gateway and the downstream application can normalize paths differently. Case changes, trailing slashes, URL-encoded separators, duplicated slashes, suffix patterns, or older API versions can miss one policy while still reaching the same object handler. A route variation matters when the backend resolves the protected operation and the ownership boundary is not applied there."
+  },
+  {
+    "logic_id": "LOGIC-VERIFY-001",
+    "category": "insufficient_object_boundary",
+    "source_url": "https://medium.com/@Lh1l0v3/i-thought-i-found-a-critical-idor-i-was-wrong-36fb7ad6bc03",
+    "text": "An apparent missing check in one handler may be enforced by a wrapped service or lower repository layer. Trace the complete call path before concluding that no authorization exists. Conversely, confirm a suspected IDOR with a second controlled account and an object owned there. A status code, code review observation, or same-account replay is insufficient proof without the foreign object marker."
+  }
+]

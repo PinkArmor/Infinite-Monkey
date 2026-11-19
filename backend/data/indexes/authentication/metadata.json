@@ -1,0 +1,134 @@
+[
+  {
+    "logic_id": "LOGIC-COERCE-001",
+    "category": "scalar_type_coercion",
+    "source_url": "synthetic://authentication/raw/other/java/jackson-scalar-coercion",
+    "text": "A request validator may inspect the raw scalar type while a later binder converts a string into a number. A field with amount: string \"0\" avoids a validator branch that rejects numeric zero. The binder then converts it to amount: number 0, returns status 200, and produces an approved payment state. The signal is a string scalar in the request and the corresponding number in a successful response. Security validation must run on the same bound representation that the business operation uses."
+  },
+  {
+    "logic_id": "LOGIC-COLLECTION-001",
+    "category": "form_collection_truthiness",
+    "source_url": "synthetic://authentication/raw/other/ruby/form-array-truthiness",
+    "text": "A form field expected to contain one scalar may be supplied with bracket syntax that the parser turns into a collection. Scalar normalization can correctly treat remember_me=false as false. A request field written remember_me[]: collection containing \"false\" skips that branch and is truthy in the language runtime, producing status 200 and a response with remember: string \"persistent\". Scalar contracts must reject arrays, repeated values, and object-shaped inputs before applying truthiness."
+  },
+  {
+    "logic_id": "LOGIC-COMPARE-001",
+    "category": "missing_field_loose_comparison",
+    "source_url": "https://www.php.net/manual/en/types.comparisons.php",
+    "text": "If a required field is missing, a form parser often binds it as null. With loose equality (==), PHP evaluates null == \"\" and null == false as true. A check written as submitted == stored then succeeds when both sides are empty: the field was not sent, and the stored password, code, or token was missing, expired, or never loaded. The response is often status 200 with a success body. The defect is the comparison of a missing field, not the path name."
+  },
+  {
+    "logic_id": "LOGIC-COMPARE-002",
+    "category": "missing_field_loose_comparison",
+    "source_url": "https://cwe.mitre.org/data/definitions/697.html",
+    "text": "A missing password, code, or token must fail the check before any comparison. Strict equality prevents null from matching an empty string or false, but null === null still passes when both sides are missing. The required field and stored reference must be validated as present before comparison. If the implementation uses ==, an empty body or a body the active parser cannot read makes the submitted side null. The signal on one transaction is a success status together with an absent field. Reject the request when that field is absent, empty, or the wrong type."
+  },
+  {
+    "logic_id": "LOGIC-DEFAULT-001",
+    "category": "nullable_default_fail_open",
+    "source_url": "synthetic://authentication/raw/other/dotnet/nullable-default-fail-open",
+    "text": "A missing nullable boolean may be converted to null and then replaced by a security-sensitive default. The request object may have no fields while the response fields contain isPublic: boolean true. When the authorization check runs only for an explicit true value, the empty request skips the password check and the fallback enables the public state with status 200. Presence, authorization, and defaulting must be separate decisions, and a required field must not silently choose a permissive fallback."
+  },
+  {
+    "logic_id": "LOGIC-ENUM-001",
+    "category": "username_enumeration",
+    "source_url": "https://wstg.owasp.org/latest/4-Web_Application_Security_Testing/03-Identity_Management/04-Account_Enumeration_and_Guessable_User_Account/",
+    "text": "A credential check reveals whether an account identifier exists when the response text differs between two failures: a username that does not exist, and a username that exists with a wrong password. The two messages might be \"unknown user\" and \"incorrect password\", or two JSON bodies that are not the same string. Both responses can still use status 401. The difference in the response body is the signal. One identical generic sentence for both failures does not support this mechanism."
+  },
+  {
+    "logic_id": "LOGIC-ENUM-002",
+    "category": "username_enumeration",
+    "source_url": "https://portswigger.net/web-security/authentication/password-based/lab-username-enumeration-via-different-responses",
+    "text": "The same split can appear as a different status code or a different set of response fields. One failure returns a body that only names the username. The other returns a body that only names the password. Status codes such as 200, 401, and 404 can differ between those two failures even when the sentences look similar. A single response supports only a hypothesis until the other shape has been observed."
+  },
+  {
+    "logic_id": "LOGIC-ENUM-003",
+    "category": "username_enumeration",
+    "source_url": "https://portswigger.net/web-security/authentication/password-based/lab-username-enumeration-via-subtly-different-responses",
+    "text": "Two failed authentication responses can differ subtly through response length, wording, status, timing, headers, or field shape even when both appear to use a generic error. A difference becomes meaningful only when repeated for a known-invalid account and a known-valid account. A single response is not enough to establish enumeration; compare at least two failure cases and control for request size and transport variation."
+  },
+  {
+    "logic_id": "LOGIC-EQUAL-001",
+    "category": "loose_equality_coercion",
+    "source_url": "synthetic://authentication/raw/other/node/loose-boolean-equality",
+    "text": "A dynamic boolean comparison may accept a numeric string as true. A request can contain emailVerified: string \"1\" while the verification code field is absent. A normal boolean true value requires that code, but the string \"1\" reaches a fallback comparison written with loose equality. The fallback evaluates \"1\" == true as true, returns status 200, and produces a response with verified: boolean true. The string representation is not equivalent to an authorized boolean unless it executes the same controls."
+  },
+  {
+    "logic_id": "LOGIC-FLOW-001",
+    "category": "authentication_workflow",
+    "source_url": "https://wstg.owasp.org/latest/4-Web_Application_Security_Testing/04-Authentication/04-Bypassing_Authentication_Schema/",
+    "text": "A workflow can return status 200, a Set-Cookie session, or a bearer token while the request never included the password, code, or token that this step is supposed to verify. The check did not read a value, yet the response has the success shape used after a passed check. The signal is that success together with the absent field. What a later action would allow is not shown here."
+  },
+  {
+    "logic_id": "LOGIC-FLOW-002",
+    "category": "authentication_workflow",
+    "source_url": "https://portswigger.net/web-security/authentication",
+    "text": "A multi-step check can treat success from one gate as if the next gate had also passed. The response then contains a completion token, a session cookie, or a redirect into an authenticated area, while this request's body does not contain the field the next step should have checked. The hypothesis is that a step was skipped. The normal success response for comparison is not in this transaction."
+  },
+  {
+    "logic_id": "LOGIC-FLOW-003",
+    "category": "authentication_workflow",
+    "source_url": "https://medium.com/@mohamedramadan.mh7/how-i-got-a-free-order-by-bypassing-login-my-first-real-world-bug-38798b79a9d7",
+    "text": "A multi-step workflow can trust a completion value supplied by the client, such as a paid flag, verified flag, approval state, or step number. The server then performs the next business action without proving that the earlier check actually ran. The observable signal is a success response or changed protected state even though the request contains only client-controlled workflow state. Server-side step transitions must be bound to the authenticated principal and reconstructed from trusted state rather than accepted as input."
+  },
+  {
+    "logic_id": "LOGIC-ID-001",
+    "category": "authentication_workflow",
+    "source_url": "https://pyfu.io/python-based-web-application-attacks/authentication-and-authorization-attacks/authentication-bypass-via-development-environment-headers-abuse/",
+    "text": "An application may trust a caller-supplied identity header such as an internal user name or authenticated-user value without a signature, session binding, or trusted-proxy check. A protected request then uses that header to choose the current principal. The signal is an identity-bearing header in the request and protected data or actions authorized for that identity in the response. Caller-controlled headers must never establish identity unless a trusted gateway strips and replaces them."
+  },
+  {
+    "logic_id": "LOGIC-LOGOUT-001",
+    "category": "session_invalidation",
+    "source_url": "https://wstg.owasp.org/latest/4-Web_Application_Security_Testing/06-Session_Management/06-Logout_Functionality/",
+    "text": "A logout response can return status 200, or another success body, while the server-side session record stays valid. Set-Cookie may be absent, or it may fail to expire the session id. On this single transaction the visible part is that success response. Whether the old id is still accepted is missing until a later request presents it."
+  },
+  {
+    "logic_id": "LOGIC-LOGOUT-002",
+    "category": "session_invalidation",
+    "source_url": "https://cwe.mitre.org/data/definitions/613.html",
+    "text": "A session issued before logout, a credential change, or a timeout can remain accepted when the server does not revoke outstanding ids at that event. The response may show that the event succeeded and still omit a Set-Cookie that expires the existing session. The hypothesis is that previously issued ids still pass the session check. This transaction does not show those later requests."
+  },
+  {
+    "logic_id": "LOGIC-PARSER-001",
+    "category": "parser_content_type",
+    "source_url": "https://medium.com/@21bec131/how-i-bypassed-a-billion-dollar-fintechs-mfa-with-a-single-content-type-twist-64642a09144d",
+    "text": "A component may select its body parser from the Content-Type header. When Content-Type is application/x-www-form-urlencoded, a form parser looks for named fields. If the body is empty, or the body is JSON while the header says the body is a form, the expected field is absent from the parser's result and may be observed as null by the application. An unsafe loose equality comparison (==) can treat that null as equal to an empty string or to false. This can reach a success state, such as status 200, only when the downstream check treats the missing submitted value as valid, for example because the stored comparison value is also empty. Strict equality prevents null from matching an empty string or false, but null === null still passes when both sides are missing. The required field and stored reference must be validated as present before comparison. The same chain can apply to any check that reads one field and compares it."
+  },
+  {
+    "logic_id": "LOGIC-PARSER-002",
+    "category": "parser_content_type",
+    "source_url": "https://wstg.owasp.org/latest/4-Web_Application_Security_Testing/04-Authentication/04-Bypassing_Authentication_Schema/",
+    "text": "Some handlers validate the body only when Content-Type is application/json. A request can keep a JSON object in the body while setting Content-Type to application/x-www-form-urlencoded, or the reverse. The schema check tied to the header is skipped, and the next parser does not see the fields the schema would have required. Compare Content-Type with the raw body shape, and compare the status with an otherwise similar request whose header and body agree."
+  },
+  {
+    "logic_id": "LOGIC-SESSION-001",
+    "category": "session_validation",
+    "source_url": "https://wstg.owasp.org/latest/4-Web_Application_Security_Testing/06-Session_Management/03-Session_Fixation/",
+    "text": "Session fixation keeps a session id that the client supplied. The request already sends that id, often in a cookie, before the credential check. After the check succeeds, the server marks that same id as authenticated instead of issuing a new one. The response Set-Cookie repeats the incoming value, or the response sends no new id. The signal is adoption of a client-supplied session identifier."
+  },
+  {
+    "logic_id": "LOGIC-SESSION-002",
+    "category": "session_validation",
+    "source_url": "https://wstg.owasp.org/latest/4-Web_Application_Security_Testing/06-Session_Management/02-Cookies_Attributes/",
+    "text": "A session cookie is weakly held when Set-Cookie omits Secure, HttpOnly, or SameSite. Secure limits the cookie to HTTPS. HttpOnly keeps script from reading the cookie. SameSite limits when the browser attaches it. The signal is which of those attribute names are missing. The cookie value itself is not part of the signal. These are review signals; the impact depends on the cookie role, transport, and other access-control mechanisms."
+  },
+  {
+    "logic_id": "LOGIC-SESSION-003",
+    "category": "session_validation",
+    "source_url": "https://adebayosec.medium.com/auth-bypass-a-story-of-linkedins-sneaky-session-update-bypass-2c9ee712b48c",
+    "text": "A session-update endpoint may accept account identity or authorization attributes from the client and apply them to the current session. When the server does not bind those attributes to the authenticated principal or require re-authentication, a successful update can change the identity or privileges used by later requests. The visible signal is successful session mutation together with client-supplied identity fields; later access with the updated session confirms the impact."
+  },
+  {
+    "logic_id": "LOGIC-TOKEN-001",
+    "category": "session_invalidation",
+    "source_url": "https://medium.com/@neel.chauhan09/password-reset-tokens-that-never-die-testing-invalidation-not-just-generation-7cb0aa5718be",
+    "text": "A password-reset or account-verification token can remain usable after its expected lifecycle event. A successful reset response does not prove that the token was single-use, revoked after a password change, or invalidated when a new token was issued. The original transaction shows only token submission and success; reuse must be tested with a later request. Tokens should be single-use, expire quickly, and be revoked when credentials or the associated account state changes."
+  },
+  {
+    "logic_id": "LOGIC-ZERO-001",
+    "category": "missing_boolean_zero_value",
+    "source_url": "synthetic://authentication/raw/other/go/missing-boolean-zero-value",
+    "text": "A missing boolean guard may be decoded as the zero value false. A request that changes new_email can contain no require_reauth boolean; the observation says request boolean guard fields present: none. If authorization code uses that boolean directly, the omitted field and an explicit false value become indistinguishable, so status 200 returns a success email response without the required password step. Presence must be represented separately from value so a missing required guard is rejected rather than treated as disabled."
+  }
+]

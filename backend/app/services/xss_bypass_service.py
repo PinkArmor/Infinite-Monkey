@@ -29,8 +29,10 @@ from app.domain.models.xss_active import (
     XssBypassVerdict,
 )
 from app.services.http_normalizer import HttpNormalizer
-from app.services.response_form_inputs import parse_response_forms, reflection_candidates
-from app.services.xss_lab_sheet import dom_source_excerpt
+from app.services.response_form_inputs import (
+    parse_response_forms,
+    reflection_candidates,
+)
 from app.services.xss_active_service import (
     XssActiveService,
     browser_flow_supported,
@@ -48,6 +50,7 @@ from app.services.xss_browser_verification_service import (
     filter_valid_qwen_candidates,
     parse_browser_payload_candidates,
 )
+from app.services.xss_lab_sheet import dom_source_excerpt
 from app.services.xss_payload_prompt import (
     build_payload_meta_prompt,
     prepare_payload_client,
@@ -168,9 +171,7 @@ class QwenBypassPayloadGenerator:
                     previous_attempts, previous_signals
                 ),
                 "previous_observed_signals": [
-                    item.model_dump()
-                    for item in previous_signals
-                    if item.observed
+                    item.model_dump() for item in previous_signals if item.observed
                 ][-12:],
             },
         )
@@ -265,7 +266,9 @@ class XssBypassService:
         self.max_jobs = max_jobs
         self._lock = threading.RLock()
         self._jobs: dict[str, XssBypassRunResponse] = {}
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="xss-bypass")
+        self._executor = ThreadPoolExecutor(
+            max_workers=1, thread_name_prefix="xss-bypass"
+        )
 
     def start(self, request: XssBypassRunStartRequest) -> XssBypassRunResponse:
         if not request.user_confirmed:
@@ -417,7 +420,9 @@ class XssBypassService:
                 )
                 self._append_round(bypass_run_id, round_record)
                 if generation.parser_status != "parsed":
-                    self._add_limitation(bypass_run_id, "qwen_payload_generation_failed")
+                    self._add_limitation(
+                        bypass_run_id, "qwen_payload_generation_failed"
+                    )
                     break
                 candidates = list(generation.candidates)[: self.max_payloads_per_round]
                 if not candidates:
@@ -444,7 +449,10 @@ class XssBypassService:
                             render_url=render_url,
                         )
                     next_attempt_number += 1
-                    if execution.attempt.policy_status != BrowserPayloadPolicyStatus.SKIPPED:
+                    if (
+                        execution.attempt.policy_status
+                        != BrowserPayloadPolicyStatus.SKIPPED
+                    ):
                         qwen_attempts += 1
                     self._record_execution_result(
                         bypass_run_id, execution, round_number, candidate
@@ -500,9 +508,7 @@ class XssBypassService:
                     render_url=render_url,
                 )
                 next_attempt_number += 1
-                self._record_execution_result(
-                    bypass_run_id, execution, None, fallback
-                )
+                self._record_execution_result(bypass_run_id, execution, None, fallback)
                 accepted_seen = accepted_seen or execution.accepted
                 executed_seen = executed_seen or execution.executed
                 if execution.confirmed:
@@ -515,9 +521,7 @@ class XssBypassService:
                         limitations=list(execution.limitations),
                     )
                     return
-                if _dom_only_stop_reached(
-                    fallback, execution, dom_only_primitives
-                ):
+                if _dom_only_stop_reached(fallback, execution, dom_only_primitives):
                     self._complete(
                         bypass_run_id,
                         XssBypassVerdict.NOT_CONFIRMED_AFTER_BYPASS_BUDGET,
@@ -570,7 +574,10 @@ class XssBypassService:
                 "ACTIVE03_SOURCE_RUN_NOT_USABLE",
                 "ACTIVE-01 run has no result to continue from.",
             )
-        if active_run.result.final_classification not in ACTIVE03_ALLOWED_CLASSIFICATIONS:
+        if (
+            active_run.result.final_classification
+            not in ACTIVE03_ALLOWED_CLASSIFICATIONS
+        ):
             raise XssBypassError(
                 "ACTIVE03_SOURCE_RUN_NOT_USABLE",
                 "ACTIVE-01 result is not eligible for bypass testing.",
@@ -638,12 +645,31 @@ class XssBypassService:
                 occurrence=candidate.occurrence,
                 path=candidate.path,
             )
-        raise XssBypassError("ACTIVE03_INPUT_NOT_FOUND", "Selected input no longer matches.")
+        raise XssBypassError(
+            "ACTIVE03_INPUT_NOT_FOUND", "Selected input no longer matches."
+        )
 
     def _append_round(self, bypass_run_id: str, round_record: XssBypassRound) -> None:
         with self._lock:
             run = self._jobs[bypass_run_id]
             run.rounds.append(round_record)
+            run.updated_at = _now()
+
+    def record_browser_confirmation(self, bypass_run_id: str, confirmed: bool) -> None:
+        """Move a bypass that is waiting on Confirm Execution to the final verdict."""
+        with self._lock:
+            run = self._jobs.get(bypass_run_id)
+            if run is None or run.verdict != XssBypassVerdict.READY_FOR_CONFIRM:
+                return
+            run.verdict = (
+                XssBypassVerdict.CONFIRMED_XSS
+                if confirmed
+                else XssBypassVerdict.NOT_CONFIRMED_AFTER_BYPASS_BUDGET
+            )
+            note = "browser_confirmed" if confirmed else "browser_not_confirmed"
+            if note not in run.limitations:
+                run.limitations.append(note)
+            run.evidence = [_evidence_from_bypass(run)]
             run.updated_at = _now()
 
     def confirm_payload(
@@ -864,7 +890,9 @@ def _previous_attempt_summaries(
                         if item.phase == BrowserSignalPhase.BASELINE
                     ),
                     tuple(
-                        item for item in related if item.phase == BrowserSignalPhase.ATTACK
+                        item
+                        for item in related
+                        if item.phase == BrowserSignalPhase.ATTACK
                     ),
                 ),
                 "dom_marker_observed": _dom_marker_observed(related),
@@ -912,9 +940,7 @@ def _dom_only_stop_reached(
         "dom_marker_observed_but_no_execution_signal"
     ):
         return False
-    seen.add(
-        _payload_primitive(candidate.payload_template, candidate.expected_signal)
-    )
+    seen.add(_payload_primitive(candidate.payload_template, candidate.expected_signal))
     return len(seen) >= 2 and any(_is_tag_primitive(item) for item in seen)
 
 
@@ -976,8 +1002,7 @@ def _execution_result(
 
 def _execution_signal_observed(signals) -> bool:
     return any(
-        item.observed and item.signal_type in EXECUTION_SIGNALS
-        for item in signals
+        item.observed and item.signal_type in EXECUTION_SIGNALS for item in signals
     )
 
 

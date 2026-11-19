@@ -76,7 +76,7 @@ Evidence có `location` và `description`, đều string bắt buộc. API seria
 đủ các field Finding kể cả `cwe: null` và `evidence: []`. Confidence của rule hiện
 chỉ biểu thị điều kiện quan sát khớp, không phải xác suất exploit thành công.
 
-Khi thêm LLM/RAG, parse/validate output thành `Finding` trước khi return. Không gửi
+Khi thêm LLM trên `/api/v1/analyze`, parse/validate output thành `Finding` trước khi return. RAG của Authentication và Broken Access Control không đi qua endpoint này. Không gửi
 raw model text hoặc chain-of-thought về Burp, không trả `[]` để che lỗi model.
 
 ## Error
@@ -128,8 +128,7 @@ không có capability này vẫn dùng `generate(prompt)` và phải vượt qua
 
 `top_k` dương; retriever trả tối đa top_k đoạn text theo độ liên quan. Contract tối
 thiểu này chưa có citation metadata. Thêm `RetrievedDocument` hoặc thay `AnalysisContext`
-phải có trao đổi nhóm riêng, không tự thay trong PR implementation. RAG (và `Retriever`)
-phục vụ module Authentication/Authorization, **không thuộc luồng Injection/XSS**; xem
+phải có trao đổi nhóm riêng, không tự thay trong PR implementation. Họ Injection không dùng retrieval. Đường RAG đang chạy cho password-based và session là `/api/v1/authentication/retrieve` và `/api/v1/authentication/analyze`, không phải `Retriever` hay `RAGAnalyzer` trên `/api/v1/analyze`. Xem
 [ADR 002](adr/002-rag-scope-and-next-injection-family.md).
 
 Thay implementation qua constructor DI ở composition root. Không sửa router, service

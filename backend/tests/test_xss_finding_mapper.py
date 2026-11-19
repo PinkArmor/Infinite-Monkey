@@ -153,6 +153,63 @@ def test_untrusted_model_text_never_enters_finding_fields(source):
     assert marker not in finding.model_dump_json()
 
 
+def test_javascript_evidence_keeps_the_sink_and_the_markup_after_it():
+    page = (
+        "<h1>0 search results for 'mckesson'</h1>\n"
+        "<script>\n"
+        "var searchTerms = 'mckesson';\n"
+        "document.write('<img src=\"/resources/images/tracker.gif"
+        "?searchTerms='+encodeURIComponent(searchTerms)+'\">');\n"
+        "</script>\n"
+        '<section class="blog-list">\n'
+        '<a href="/">Back to Blog</a>\n'
+        "</section>"
+    )
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "GET",
+                "url": "https://lab.test/?search=mckesson",
+            },
+            "response": {
+                "status_code": 200,
+                "headers": {"Content-Type": "text/html"},
+                "body": page,
+            },
+        }
+    )
+    normalized = HttpNormalizer().normalize(transaction)
+    features = InjectionFeatureExtractor().extract(normalized)
+    index = next(
+        item
+        for item, feature in enumerate(features.inputs)
+        if feature.input.name == "search"
+    )
+    source = XssAnalysisInputBuilder().build(
+        transaction, normalized, features, input_index=index
+    )
+    finding = XssFindingMapper().map(
+        make_result(
+            "insufficient_evidence",
+            evidence=[],
+            parameter="search",
+            context="JAVASCRIPT",
+        ),
+        source,
+        page,
+    )
+    javascript = next(
+        item.description
+        for item in finding.evidence
+        if "context=JAVASCRIPT" in item.description
+    )
+
+    assert "Sink: document.write" in javascript
+    assert "encodeURIComponent(searchTerms)" in javascript
+    assert "Back to Blog" in javascript
+    assert "document.writ<" not in javascript
+
+
 @pytest.mark.parametrize("invalid", [None, "raw model text", {}, 1])
 def test_rejects_non_result_inputs(source, invalid):
     with pytest.raises(TypeError, match="XssAnalysisResult"):

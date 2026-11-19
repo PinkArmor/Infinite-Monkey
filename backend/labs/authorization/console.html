@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Horizontal object lab</title>
+  <style>
+    body { margin: 0; background: #f6f3ec; color: #1c1c1c; font-family: "Segoe UI", sans-serif; }
+    main { max-width: 1040px; margin: 0 auto; padding: 28px 16px 48px; }
+    h1 { font-family: Georgia, serif; font-weight: 500; margin: 0 0 6px; color: #143d2c; }
+    h2 { margin: 0 0 8px; font-size: 18px; }
+    p { line-height: 1.45; }
+    .who { display: flex; justify-content: space-between; gap: 16px; background: #143d2c; color: #f6f3ec; border-radius: 16px; padding: 16px 18px; }
+    .who code { background: #0e2a1e; padding: 2px 6px; border-radius: 6px; }
+    section { background: #fff; border: 1px solid #e2dacb; border-radius: 16px; padding: 16px; margin: 14px 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .card { background: #fbf8f2; border-radius: 12px; padding: 12px; }
+    .card strong { display: block; margin-bottom: 4px; }
+    button { background: #143d2c; color: #fff; border: 0; border-radius: 8px; padding: 8px 12px; margin: 4px 4px 0 0; cursor: pointer; }
+    button.alt { background: #8a4b08; }
+    input { border: 1px solid #e2dacb; border-radius: 8px; padding: 6px 8px; width: min(100%, 420px); }
+    textarea, pre { width: 100%; min-height: 140px; background: #1c1c1c; color: #f6f3ec; border: 0; border-radius: 8px; padding: 10px; box-sizing: border-box; }
+    label { display: block; margin: 8px 0 4px; font-weight: 600; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    @media (max-width: 800px) { .grid, .who { display: block; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Horizontal object lab</h1>
+    <div class="who">
+      <div>
+        <strong>Signed in as Alice Nguyen</strong>
+        <p>alice.nguyen@lab.local · +84 90 100 1337<br>12 Lab Street, District 1, Ho Chi Minh City</p>
+      </div>
+      <div>
+        <p>Cookie is fixed on every request:</p>
+        <p><code>session=alice-lab</code></p>
+        <p>The other user in these records is Bob Tran, bob.tran@lab.local.</p>
+      </div>
+    </div>
+    <section>
+      <h2>Request builder</h2>
+      <label>Method <input id="method" value="GET"></label>
+      <label>Path <input id="path" value="/idor/orders?id=1337"></label>
+      <label>Header <input id="header" value="" placeholder="X-HTTP-Method-Override: GET"></label>
+      <label>Body <input id="body" value=""></label>
+      <button id="run-custom" type="button">Run</button>
+      <button id="reset-lab" type="button" class="alt">Reset</button>
+    </section>
+    <section>
+      <h2>Orders</h2>
+      <div class="grid">
+        <div class="card"><strong>Alice 1337</strong>Workshop notebook, 450,000 VND, ship to Alice's street address.</div>
+        <div class="card"><strong>Bob 1338</strong>Private headset, 1,250,000 VND, ship to 88 Sample Road, Hanoi.</div>
+      </div>
+      <button type="button" data-method="GET" data-path="/idor/orders?id=1337">Run normal</button>
+      <button type="button" class="alt" data-method="GET" data-path="/idor/orders?id=1338">Run bypass</button>
+    </section>
+    <section>
+      <h2>Documents</h2>
+      <div class="grid">
+        <div class="card"><strong>Alice 2337</strong>Identity copy. National id LAB-079123456.</div>
+        <div class="card"><strong>Bob 2338</strong>Identity copy. National id LAB-079987654.</div>
+      </div>
+      <button type="button" data-method="GET" data-path="/array/documents?document_id=2337">Run normal</button>
+      <button type="button" class="alt" data-method="GET" data-path="/array/documents?document_id[]=2337&amp;document_id[]=2338">Run bypass</button>
+      <button type="button" data-method="GET" data-path="/array/documents?document_id[0]=2337&amp;document_id[1]=2338">Run indexed</button>
+    </section>
+    <section>
+      <h2>Messages</h2>
+      <div class="grid">
+        <div class="card"><strong>Alice 3337</strong>Asks support to store phone +84 90 100 1337.</div>
+        <div class="card"><strong>Bob 3338</strong>Payroll note with home address and bank ending 4412.</div>
+      </div>
+      <button type="button" data-method="GET" data-path="/hpp/messages?message_id=3337">Run normal</button>
+      <button type="button" class="alt" data-method="GET" data-path="/hpp/messages?message_id=3337&amp;message_id=3338">Run bypass</button>
+    </section>
+    <section>
+      <h2>Reports</h2>
+      <div class="grid">
+        <div class="card"><strong>Alice 4337</strong>Support salary 18,000,000 VND.</div>
+        <div class="card"><strong>Bob 4338</strong>Finance salary 24,000,000 VND. GET of this id returns 403.</div>
+      </div>
+      <button id="run-reports" type="button" data-method="GET" data-path="/method/reports/4337">Run normal</button>
+      <button id="run-reports-bypass" type="button" class="alt" data-method="POST" data-path="/method/reports/4338">Run bypass</button>
+    </section>
+    <section>
+      <h2>Receipts</h2>
+      <div class="grid">
+        <div class="card"><strong>Alice 5337</strong>Card ending 1337, billed to alice.nguyen@lab.local.</div>
+        <div class="card"><strong>Bob 5338</strong>Card ending 4412, billed to bob.tran@lab.local.</div>
+      </div>
+      <button id="run-receipts" type="button" data-method="POST" data-path="/override/receipts/5337">Run normal</button>
+      <button id="run-receipts-header" type="button" class="alt" data-method="POST" data-path="/override/receipts/5338" data-header="X-HTTP-Method-Override: GET">Run header bypass</button>
+      <button id="run-receipts-form" type="button" class="alt" data-method="POST" data-path="/override/receipts/5338" data-body="_method=GET">Run form bypass</button>
+    </section>
+    <section class="row">
+      <div style="flex:1">
+        <h2>Burp request</h2>
+        <textarea id="burp-request" readonly></textarea>
+      </div>
+      <div style="flex:1">
+        <h2>Response</h2>
+        <pre id="response-panel">No request yet.</pre>
+      </div>
+    </section>
+  </main>
+  <script>
+    async function send(method, path, header, body) {
+      const lines = [
+        method + " " + path + " HTTP/1.1",
+        "Host: 127.0.0.1:9020",
+        "Cookie: session=alice-lab"
+      ];
+      const headers = {Cookie: "session=alice-lab"};
+      if (header) {
+        const parts = header.split(":");
+        headers[parts[0].trim()] = parts.slice(1).join(":").trim();
+        lines.push(header);
+      }
+      if (body) {
+        headers["Content-Type"] = "application/x-www-form-urlencoded";
+        lines.push("Content-Type: application/x-www-form-urlencoded", "", body);
+      }
+      document.getElementById("burp-request").value = lines.join("\n");
+      const response = await fetch(path, {method, headers, body: body || undefined});
+      const text = await response.text();
+      document.getElementById("response-panel").textContent = response.status + "\n" + text;
+    }
+    document.querySelectorAll("button[data-path]").forEach((button) => {
+      button.addEventListener("click", () => send(
+        button.dataset.method, button.dataset.path,
+        button.dataset.header || "", button.dataset.body || ""));
+    });
+    document.getElementById("run-custom").addEventListener("click", () => send(
+      document.getElementById("method").value,
+      document.getElementById("path").value,
+      document.getElementById("header").value,
+      document.getElementById("body").value));
+    document.getElementById("reset-lab").addEventListener("click", () => send("POST", "/lab/reset", "", ""));
+  </script>
+</body>
+</html>

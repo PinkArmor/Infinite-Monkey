@@ -3,6 +3,11 @@
 Version: **v0.0**. This is the current implementation guide. The local `plan/`
 directory contains working notes and is intentionally excluded from GitHub.
 
+Current runtime addendum: Burp supports XSS, SSTI, Authentication Logic and
+Horizontal IDOR; the latter two use separate RAG/active routes and their own
+FAISS corpora. `POST /api/v1/analyze` remains the injection/passive route and
+may include optional `analysis_scope` and `technologies`.
+
 Documentation convention: `docs/` contains shared architecture/contracts, operational
 instructions and the consolidated current state for teammates and their AI agents.
 Put per-step plans, completion reports, test-run logs and review notes in `plan/`.
@@ -15,7 +20,8 @@ See [AI integration](docs/ai_integration.md) for the current AI boundary.
 Infinite Monkey is a user-driven Burp extension. A user selects one entry
 in HTTP History, right-clicks **Send to Infinite Monkey**, and explicitly submits the
 selected request/response to the local backend. The extension does not analyze every
-history entry automatically and does not send probes in v0.0.
+history entry automatically. After triage and explicit user selection it can send
+bounded XSS/SSTI probes or bounded Authentication/Authorization mutations.
 
 ```text
 HTTP History → context menu → AnalysisJob (Java)
@@ -29,8 +35,8 @@ builder, strict source-grounded parser, and Finding mapper exist, but no LLM ana
 enabled by default. `LLMAnalyzer` is the earlier `llm` baseline; the newer candidate-scoped
 XSS pipeline is selected with `ANALYZER_MODE=llm_context`. One live Burp/Qwen Academy
 transaction and the Ollama-off error path have passed technical acceptance. This does
-not establish XSS detection accuracy. Report export and automatic exploit generation
-are outside this guide. Who owns each family, and which of the two methods that
+not establish XSS detection accuracy. Markdown/PDF report export is implemented;
+automatic unrestricted exploit generation is not. Who owns each family, and which of the two methods that
 family uses, is in Assignment below.
 
 The injection slice adds `HttpNormalizer`, `InjectionFeatureExtractor`, and
@@ -89,15 +95,18 @@ API/router → AnalysisService → domain ports
 
 ## Frozen v0.0 contract
 
-The only analysis endpoint is `POST /api/v1/analyze`. The request is one
+`POST /api/v1/analyze` remains the frozen injection/passive analysis endpoint. Other
+families use dedicated routers for retrieve/analyze/active execution. The request is one
 `HttpTransaction` with `request` and `response`; headers and parameters are
 `dict[str, str]`, body is `string | null`, and response status is 100–599.
 
 Success:
 
 ```json
-{"status":"success","findings":[]}
+{"status":"success","findings":[],"analysis_scope":null,"technologies":[]}
 ```
+
+`analysis_scope` and `technologies` are optional and omitted when empty.
 
 Errors use:
 
@@ -130,7 +139,7 @@ Nguyễn Hồng Giáp does not take JWT, MFA, or OAuth. Đặng Đức Tài and 
 
 Published `main` (`9726057`, PR #2) adds `ANALYZER_MODE=family`. That mode runs `RuleAnalyzer` plus the registry in `backend/app/infrastructure/analyzers/registry.py`: `sql_injection`, `nosql_injection`, `mfa`, `password_reset`, and `vertical_access_control`. All five belong to Đặng Đức Tài. `FAMILY_REVIEW=llm` adds one Ollama review with the prompt in `backend/app/prompts/`. `FamilyAnalyzer` accepts a `Retriever`, and `main.py` does not pass one, so retrieval is not running. SQL injection and NoSQL injection keep that retriever unset. A `rag_topic` string on those classes does not add a corpus. MFA, password reset, and vertical access control are the families that use RAG with the LLM. Their notes stay out of `backend/data/knowledge/authentication/`.
 
-Burp **Run Security Test** still enables only XSS. `planned` and `future` mean the button does not run that family. See [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md) and [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md). ADR 004's `?family=` parameter and sequence endpoint are a proposal. They are not implemented.
+Burp **Run Security Test** enables XSS, SSTI, Authentication Logic and Horizontal IDOR when their catalog capability is `supported_now`. Other families remain disabled. See [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md) and [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md). ADR 004's `?family=` parameter and sequence endpoint remain a proposal.
 
 Password-based and session retrieval is the RAG pattern to copy. It lives in `backend/app/rag/`, `backend/app/api/authentication.py`, `POST /api/v1/authentication/retrieve`, and `POST /api/v1/authentication/analyze`. Each note file is one passage. The index is a local FAISS `IndexFlatIP` over `BAAI/bge-small-en-v1.5`. Do not create `backend/app/infrastructure/vectorstore/`. Do not call that index a vector database. Do not add MFA, JWT, OAuth, or authorization notes to those files. This pattern is Nguyễn Hồng Giáp's and is not in published `main` yet.
 

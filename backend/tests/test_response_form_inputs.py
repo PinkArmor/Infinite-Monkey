@@ -13,7 +13,6 @@ from app.services.response_form_inputs import (
 )
 from app.services.xss_active_service import ActiveHttpSender
 
-
 BLOG = """
 <html><body>
 <form action="/post/comment" method="POST">
@@ -43,7 +42,9 @@ def test_response_form_rules_keep_comment_and_drop_id_and_csrf():
     assert parameter_matches_xss_rule("search")
     assert parameter_matches_xss_rule("comment")
     assert generalization_is_reflectable({"reflectable": "yes", "tag": "SEARCH_LIKE"})
-    assert not generalization_is_reflectable({"reflectable": "yes", "tag": "TOKEN_LIKE"})
+    assert not generalization_is_reflectable(
+        {"reflectable": "yes", "tag": "TOKEN_LIKE"}
+    )
     assert not generalization_is_reflectable({"reflectable": "no", "tag": "NONE"})
     assert should_replace_selected("postId", fields)
     assert not should_replace_selected("search", fields)
@@ -104,6 +105,57 @@ def test_form_probe_fetches_the_page_that_renders_the_comment():
     assert "name=im" in response.request_body
     assert "email=im%40example.com" in response.request_body
     assert "website=http%3A%2F%2Fexample.com%2F" in response.request_body
+
+
+def test_form_probe_refreshes_a_rejected_csrf_token():
+    posted: list[str] = []
+    form_reads = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            raw = request.content.decode()
+            posted.append(raw)
+            if "csrf=tok" in raw:
+                return httpx.Response(400, text="Invalid CSRF token")
+            return httpx.Response(
+                302,
+                headers={"Location": "/post/comment/confirmation"},
+            )
+        if request.url.path.endswith("/confirmation"):
+            return httpx.Response(
+                200,
+                text='<a href="/post?postId=3">Back to blog</a>',
+            )
+        form_reads["count"] += 1
+        if form_reads["count"] == 1:
+            return httpx.Response(200, text=BLOG.replace("tok", "fresh"))
+        return httpx.Response(200, text="<p>im-marker</p>")
+
+    fields = parse_response_forms(BLOG, "http://127.0.0.1:9001/post?postId=3")
+    comment = next(field for field in fields if field.name == "comment")
+    response = ActiveHttpSender(transport=httpx.MockTransport(handler)).send(
+        HttpTransaction.model_validate(
+            {
+                "request": {
+                    "method": "GET",
+                    "url": "http://127.0.0.1:9001/post?postId=3",
+                    "header_entries": [{"name": "Cookie", "value": "session=abc"}],
+                },
+                "response": {
+                    "status_code": 200,
+                    "header_entries": [{"name": "Content-Type", "value": "text/html"}],
+                    "body": BLOG,
+                },
+            }
+        ),
+        NormalizedInput("postId", "3", InputLocation.QUERY, 1),
+        "im-marker",
+        form=form_probe(comment, fields),
+    )
+
+    assert any("csrf=tok" in item for item in posted)
+    assert any("csrf=fresh" in item for item in posted)
+    assert "im-marker" in response.body
 
 
 def test_form_probe_reads_the_original_page_when_the_back_link_is_missing():

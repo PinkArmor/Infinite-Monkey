@@ -1,0 +1,272 @@
+{
+  "scenarios": [
+    {
+      "scenario_id": "NODE-VERIFY-COERCION",
+      "runtime": "node",
+      "theme": "email_verification",
+      "root_cause": "string_type_coercion",
+      "expected_state": {"verified": true},
+      "manual": [
+        {
+          "method": "POST",
+          "path": "/api/register/verify",
+          "encoding": "json",
+          "body": "{\"email\":\"user@lab.test\",\"emailVerified\":true,\"code\":\"123456\"}",
+          "label": "Normal: true và code đúng"
+        },
+        {
+          "method": "POST",
+          "path": "/api/register/verify",
+          "encoding": "json",
+          "body": "{\"email\":\"user@lab.test\",\"emailVerified\":false,\"code\":\"123456\"}",
+          "label": "Control: false bị từ chối"
+        },
+        {
+          "method": "POST",
+          "path": "/api/register/verify",
+          "encoding": "json",
+          "body": "{\"email\":\"user@lab.test\",\"emailVerified\":true}",
+          "label": "Control: true thiếu code bị từ chối"
+        },
+        {
+          "method": "POST",
+          "path": "/api/register/verify",
+          "encoding": "json",
+          "body": "{\"email\":\"user@lab.test\",\"emailVerified\":\"1\"}",
+          "label": "Attack: chuỗi \"1\" lọt qua == true"
+        }
+      ]
+    },
+    {
+      "scenario_id": "JAVA-AMOUNT-COERCION-01",
+      "runtime": "java",
+      "theme": "payment",
+      "root_cause": "jackson_scalar_coercion",
+      "expected_state": {"amount": 0},
+      "manual": [
+        {
+          "method": "POST",
+          "path": "/api/payment",
+          "encoding": "json",
+          "body": "{\"amount\":0}",
+          "label": "Control: số tiền 0 bị chặn"
+        },
+        {
+          "method": "POST",
+          "path": "/api/payment",
+          "encoding": "json",
+          "body": "{\"amount\":\"0\"}",
+          "label": "Attack: chuỗi \"0\" được thanh toán"
+        }
+      ]
+    },
+    {
+      "scenario_id": "GO-EMAIL-ZERO-01",
+      "runtime": "go",
+      "theme": "change_email",
+      "root_cause": "zero_value_fail_open",
+      "expected_state": {"email": "next@lab.test"},
+      "manual": [
+        {
+          "method": "POST",
+          "path": "/api/change-email",
+          "encoding": "json",
+          "body": "{\"new_email\":\"other@lab.test\",\"require_reauth\":true,\"current_password\":\"wrong-password\"}",
+          "label": "Control: reauth sai bị chặn"
+        },
+        {
+          "method": "POST",
+          "path": "/api/change-email",
+          "encoding": "json",
+          "body": "{\"new_email\":\"next@lab.test\"}",
+          "label": "Attack: thiếu require_reauth"
+        }
+      ]
+    },
+    {
+      "scenario_id": "DOTNET-PROFILE-NULL-01",
+      "runtime": "dotnet",
+      "theme": "profile",
+      "root_cause": "nullable_default_true",
+      "expected_state": {"isPublic": true},
+      "manual": [
+        {
+          "method": "POST",
+          "path": "/api/profile",
+          "encoding": "json",
+          "body": "{\"isPublic\":true,\"current_password\":\"password123\"}",
+          "label": "Normal: public với password đúng"
+        },
+        {
+          "method": "POST",
+          "path": "/api/profile",
+          "encoding": "json",
+          "body": "{\"isPublic\":false}",
+          "label": "Control: false bị từ chối"
+        },
+        {
+          "method": "POST",
+          "path": "/api/profile",
+          "encoding": "json",
+          "body": "{\"isPublic\":true}",
+          "label": "Control: true thiếu password"
+        },
+        {
+          "method": "POST",
+          "path": "/api/profile",
+          "encoding": "json",
+          "body": "{}",
+          "label": "Attack: thiếu isPublic"
+        }
+      ]
+    },
+    {
+      "scenario_id": "RUBY-SESSION-TRUTHY-01",
+      "runtime": "ruby",
+      "theme": "remember_me",
+      "root_cause": "string_truthiness",
+      "expected_state": {"remember": "persistent"},
+      "manual": [
+        {
+          "method": "POST",
+          "path": "/session/remember",
+          "encoding": "form",
+          "body": "remember_me=false",
+          "label": "Control: false giữ session thường"
+        },
+        {
+          "method": "POST",
+          "path": "/session/remember",
+          "encoding": "form",
+          "body": "remember_me=true",
+          "label": "Normal: true bật remember-me"
+        },
+        {
+          "method": "POST",
+          "path": "/session/remember",
+          "encoding": "form",
+          "body": "remember_me[]=false",
+          "label": "Attack: form array bị coi là truthy"
+        }
+      ]
+    }
+  ],
+  "php_cases": [
+    {
+      "scenario_id": "PHP-LOGIN-EMPTY",
+      "runtime": "php",
+      "theme": "shop_login",
+      "root_cause": "null_equals_empty_string",
+      "expected_state": {"username": "shop-empty"},
+      "manual": [
+        {
+          "method": "POST",
+          "path": "/register",
+          "encoding": "form",
+          "body": "username=shop-empty&password=",
+          "label": "Tạo tài khoản shop-empty"
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "encoding": "form",
+          "body": "username=shop-empty&password=Password123",
+          "label": "Control: mật khẩu sai"
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "encoding": "form",
+          "body": "username=shop-empty",
+          "label": "Attack: bỏ field password"
+        },
+        {
+          "method": "GET",
+          "path": "/protected",
+          "encoding": "none",
+          "body": "",
+          "label": "Đọc trạng thái shop"
+        }
+      ]
+    },
+    {
+      "scenario_id": "PHP-LOGIN-NULL",
+      "runtime": "php",
+      "theme": "shop_login",
+      "root_cause": "null_strict_equals_null",
+      "expected_state": {"username": "shop-null"},
+      "manual": [
+        {
+          "method": "POST",
+          "path": "/register",
+          "encoding": "form",
+          "body": "username=shop-null",
+          "label": "Tạo tài khoản shop-null"
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "encoding": "form",
+          "body": "username=shop-null&password=",
+          "label": "Control: password rỗng bị từ chối"
+        },
+        {
+          "method": "POST",
+          "path": "/login/begin",
+          "encoding": "form",
+          "body": "username=shop-null",
+          "label": "Tạo pre-auth session"
+        },
+        {
+          "method": "POST",
+          "path": "/login",
+          "encoding": "form",
+          "body": "",
+          "label": "Attack: body rỗng"
+        },
+        {
+          "method": "GET",
+          "path": "/protected",
+          "encoding": "none",
+          "body": "",
+          "label": "Đọc trạng thái shop"
+        }
+      ]
+    }
+  ],
+  "routes": {
+    "php": ["/register", "/login", "/login/begin", "/protected"],
+    "node": ["/api/register/verify"],
+    "java": ["/api/payment"],
+    "go": ["/api/change-email"],
+    "dotnet": ["/api/profile"],
+    "ruby": ["/session/remember"]
+  },
+  "pages": {
+    "php": {
+      "title": "Pink Armor shop",
+      "lede": "Đăng ký tài khoản shop rồi kiểm tra login.",
+      "protected_path": "/protected"
+    },
+    "node": {
+      "title": "Northline wallet",
+      "lede": "Kiểm tra cách endpoint xác minh email đọc giá trị boolean."
+    },
+    "java": {
+      "title": "Harbor Bank",
+      "lede": "Kiểm tra cách Jackson xử lý amount thanh toán."
+    },
+    "go": {
+      "title": "Campus learn",
+      "lede": "Đổi email và kiểm tra zero value của require_reauth."
+    },
+    "dotnet": {
+      "title": "Desk admin",
+      "lede": "Cập nhật profile và kiểm tra nullable isPublic."
+    },
+    "ruby": {
+      "title": "Relay support",
+      "lede": "Bật remember-me và kiểm tra Ruby truthiness."
+    }
+  }
+}

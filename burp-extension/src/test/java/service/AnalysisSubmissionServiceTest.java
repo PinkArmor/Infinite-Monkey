@@ -9,6 +9,7 @@ import burp.api.montoya.http.message.requests.HttpRequest;
 import burp.api.montoya.http.message.responses.HttpResponse;
 import burp.api.montoya.logging.Logging;
 import http.AiHttpClient;
+import http.BackendAnalysisException;
 import http.HttpTransactionExtractor;
 import java.awt.Component;
 import java.awt.Container;
@@ -58,6 +59,25 @@ class AnalysisSubmissionServiceTest {
         responsePresent ? new HttpResponseData(200, Map.of(), "<p>monkey</p>") : null);
   }
 
+  private static TriageResponse authTriage() {
+    return new TriageResponse(
+        "success",
+        List.of(),
+        List.of(
+            new FamilyCapability("injection", "xss", "supported_now"),
+            new FamilyCapability("authentication", "authentication_logic", "supported_now")),
+        new BugBoundaryResult(
+            List.of(),
+            List.of(),
+            new BugBoundaryResult.Actions(
+                new TriageActionState(
+                    "disabled", "weak_correlation", "Evidence review", false, List.of()),
+                new TriageActionState(
+                    "enabled", "manual_override_available", "Manual review", true, List.of())),
+            null),
+        new TriageResponse.BackendCapabilities("rule", true, true, true));
+  }
+
   private static TriageResponse triageResponse(boolean suggested) {
     var run =
         new TriageActionState(
@@ -73,8 +93,9 @@ class AnalysisSubmissionServiceTest {
         "success",
         List.of(),
         List.of(new FamilyCapability("injection", "xss", "supported_now")),
-        new BugBoundaryResult(List.of(), List.of(), new BugBoundaryResult.Actions(run, override)),
-        new TriageResponse.BackendCapabilities("rule", true));
+        new BugBoundaryResult(
+            List.of(), List.of(), new BugBoundaryResult.Actions(run, override), null),
+        new TriageResponse.BackendCapabilities("rule", true, true, true));
   }
 
   @SuppressWarnings("unchecked")
@@ -275,6 +296,204 @@ class AnalysisSubmissionServiceTest {
       verify(tab, timeout(3000))
           .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
       verify(tab, times(1)).addJob(any());
+    }
+  }
+
+  @Test
+  void authenticationRunsOnItsOwnEndpointAndRetriesAfterFailure() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(authTriage());
+    when(client.analyzeAuthentication(eq(transaction), anyString()))
+        .thenThrow(new BackendAnalysisException("AUTH_INDEX_NOT_READY", "index"))
+        .thenReturn(
+            new AuthenticationAnalysisResult(
+                "authentication", "POST /php/login.", "Shop login.", List.of(), List.of(), true));
+    var actions = captureActions(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(id, JobAction.RUN_AUTHENTICATION_LOGIC);
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.AUTHENTICATION_FAILED));
+      verify(client, never()).analyze(any(), any());
+      verify(client, never()).analyzeSsti(any(), any());
+      actions.get().accept(id, JobAction.RETRY_AUTHENTICATION_LOGIC);
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.AUTHENTICATION_COMPLETED
+                          && job.authenticationResult() != null
+                          && job.authenticationResult().needsVerification()));
+      verify(client, times(2)).analyzeAuthentication(eq(transaction), eq(id));
+    }
+  }
+
+  @Test
+  void authenticationActiveFlowReusesExistingPlanRunConfirmActions() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    var analysis =
+        new AuthenticationAnalysisResult(
+            "authentication",
+            "POST /verify.",
+            "Verify account.",
+            List.of(
+                new AuthenticationHypothesis(
+                    "loose_equality_coercion",
+                    "String one is accepted.",
+                    List.of("POST /verify."),
+                    List.of(),
+                    List.of())),
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-EQUAL-001", "loose_equality_coercion", "synthetic://auth/equal", 0.8)),
+            true);
+    var candidate =
+        new AuthenticationActiveCandidate(
+            "cand-auth",
+            "loose_equality_coercion",
+            "String one",
+            "Set the claim",
+            List.of(
+                new AuthenticationActiveMutation(
+                    "set", List.of("emailVerified"), "\"1\"", "Set the claim")),
+            "{\"emailVerified\":\"1\"}",
+            "verified=true");
+    var plan =
+        new AuthenticationActivePlan(
+            "success",
+            "auth-plan",
+            600,
+            List.of(candidate),
+            "cand-auth",
+            "String coercion matches the observation.",
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-EQUAL-001", "loose_equality_coercion", "synthetic://auth/equal", 0.8)),
+            "preview");
+    var evidence =
+        new AuthenticationActiveEvidence(
+            "Mutated request",
+            new AuthenticationActiveEvidence.Request(
+                "POST",
+                "https://lab.test/verify",
+                "application/json",
+                "{\"emailVerified\":true,\"code\":\"123456\"}",
+                List.of("Content-Type: application/json")),
+            new AuthenticationActiveEvidence.Response(
+                200,
+                "application/json",
+                "{\"verified\":false}",
+                List.of("Content-Type: application/json")),
+            new AuthenticationActiveEvidence.Request(
+                "POST",
+                "https://lab.test/verify",
+                "application/json",
+                "{\"emailVerified\":\"1\"}",
+                List.of("Content-Type: application/json")),
+            new AuthenticationActiveEvidence.Response(
+                200,
+                "application/json",
+                "{\"verified\":true}",
+                List.of("Content-Type: application/json")),
+            List.of(
+                new AuthenticationActiveChange(
+                    "request",
+                    "changed",
+                    "body.emailVerified",
+                    "true",
+                    "\"1\"",
+                    "Changed request field emailVerified.")),
+            List.of("verified=true"));
+    var run =
+        new AuthenticationActiveRun(
+            "success",
+            "auth-run",
+            "auth-plan",
+            "COMPLETED",
+            candidate,
+            new AuthenticationActiveRunResult(
+                "confirmed_bypass",
+                "loose_equality_coercion",
+                "medium",
+                "CWE-697 Incorrect Comparison",
+                6.5,
+                "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+                "The string claim verified the account.",
+                candidate.mutations(),
+                List.of(evidence)),
+            null);
+    var confirmation =
+        new AuthenticationActiveConfirm(
+            "success",
+            "auth-run",
+            true,
+            "confirmed_bypass",
+            "loose_equality_coercion",
+            "medium",
+            "CWE-697 Incorrect Comparison",
+            6.5,
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            candidate.mutations(),
+            List.of(evidence),
+            "Confirmed.");
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(authTriage());
+    when(client.analyzeAuthentication(eq(transaction), anyString())).thenReturn(analysis);
+    when(client.createAuthenticationActivePlan(eq(transaction), anyList(), anyString()))
+        .thenReturn(plan);
+    when(client.startAuthenticationActiveRun(eq("auth-plan"), eq("cand-auth"), anyString()))
+        .thenReturn(run);
+    when(client.confirmAuthenticationActiveRun(eq("auth-run"), anyString()))
+        .thenReturn(confirmation);
+    var actions = captureActions(tab);
+    var activeRuns = captureActiveRuns(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(id, JobAction.RUN_AUTHENTICATION_LOGIC);
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.AUTHENTICATION_COMPLETED));
+      actions.get().accept(id, JobAction.CREATE_AUTHENTICATION_ACTIVE_PLAN);
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.AUTHENTICATION_ACTIVE_READY
+                          && job.authenticationActive().plan().equals(plan)));
+      activeRuns.get().accept(id, candidate.candidateId());
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.AUTHENTICATION_ACTIVE_COMPLETED
+                          && job.authenticationActive().run().equals(run)));
+      actions.get().accept(id, JobAction.CONFIRM_AUTHENTICATION_ACTIVE);
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.AUTHENTICATION_CONFIRMED
+                          && job.authenticationActive().confirmation().equals(confirmation)));
     }
   }
 

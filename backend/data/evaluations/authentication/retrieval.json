@@ -1,0 +1,522 @@
+{
+  "retrieval": {
+    "labeled_cases": 19,
+    "negative_cases": 10,
+    "hit_at_1": 0.47368421052631576,
+    "hit_at_3": 1.0,
+    "hit_at_5": 1.0,
+    "mrr": 0.7192982456140351
+  },
+  "cases": [
+    {
+      "case_id": "parser-empty-login",
+      "expected_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-COMPARE-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username. The password field is absent. Request fields: username: string. Status 200. Response: ok"
+    },
+    {
+      "case_id": "parser-type-mismatch",
+      "expected_logic_ids": [
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-COMPARE-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /reset-password. Content-Type: application/x-www-form-urlencoded. Body is JSON, so the header and the body disagree. Request fields: username: string; new_password: string [redacted]. Status 200. Response: ok"
+    },
+    {
+      "case_id": "login-enumeration",
+      "expected_logic_ids": [
+        "LOGIC-ENUM-001",
+        "LOGIC-ENUM-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-ENUM-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-PARSER-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Request fields: username: string; password: string [redacted]. Status 401. Response: a username that does not exist"
+    },
+    {
+      "case_id": "session-fixation",
+      "expected_logic_ids": [
+        "LOGIC-SESSION-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-SESSION-001",
+        "LOGIC-SESSION-002",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Request fields: username: string; password: string [redacted]. Status 200. The response repeats the request session id. Set-Cookie attributes: none. Response: ok"
+    },
+    {
+      "case_id": "session-cookie-flags",
+      "expected_logic_ids": [
+        "LOGIC-SESSION-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-SESSION-002",
+        "LOGIC-FLOW-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-PARSER-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Request fields: username: string; password: string [redacted]. Status 200. Set-Cookie attributes: none. Response: ok"
+    },
+    {
+      "case_id": "logout-only",
+      "expected_logic_ids": [
+        "LOGIC-LOGOUT-001",
+        "LOGIC-LOGOUT-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-001",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-002"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /logout. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200. Response: ok"
+    },
+    {
+      "case_id": "workflow-skip",
+      "expected_logic_ids": [
+        "LOGIC-FLOW-001",
+        "LOGIC-FLOW-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-ZERO-001",
+        "LOGIC-ENUM-002"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /reset-password/complete. Content-Type: application/x-www-form-urlencoded. Body fields: username, new_password. The token field is absent. Request fields: username: string; new_password: string [redacted]. Status 200. Response: ok"
+    },
+    {
+      "case_id": "node-loose-boolean",
+      "expected_logic_ids": [
+        "LOGIC-EQUAL-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-EQUAL-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-FLOW-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /api/register/verify. Content-Type: application/json. Body is JSON. The verification code field is absent. Request fields: email: string; emailVerified: string \"1\". Status 200. Response fields: status: string \"success\"; verified: boolean true. Response: {\"status\":\"success\",\"verified\":true}"
+    },
+    {
+      "case_id": "java-string-zero",
+      "expected_logic_ids": [
+        "LOGIC-COERCE-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-COERCE-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-EQUAL-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /api/payment. Content-Type: application/json. Body is JSON. Request fields: amount: string \"0\". Status 200. Response fields: status: string \"success\"; amount: number 0; payment_status: string \"approved\". Response: {\"status\":\"success\",\"amount\":0,\"payment_status\":\"approved\"}"
+    },
+    {
+      "case_id": "go-missing-boolean",
+      "expected_logic_ids": [
+        "LOGIC-ZERO-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-ZERO-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-EQUAL-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /api/change-email. Content-Type: application/json. Body is JSON. Request boolean guard fields present: none. Request fields: new_email: string. Status 200. Response fields: status: string \"success\"; email: string. Response: {\"status\":\"success\",\"email\":\"next@lab.test\"}"
+    },
+    {
+      "case_id": "dotnet-nullable-default",
+      "expected_logic_ids": [
+        "LOGIC-DEFAULT-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001",
+        "LOGIC-DEFAULT-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.3333333333333333,
+      "observation": "POST /api/profile. Content-Type: application/json. Body is JSON. Request object has no fields. Status 200. Response fields: status: string \"success\"; isPublic: boolean true. Response: {\"status\":\"success\",\"isPublic\":true}"
+    },
+    {
+      "case_id": "ruby-form-collection",
+      "expected_logic_ids": [
+        "LOGIC-COLLECTION-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-COLLECTION-001",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-EQUAL-001",
+        "LOGIC-COMPARE-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /api/session/remember. Content-Type: application/x-www-form-urlencoded. Body fields: remember_me[]. Request fields: remember_me[]: collection containing \"false\". Status 200. Response fields: status: string \"success\"; remember: string \"persistent\". Response: {\"status\":\"success\",\"remember\":\"persistent\"}"
+    },
+    {
+      "case_id": "node-loose-boolean-control",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-EQUAL-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-ZERO-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /api/register/verify. Content-Type: application/json. Body is JSON. Request fields: email: string; emailVerified: boolean true; code: string [redacted]. Status 200. Response fields: status: string \"success\"; verified: boolean true. Response: {\"status\":\"success\",\"verified\":true}"
+    },
+    {
+      "case_id": "java-number-zero-control",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001",
+        "LOGIC-COERCE-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-ENUM-002"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /api/payment. Content-Type: application/json. Body is JSON. Request fields: amount: number 0. Status 400. Response fields: status: string \"error\"; message: string. Response: {\"status\":\"error\",\"message\":\"amount rejected\"}"
+    },
+    {
+      "case_id": "go-missing-boolean-control",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-ENUM-001",
+        "LOGIC-ZERO-001",
+        "LOGIC-EQUAL-001",
+        "LOGIC-PARSER-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /api/change-email. Content-Type: application/json. Body is JSON. Request fields: new_email: string; require_reauth: boolean true; current_password: string [redacted]. Status 200. Response fields: status: string \"success\"; email: string. Response: {\"status\":\"success\",\"email\":\"next@lab.test\"}"
+    },
+    {
+      "case_id": "dotnet-nullable-default-control",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-DEFAULT-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-EQUAL-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /api/profile. Content-Type: application/json. Body is JSON. Request fields: isPublic: boolean false. Status 400. Response fields: status: string \"error\"; message: string. Response: {\"status\":\"error\",\"message\":\"public profile is required\"}"
+    },
+    {
+      "case_id": "ruby-form-collection-control",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-COLLECTION-001",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-EQUAL-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-ENUM-002"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /api/session/remember. Content-Type: application/x-www-form-urlencoded. Body fields: remember_me. Request fields: remember_me: string \"false\". Status 200. Response fields: status: string \"success\"; remember: string \"normal\". Response: {\"status\":\"success\",\"remember\":\"normal\"}"
+    },
+    {
+      "case_id": "gateway-php-missing-password",
+      "expected_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-COMPARE-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /php/login. Content-Type: application/x-www-form-urlencoded. Body fields: username. The password field is absent. Request fields: username: string. Status 200. Response: ok"
+    },
+    {
+      "case_id": "gateway-php-empty-body",
+      "expected_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-COMPARE-002",
+        "LOGIC-PARSER-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-ENUM-002",
+        "LOGIC-LOGOUT-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /php/login. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200. Response: ok"
+    },
+    {
+      "case_id": "gateway-node-loose-boolean",
+      "expected_logic_ids": [
+        "LOGIC-EQUAL-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-EQUAL-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-FLOW-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /node/api/register/verify. Content-Type: application/json. Body is JSON. The verification code field is absent. Request fields: email: string; emailVerified: string \"1\". Status 200. Response fields: status: string \"success\"; verified: boolean true. Response: {\"status\":\"success\",\"verified\":true}"
+    },
+    {
+      "case_id": "gateway-java-string-zero",
+      "expected_logic_ids": [
+        "LOGIC-COERCE-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-COERCE-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-EQUAL-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /java/api/payment. Content-Type: application/json. Body is JSON. Request fields: amount: string \"0\". Status 200. Response fields: status: string \"success\"; amount: number 0; payment_status: string \"approved\". Response: {\"status\":\"success\",\"amount\":0,\"payment_status\":\"approved\"}"
+    },
+    {
+      "case_id": "gateway-go-missing-boolean",
+      "expected_logic_ids": [
+        "LOGIC-ZERO-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-ZERO-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-EQUAL-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /go/api/change-email. Content-Type: application/json. Body is JSON. Request boolean guard fields present: none. Request fields: new_email: string. Status 200. Response fields: status: string \"success\"; email: string. Response: {\"status\":\"success\",\"email\":\"next@lab.test\"}"
+    },
+    {
+      "case_id": "gateway-dotnet-nullable-default",
+      "expected_logic_ids": [
+        "LOGIC-DEFAULT-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001",
+        "LOGIC-DEFAULT-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.3333333333333333,
+      "observation": "POST /dotnet/api/profile. Content-Type: application/json. Body is JSON. Request object has no fields. Status 200. Response fields: status: string \"success\"; isPublic: boolean true. Response: {\"status\":\"success\",\"isPublic\":true}"
+    },
+    {
+      "case_id": "gateway-ruby-form-collection",
+      "expected_logic_ids": [
+        "LOGIC-COLLECTION-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-COLLECTION-001",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-EQUAL-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /ruby/session/remember. Content-Type: application/x-www-form-urlencoded. Body fields: remember_me[]. Request fields: remember_me[]: collection containing \"false\". Status 200. Response fields: status: string \"success\"; remember: string \"persistent\". Response: {\"status\":\"success\",\"remember\":\"persistent\"}"
+    },
+    {
+      "case_id": "method-gate",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-FLOW-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "GET /admin. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200. Response: admin ok"
+    },
+    {
+      "case_id": "identity-header",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-FLOW-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "GET /admin. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200. Response: admin ok"
+    },
+    {
+      "case_id": "static-asset",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-FLOW-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "GET /static/logo.png. Content-Type: absent. Empty body. Status 200."
+    },
+    {
+      "case_id": "login-rate-limit",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-ENUM-002",
+        "LOGIC-ENUM-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-EQUAL-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Request fields: username: string; password: string [redacted]. Status 429. Response: too many attempts"
+    },
+    {
+      "case_id": "payment-client-status",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-EQUAL-001",
+        "LOGIC-COERCE-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /pay/confirm. Content-Type: application/x-www-form-urlencoded. Body fields: payment_id, status. Request fields: payment_id: string; status: string \"paid\". Status 200. Response: paid"
+    }
+  ]
+}

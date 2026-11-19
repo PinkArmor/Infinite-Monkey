@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import html
 import json
 import secrets
@@ -51,9 +51,14 @@ from app.services.response_form_inputs import (
     unknown_param_schema,
 )
 from app.services.xss_lab_sheet import (
+    _has_control,
     blog_back_href,
     dom_sink_parameters,
     dom_source_excerpt,
+    hidden_added_parameter,
+    hidden_value,
+    lab_by_id,
+    merge_cookie,
     stored_comment_dom_excerpt,
 )
 
@@ -194,6 +199,14 @@ def browser_flow_supported(
     return method == "POST" and location == InputLocation.FORM and bool(render_url)
 
 
+def _set_cookie_values(response: httpx.Response) -> list[str]:
+    getter = getattr(response.headers, "get_list", None)
+    if getter is None:
+        value = response.headers.get("set-cookie")
+        return [value] if value else []
+    return list(getter("set-cookie"))
+
+
 def _origin_key(url: str) -> tuple[str, str, int | None]:
     split = urlsplit(url)
     return (split.scheme.lower(), (split.hostname or "").lower(), split.port)
@@ -282,26 +295,21 @@ class ActiveHttpSender:
                 response, hops = self._follow_stored_redirects(
                     client, response, url, method, body, headers
                 )
+                if form is not None:
+                    response, hops = self._open_stored_page(
+                        client, transaction, response, headers, hops, payload
+                    )
                 if form is not None and payload not in response.text:
-                    follow_headers = {
-                        name: value
-                        for name, value in headers.items()
-                        if name.lower() != "content-type"
-                    }
-                    href = blog_back_href(response.text)
-                    render_url = urljoin(str(response.url), href) if href else ""
-                    if render_url and _origin_key(render_url) == _origin_key(
-                        transaction.request.url
-                    ):
-                        response = client.get(render_url, headers=follow_headers)
-                        hops += 1
-                    if payload not in response.text and str(response.url) != (
-                        transaction.request.url
-                    ):
-                        response = client.get(
-                            transaction.request.url, headers=follow_headers
-                        )
-                        hops += 1
+                    response, hops, body = self._repost_fresh_csrf(
+                        client,
+                        transaction,
+                        form,
+                        payload,
+                        headers,
+                        response,
+                        hops,
+                        body,
+                    )
         except httpx.TimeoutException as exc:
             raise XssActiveError(
                 "ACTIVE_HTTP_TIMEOUT", "Active HTTP probe timed out."
@@ -368,6 +376,91 @@ class ActiveHttpSender:
             )
         return response, hops
 
+    def _open_stored_page(
+        self,
+        client: httpx.Client,
+        transaction: HttpTransaction,
+        response: httpx.Response,
+        headers: dict[str, str],
+        hops: int,
+        payload: str,
+    ) -> tuple[httpx.Response, int]:
+        follow_headers = {
+            name: value
+            for name, value in headers.items()
+            if name.lower() != "content-type"
+        }
+        href = blog_back_href(response.text)
+        render_url = urljoin(str(response.url), href) if href else ""
+        if render_url and _origin_key(render_url) == _origin_key(
+            transaction.request.url
+        ):
+            response = client.get(render_url, headers=follow_headers)
+            hops += 1
+        if payload not in response.text and str(response.url) != (
+            transaction.request.url
+        ):
+            response = client.get(transaction.request.url, headers=follow_headers)
+            hops += 1
+        return response, hops
+
+    def _repost_fresh_csrf(
+        self,
+        client: httpx.Client,
+        transaction: HttpTransaction,
+        form: ResponseFormProbe,
+        payload: str,
+        headers: dict[str, str],
+        response: httpx.Response,
+        hops: int,
+        body: str,
+    ) -> tuple[httpx.Response, int, str]:
+        """Post the comment again when the captured CSRF no longer matches."""
+        follow_headers = {
+            name: value
+            for name, value in headers.items()
+            if name.lower() != "content-type"
+        }
+        page = response
+        looked_up = False
+        if not hidden_value(page.text, "csrf"):
+            page = client.get(transaction.request.url, headers=follow_headers)
+            looked_up = True
+        fresh = hidden_value(page.text, "csrf")
+        old = next((value for name, value in form.fields if name == "csrf"), "")
+        fresh_cookie = merge_cookie(headers.get("Cookie"), _set_cookie_values(page))
+        if not fresh or (fresh == old and fresh_cookie == headers.get("Cookie")):
+            return response, hops, body
+        if looked_up:
+            hops += 1
+        if fresh_cookie:
+            headers["Cookie"] = fresh_cookie
+        pairs = [
+            (
+                name,
+                payload
+                if name == form.target_name
+                else fresh
+                if name == "csrf"
+                else value,
+            )
+            for name, value in form.fields
+        ]
+        body = urlencode(pairs)
+        posted = client.request(
+            form.method,
+            form.action,
+            headers=headers,
+            content=None if form.method == "GET" else body,
+        )
+        posted, extra = self._follow_stored_redirects(
+            client, posted, form.action, form.method, body, headers
+        )
+        posted, hops = self._open_stored_page(
+            client, transaction, posted, headers, hops + extra, payload
+        )
+        return posted, hops, body
+
     def _mutate_query(self, url: str, target: NormalizedInput, payload: str) -> str:
         split = urlsplit(url)
         query = self._mutate_pairs(split.query, target, payload)
@@ -406,7 +499,7 @@ class XssActiveService:
         sender: ActiveHttpSender | None = None,
         plan_ttl_seconds: int = 600,
         request_budget_total: int = 5,
-        model_decisions_total: int = 2,
+        model_decisions_total: int = 3,
     ):
         self.llm_client = llm_client
         self.llm_client_factory = llm_client_factory
@@ -469,6 +562,19 @@ class XssActiveService:
             dom_inputs.append(item)
             present.add(name)
         chosen.extend(dom_inputs)
+        hidden = hidden_added_parameter(transaction.response.body or "")
+        if hidden is not None and hidden.parameter not in present:
+            item = NormalizedInput(
+                name=hidden.parameter,
+                value="",
+                location=InputLocation.QUERY,
+                occurrence=1,
+                path=transaction.request.url,
+            )
+            dom_inputs.append(item)
+            chosen.append(item)
+        if hidden is not None:
+            chosen.sort(key=lambda item: item.name != hidden.parameter)
         candidates = tuple(self._candidate(item) for item in chosen)
         if not candidates:
             raise XssActiveError(
@@ -569,6 +675,10 @@ class XssActiveService:
             run = self.get_run(run_id)
             plan = self._plan(run.plan_id)
             target = self._selected_input(plan, run.selected_candidate)
+            hidden = hidden_added_parameter(plan.transaction.response.body or "")
+            if hidden is not None:
+                self._probe_added_parameter(run_id, plan, hidden)
+                return
             probe = plan.form_probes.get(run.selected_candidate.candidate_id)
             if probe is not None:
                 self._response_forms[run_id] = probe
@@ -602,6 +712,9 @@ class XssActiveService:
                 return
             if not first.evidence_ids:
                 excerpt = self._dom_source_excerpt(run_id, plan, target.name)
+                if excerpt and _external_script_sink(excerpt):
+                    self._continue_reflected_dom(run_id, plan, target, excerpt)
+                    return
                 if excerpt:
                     self._trace(
                         run_id,
@@ -652,23 +765,17 @@ class XssActiveService:
                             f"absent from the HTTP body: {comment_script[:240]}"
                         ),
                     )
-                    self._complete(
+                    self._continue_stored(
                         run_id,
-                        XssActiveClassification.POSSIBLE_XSS_NEEDS_BROWSER_VERIFY,
-                        0.7,
+                        plan,
+                        target,
+                        "stored_dom",
                         (
                             "The comment field is not echoed in the HTTP body. "
                             "A page script loads stored comments into the DOM: "
                             f"{comment_script}"
                         ),
                         ["stored_comment_loaded_by_script"],
-                        summary=XssEvidenceSummary(
-                            reflection_status="dom_source",
-                            transformation_status="not_in_http_body",
-                            structural_status="dom_sink",
-                            differential_status="not_tested",
-                            verification_status="passed",
-                        ),
                     )
                     return
                 if probe is not None:
@@ -686,23 +793,22 @@ class XssActiveService:
                             "the marker is not in the HTTP body."
                         ),
                     )
-                    self._complete(
+                    kind = (
+                        "stored_href"
+                        if probe.target_name == "website"
+                        else "stored_html"
+                    )
+                    self._continue_stored(
                         run_id,
-                        XssActiveClassification.POSSIBLE_XSS_NEEDS_BROWSER_VERIFY,
-                        0.7,
+                        plan,
+                        target,
+                        kind,
                         (
                             f"The form field {probe.target_name} was submitted, but "
                             "its value is not in the HTTP body. A stored value can "
-                            "be rendered later by the browser, so this check stays open."
+                            "be rendered later by the browser."
                         ),
                         ["stored_form_not_in_http_body"],
-                        summary=XssEvidenceSummary(
-                            reflection_status="dom_source",
-                            transformation_status="not_in_http_body",
-                            structural_status="dom_sink",
-                            differential_status="not_tested",
-                            verification_status="passed",
-                        ),
                     )
                     return
                 self._trace(
@@ -725,7 +831,40 @@ class XssActiveService:
                 )
                 return
 
+            if self._stored_form_needs_browser(run_id):
+                form = self._response_forms.get(run_id)
+                kind = (
+                    "stored_href"
+                    if form is not None and form.target_name == "website"
+                    else "stored_html"
+                )
+                self._continue_stored(
+                    run_id,
+                    plan,
+                    target,
+                    kind,
+                    (
+                        "The stored form value is rendered on a later page. "
+                        "Browser verification has to load that page."
+                    ),
+                    ["stored_form_rendered_later"],
+                )
+                return
+
             if "URL_LIKE" in parameter_rule_tags(target.name):
+                if self._comment_form_page(plan) and target.name == "website":
+                    self._continue_stored(
+                        run_id,
+                        plan,
+                        target,
+                        "stored_href",
+                        (
+                            "The website field is reflected from a comment form. "
+                            "The stored value can be a URL or a script URL."
+                        ),
+                        ["stored_form_rendered_later"],
+                    )
+                    return
                 self._complete_from_evidence(run_id)
                 return
 
@@ -851,6 +990,38 @@ class XssActiveService:
             payload_id,
             "verifier",
         )
+        if self._raw_reflection_verified(run_id):
+            decision = self._model_decision(run_id, "decision_2")
+            if self.get_run(run_id).state in {
+                ActiveRunState.FAILED,
+                ActiveRunState.CANCELLED,
+            }:
+                return
+            if decision is None or decision.action != XssActiveAction.REQUEST_BYPASS:
+                self._trace(
+                    run_id,
+                    "rule",
+                    "unencoded_reflection",
+                    [],
+                    XssActiveAction.REQUEST_BYPASS,
+                    None,
+                    "accepted",
+                    None,
+                    (
+                        "Unencoded reflection stayed stable after a fresh token. "
+                        "Try Bypass Payloads is open."
+                    ),
+                )
+                decision = _ModelDecision(
+                    XssActiveAction.REQUEST_BYPASS,
+                    None,
+                    [],
+                    "Unencoded reflection stayed stable after verification.",
+                    None,
+                    "",
+                )
+            self._finish_bypass_decision(run_id, plan, decision)
+            return
         self._complete_from_evidence(run_id)
 
     def get_probe_exchange(self, run_id: str) -> ProbeExchange | None:
@@ -888,7 +1059,9 @@ class XssActiveService:
         template = PAYLOAD_BY_ID[payload_id]
         token = secrets.token_hex(16)
         payload = template.render(token)
-        if payload_id == "marker_probe" and "URL_LIKE" in parameter_rule_tags(target.name):
+        if payload_id == "marker_probe" and "URL_LIKE" in parameter_rule_tags(
+            target.name
+        ):
             payload = f"https://example.com/im-{token}"
         request_number = self.get_run(run_id).request_budget_used + 1
         self._set_stage(run_id, ActiveRunStage.SENDING_PROBE)
@@ -979,7 +1152,10 @@ class XssActiveService:
                     )
                 ]
         angle_encoded_payload = payload.replace("<", "&lt;").replace(">", "&gt;")
-        if angle_encoded_payload != payload and angle_encoded_payload != encoded_payload:
+        if (
+            angle_encoded_payload != payload
+            and angle_encoded_payload != encoded_payload
+        ):
             encoded_offset = response.body.find(angle_encoded_payload)
             if encoded_offset >= 0:
                 token_offset = response.body.find(token, encoded_offset)
@@ -1199,15 +1375,18 @@ class XssActiveService:
         ):
             return "PAYLOAD_NOT_IN_PLAN"
         if decision.action == XssActiveAction.REQUEST_BYPASS:
-            if _characteristic_filter(run.evidence) is None:
+            if _characteristic_filter(
+                run.evidence
+            ) is None and not self._raw_reflection_verified(run_id):
                 return "BYPASS_NOT_GROUNDED"
         return None
 
     def _finish_bypass_decision(
         self, run_id: str, plan: _PlanRecord, decision: _ModelDecision
     ) -> None:
-        html = plan.transaction.response.body if plan.transaction.response else ""
-        if self._dom_source_excerpt(run_id, plan, self.get_run(run_id).selected_candidate.name):
+        if self._dom_source_excerpt(
+            run_id, plan, self.get_run(run_id).selected_candidate.name
+        ):
             self._trace(
                 run_id,
                 "policy",
@@ -1245,7 +1424,11 @@ class XssActiveService:
             None,
             "accepted",
             None,
-            "Qwen opened the bypass loop for an encoded or filtered reflection.",
+            (
+                "The bypass loop is open because the reflection stayed unencoded."
+                if self._raw_reflection_verified(run_id)
+                else "Qwen opened the bypass loop for an encoded reflection."
+            ),
         )
         self._llm_bypass_ready.add(run_id)
         self._complete_from_evidence(run_id)
@@ -1300,9 +1483,7 @@ class XssActiveService:
                 "prove executable XSS."
             )
         plan = self._plan(run.plan_id)
-        excerpt = self._dom_source_excerpt(
-            run_id, plan, run.selected_candidate.name
-        )
+        excerpt = self._dom_source_excerpt(run_id, plan, run.selected_candidate.name)
         if (
             excerpt
             and classification
@@ -1333,6 +1514,385 @@ class XssActiveService:
             limitations,
             summary=summary,
         )
+
+    def _probe_added_parameter(self, run_id: str, plan: _PlanRecord, lab) -> None:
+        """Probe a script-only query parameter with that lab's payload."""
+        url = plan.transaction.request.url
+        chosen = next(
+            (item for item in plan.candidates if item.name == lab.parameter),
+            None,
+        )
+        if chosen is not None:
+            with self._lock:
+                run = self._runs.get(run_id)
+                if run is not None:
+                    run.selected_candidate = chosen
+        if self.get_run(run_id).selected_candidate.name != lab.parameter:
+            self._trace(
+                run_id,
+                "rule",
+                "input_selection",
+                [],
+                XssActiveAction.SEND_CONTEXT_PROBE,
+                None,
+                "accepted",
+                None,
+                (
+                    f"{lab.parameter} is named in the response script and is not "
+                    "a visible control, so the active probe uses that parameter."
+                ),
+            )
+        target = NormalizedInput(
+            name=lab.parameter,
+            value="",
+            location=InputLocation.QUERY,
+            occurrence=1,
+            path=url,
+        )
+        self._send_literal_probe(
+            run_id, plan, target, f"lab_sheet_{lab.lab_id}", lab.payload
+        )
+        excerpt = dom_source_excerpt(
+            plan.transaction.response.body or "", lab.parameter
+        )
+        detail = f" {excerpt}" if excerpt else ""
+        self._complete(
+            run_id,
+            XssActiveClassification.POSSIBLE_XSS_NEEDS_BROWSER_VERIFY,
+            0.7,
+            (
+                f"The parameter {lab.parameter} is read from the URL by a page "
+                f"script and written into the DOM.{detail} The lab payload was "
+                "submitted on that parameter."
+            ),
+            [f"hidden_parameter:{lab.parameter}"],
+            summary=XssEvidenceSummary(
+                reflection_status="dom_source",
+                transformation_status="not_in_http_body",
+                structural_status="dom_sink",
+                differential_status="not_tested",
+                verification_status="passed",
+            ),
+        )
+
+    def _comment_form_page(self, plan: _PlanRecord) -> bool:
+        html = plan.transaction.response.body if plan.transaction.response else ""
+        return _has_control(html or "", "comment") and _has_control(html or "", "csrf")
+
+    def _continue_stored(
+        self,
+        run_id: str,
+        plan: _PlanRecord,
+        target: NormalizedInput,
+        kind: str,
+        explanation: str,
+        limitations: list[str],
+    ) -> None:
+        """Ask Qwen once whether the stored rule holds, then continue."""
+        if not self._confirm_stored(run_id, kind):
+            if self.get_run(run_id).state == ActiveRunState.FAILED:
+                return
+            self._complete(
+                run_id,
+                XssActiveClassification.INCONCLUSIVE,
+                0.4,
+                (
+                    "The stored-comment rule matched, but the model did not "
+                    "confirm stored XSS."
+                ),
+                ["stored_confirm_rejected"],
+            )
+            return
+        if kind == "stored_dom":
+            self._send_literal_probe(
+                run_id,
+                plan,
+                target,
+                "stored_dom_bypass",
+                lab_by_id("stored_dom").payload,
+            )
+            limitations = [*limitations, "stored_dom_bypass_sent"]
+            explanation = (
+                f"{explanation} The model confirmed stored DOM XSS, so the "
+                "breakpoint bypass was submitted."
+            )
+        else:
+            explanation = f"{explanation} The model confirmed stored XSS."
+        reflected = kind != "stored_dom"
+        self._complete(
+            run_id,
+            XssActiveClassification.POSSIBLE_XSS_NEEDS_BROWSER_VERIFY,
+            0.7,
+            explanation,
+            limitations,
+            summary=XssEvidenceSummary(
+                reflection_status="observed" if reflected else "dom_source",
+                transformation_status="none" if reflected else "not_in_http_body",
+                structural_status=("structure_reflected" if reflected else "dom_sink"),
+                differential_status="not_tested",
+                verification_status="passed",
+            ),
+        )
+
+    def _confirm_stored(self, run_id: str, kind: str) -> bool:
+        client = self._llm_client()
+        if client is None:
+            self._fail(
+                run_id,
+                "MODEL_DECISION_FAILED",
+                "No Qwen client is configured.",
+            )
+            return False
+        run = self.get_run(run_id)
+        if run.model_decisions_used >= self.model_decisions_total:
+            return False
+        with self._lock:
+            self._runs[run_id].model_decisions_used += 1
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "stored_xss": {"type": "string", "enum": ["yes", "no"]},
+                "reason": {"type": "string", "minLength": 1, "maxLength": 240},
+            },
+            "required": ["stored_xss", "reason"],
+        }
+        prompt = (
+            "META-PROMPT: XSS_STORED_CONFIRM_V1\n"
+            "The active rule already classified this request as stored XSS "
+            f"of kind {kind}. Confirm that classification from the signal. "
+            "Do not write a payload. Do not claim JavaScript executed.\n"
+            "Return JSON with stored_xss yes or no, and a short reason.\n"
+            f"Signal: {kind}. Selected input: {run.selected_candidate.name}."
+        )
+        try:
+            raw = client.generate_with_schema(prompt, schema)
+            data = json.loads(raw)
+            confirmed = isinstance(data, dict) and data.get("stored_xss") == "yes"
+            reason = str(data.get("reason") or "") if isinstance(data, dict) else ""
+        except (LLMClientError, json.JSONDecodeError, TypeError, ValueError):
+            self._trace(
+                run_id,
+                "qwen",
+                "stored_confirm",
+                [],
+                XssActiveAction.STOP,
+                None,
+                "rejected",
+                "MODEL_DECISION_FAILED",
+                "Stored XSS confirmation failed.",
+            )
+            self._fail(
+                run_id,
+                "MODEL_DECISION_FAILED",
+                "Stored XSS confirmation failed.",
+            )
+            return False
+        self._trace(
+            run_id,
+            "qwen",
+            "stored_confirm",
+            [],
+            XssActiveAction.STOP,
+            None,
+            "accepted" if confirmed else "rejected",
+            None if confirmed else "STORED_NOT_CONFIRMED",
+            reason or ("Stored XSS confirmed." if confirmed else "Not stored XSS."),
+            raw_model_output_redacted=raw[:4096],
+        )
+        return confirmed
+
+    def _continue_reflected_dom(
+        self,
+        run_id: str,
+        plan: _PlanRecord,
+        target: NormalizedInput,
+        excerpt: str,
+    ) -> None:
+        """Ask Qwen once, then send the reflected-DOM lab payload."""
+        self._trace(
+            run_id,
+            "rule",
+            "dom_source",
+            [],
+            XssActiveAction.REQUEST_VERIFICATION,
+            None,
+            "accepted",
+            None,
+            (
+                f"{target.name} is not in the HTTP body. An external script "
+                f"is the sink: {excerpt[:240]}"
+            ),
+        )
+        if not self._confirm_dom_script(run_id, target.name, excerpt):
+            if self.get_run(run_id).state == ActiveRunState.FAILED:
+                return
+            self._complete(
+                run_id,
+                XssActiveClassification.INCONCLUSIVE,
+                0.4,
+                (
+                    "An external script may read this parameter, but the model "
+                    "did not confirm a DOM sink."
+                ),
+                ["dom_script_confirm_rejected"],
+            )
+            return
+        lab = lab_by_id("reflected_dom")
+        self._send_literal_probe(
+            run_id,
+            plan,
+            target,
+            f"lab_sheet_{lab.lab_id}",
+            lab.payload,
+            observation="Submitted the reflected DOM script payload.",
+        )
+        if self.get_run(run_id).state in {
+            ActiveRunState.FAILED,
+            ActiveRunState.CANCELLED,
+            ActiveRunState.STOPPED_BY_LIMIT,
+        }:
+            return
+        self._complete(
+            run_id,
+            XssActiveClassification.POSSIBLE_XSS_NEEDS_BROWSER_VERIFY,
+            0.74,
+            (
+                f"The parameter {target.name} is not echoed in the HTTP body. "
+                "Qwen confirmed the external script sink, and one lab payload "
+                f"was sent: {excerpt}"
+            ),
+            ["dom_reflection_not_in_http_body", "qwen_confirmed_dom_sink"],
+            summary=XssEvidenceSummary(
+                reflection_status="dom_source",
+                transformation_status="not_in_http_body",
+                structural_status="dom_sink",
+                differential_status="not_tested",
+                verification_status="passed",
+            ),
+        )
+
+    def _confirm_dom_script(self, run_id: str, name: str, excerpt: str) -> bool:
+        client = self._llm_client()
+        if client is None:
+            self._fail(
+                run_id,
+                "MODEL_DECISION_FAILED",
+                "No Qwen client is configured.",
+            )
+            return False
+        run = self.get_run(run_id)
+        if run.model_decisions_used >= self.model_decisions_total:
+            return False
+        with self._lock:
+            self._runs[run_id].model_decisions_used += 1
+        schema = {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "dom_sink": {"type": "string", "enum": ["yes", "no"]},
+                "reason": {"type": "string", "minLength": 1, "maxLength": 240},
+            },
+            "required": ["dom_sink", "reason"],
+        }
+        prompt = (
+            "META-PROMPT: XSS_DOM_SCRIPT_CONFIRM_V1\n"
+            "The marker was not in the HTTP body. The page points at an "
+            f"external script for parameter {name}. Confirm that this script "
+            "is a DOM XSS sink worth one more probe. Do not write a payload. "
+            "Do not claim JavaScript executed.\n"
+            "Return JSON with dom_sink yes or no, and a short reason.\n"
+            f"Script evidence: {excerpt[:500]}"
+        )
+        try:
+            raw = client.generate_with_schema(prompt, schema)
+            data = json.loads(raw)
+            confirmed = isinstance(data, dict) and data.get("dom_sink") == "yes"
+            reason = str(data.get("reason") or "") if isinstance(data, dict) else ""
+        except (LLMClientError, json.JSONDecodeError, TypeError, ValueError):
+            self._trace(
+                run_id,
+                "qwen",
+                "dom_script_confirm",
+                [],
+                XssActiveAction.STOP,
+                None,
+                "rejected",
+                "MODEL_DECISION_FAILED",
+                "DOM script confirmation failed.",
+            )
+            self._fail(
+                run_id,
+                "MODEL_DECISION_FAILED",
+                "DOM script confirmation failed.",
+            )
+            return False
+        self._trace(
+            run_id,
+            "qwen",
+            "dom_script_confirm",
+            [],
+            XssActiveAction.STOP,
+            None,
+            "accepted" if confirmed else "rejected",
+            None if confirmed else "DOM_SINK_NOT_CONFIRMED",
+            reason or ("DOM sink confirmed." if confirmed else "Not a DOM sink."),
+            raw_model_output_redacted=raw[:4096],
+        )
+        return confirmed
+
+    def _send_literal_probe(
+        self,
+        run_id: str,
+        plan: _PlanRecord,
+        target: NormalizedInput,
+        payload_id: str,
+        payload: str,
+        observation: str = "Submitted the stored DOM breakpoint bypass.",
+    ) -> None:
+        if self.get_run(run_id).request_budget_used >= self.request_budget_total:
+            self._stop_by_limit(run_id)
+            return
+        request_number = self.get_run(run_id).request_budget_used + 1
+        response = self.sender.send(
+            plan.transaction,
+            target,
+            payload,
+            form=self._response_forms.get(run_id),
+        )
+        self._store_probe_exchange(run_id, response)
+        step = XssProbeStep(
+            request_number=request_number,
+            action=XssActiveAction.SEND_CONTEXT_PROBE,
+            payload_id=payload_id,
+            payload_family=payload_id,
+            state="sent",
+            observation=observation,
+            evidence_ids=[],
+        )
+        with self._lock:
+            run = self._runs[run_id]
+            if run.state == ActiveRunState.CANCELLED:
+                return
+            run.request_budget_used += 1
+            run.steps.append(step)
+        self._trace(
+            run_id,
+            "rule",
+            "probe_sent",
+            [],
+            XssActiveAction.SEND_CONTEXT_PROBE,
+            payload_id,
+            "accepted",
+            None,
+            step.observation,
+        )
+
+    def _stored_form_needs_browser(self, run_id: str) -> bool:
+        form = self._response_forms.get(run_id)
+        if form is None or form.target_name not in {"comment", "website"}:
+            return False
+        return any(item.render_url for item in self.get_run(run_id).evidence)
 
     def _dom_source_excerpt(
         self, run_id: str, plan: _PlanRecord, name: str
@@ -1504,6 +2064,16 @@ class XssActiveService:
                 evidence_summary=run.evidence_summary,
             )
 
+    def _raw_reflection_verified(self, run_id: str) -> bool:
+        run = self.get_run(run_id)
+        summary = run.evidence_summary
+        return (
+            summary.verification_status == "passed"
+            and summary.transformation_status == "none"
+            and summary.reflection_status == "observed"
+            and _characteristic_filter(run.evidence) is None
+        )
+
     def _summary(
         self, evidence: list[XssActiveEvidence], steps: list[XssProbeStep]
     ) -> XssEvidenceSummary:
@@ -1574,8 +2144,7 @@ class XssActiveService:
                 )
                 else "onerror_blocked"
                 if any(
-                    item.transformation_status == "onerror_blocked"
-                    for item in evidence
+                    item.transformation_status == "onerror_blocked" for item in evidence
                 )
                 else "none"
             ),
@@ -1780,7 +2349,9 @@ class XssActiveService:
             "is null, choose REQUEST_BYPASS. That opens Try Bypass Payloads. "
             "It does not confirm XSS.\n"
             "- Do not choose REQUEST_BYPASS when characteristic_filter is "
-            "null.\n"
+            "null, unless verification_status is passed and the "
+            "transformation is none. That unencoded reflection still needs "
+            "an execution payload, so choose REQUEST_BYPASS.\n"
             "- Do not choose REQUEST_BYPASS when dom_sink_excerpt is present. "
             "Choose REQUEST_VERIFICATION instead.\n"
             "- Do not choose REQUEST_VERIFICATION when characteristic_filter "
@@ -1891,6 +2462,17 @@ _BYPASS_TRANSFORMS = {
 }
 
 
+def _external_script_sink(excerpt: str) -> bool:
+    """True when the only DOM evidence is a script src, not an inline sink."""
+    lowered = excerpt.lower()
+    if "<script" not in lowered or "src=" not in lowered:
+        return False
+    return not any(
+        token in lowered
+        for token in ("document.write", "innerhtml", "outerhtml", "eval(", ".attr(")
+    )
+
+
 def _characteristic_filter(evidence) -> str | None:
     """Transform that blocks a tag, quote, or event-handler token."""
     for item in evidence:
@@ -1912,4 +2494,3 @@ def _filter_transform_hint(response: _ProbeResponse) -> str | None:
         if name == "x-infinite-monkey-transform" and value == "block-onerror":
             return "onerror_blocked"
     return None
-

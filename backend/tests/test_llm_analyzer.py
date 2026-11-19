@@ -115,6 +115,97 @@ def test_only_reflected_inputs_are_sent_and_duplicates_keep_source_order(transac
     assert '"occurrence": 2' in client.prompts[2]
 
 
+def test_search_results_script_is_reported_when_the_term_is_not_in_the_body():
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "GET",
+                "url": "https://lab.test/?search=gbgb",
+            },
+            "response": {
+                "status_code": 200,
+                "headers": {"Content-Type": "text/html"},
+                "body": "<script src='/resources/js/searchResults.js'></script>",
+            },
+        }
+    )
+    client = FakeLLMClient()
+
+    findings = LLMAnalyzer(client).analyze(transaction)
+
+    assert client.prompts == []
+    assert findings[0].weakness == "DOM Sink search"
+    assert any(item.weakness == "DOM Sink searchResults.js" for item in findings)
+    evidence = findings[0].evidence[0].description
+    assert "search is not echoed in the HTTP body" in evidence
+    assert "searchResults.js" in evidence
+
+
+def test_stored_comment_page_is_not_analyzed_as_reflected_or_dom():
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "GET",
+                "url": "https://lab.test/post?postId=2",
+            },
+            "response": {
+                "status_code": 200,
+                "headers": {"Content-Type": "text/html"},
+                "body": (
+                    "<h1>Stored XSS into anchor href</h1>"
+                    "<div class='blog-post'></div>"
+                    "<form action='/post/comment' method='POST'>"
+                    "<input type='hidden' name='postId' value='2'>"
+                    "<textarea name='comment'></textarea>"
+                    "<input name='website'>"
+                    "</form>"
+                    "<img src='/image/blog/posts/55.jpg'>"
+                    "<p>2 hours</p>"
+                ),
+            },
+        }
+    )
+    client = FakeLLMClient()
+
+    findings = LLMAnalyzer(client).analyze(transaction)
+
+    assert client.prompts == []
+    assert [item.weakness for item in findings] == ["Stored Comment Form"]
+    assert "not a DOM XSS sink" in findings[0].explanation
+    assert "comment" in findings[0].evidence[0].description
+
+
+def test_store_id_script_is_reported_without_a_model_call():
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "GET",
+                "url": "https://lab.test/product?productId=2",
+            },
+            "response": {
+                "status_code": 200,
+                "headers": {"Content-Type": "text/html"},
+                "body": (
+                    "<script>"
+                    "var store = (new URLSearchParams(window.location.search))"
+                    ".get('storeId');"
+                    "document.write('<option>' + store + '</option>');"
+                    "</script>"
+                ),
+            },
+        }
+    )
+    client = FakeLLMClient()
+
+    findings = LLMAnalyzer(client).analyze(transaction)
+
+    assert client.prompts == []
+    assert findings[0].weakness == "Hidden DOM Parameter storeId"
+    assert any(item.weakness == "DOM Sink document.write" for item in findings)
+    assert "storeId is not in the request" in findings[0].evidence[0].description
+    assert "document.write" in findings[0].evidence[0].description
+
+
 def test_no_reflection_returns_empty_without_calling_model(transaction):
     transaction.response.body = "<p>no supplied input appears here</p>"
     client = FakeLLMClient()
@@ -462,9 +553,10 @@ def test_selected_evidence_is_the_same_in_prompt_grounding_and_finding():
     assert prompt_data["reflection"]["observed_count"] > 5
     assert prompt_data["reflection"]["evidence_sampled"] is True
     assert "search results for 'a'" in selected[0]["excerpt"]
-    assert [entry["excerpt"] for entry in selected] == [
-        item.description.split(": ", 1)[1] for item in findings[0].evidence
-    ]
+    assert [
+        item.description.split(": ", 1)[1].split("\n", 1)[0]
+        for item in findings[0].evidence
+    ] == [entry["excerpt"] for entry in selected]
 
 
 def test_model_cannot_cite_original_occurrence_omitted_from_selected_evidence():

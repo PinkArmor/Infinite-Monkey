@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from app.correlation.reflection import shown_script, sink_name
 from app.domain.models.finding import Evidence, Finding, Severity
 from app.domain.models.xss_analysis_input import XssAnalysisInput
 from app.domain.models.xss_analysis_result import XssAnalysisResult
@@ -76,7 +77,10 @@ class XssFindingMapper:
     """Map grounded internal XSS analysis to the stable public Finding contract."""
 
     def map(
-        self, result: XssAnalysisResult, analysis_input: XssAnalysisInput
+        self,
+        result: XssAnalysisResult,
+        analysis_input: XssAnalysisInput,
+        body: str = "",
     ) -> Finding:
         if not isinstance(result, XssAnalysisResult):
             raise TypeError("result must be an XssAnalysisResult")
@@ -89,12 +93,12 @@ class XssFindingMapper:
             cwe=template.cwe,
             severity=template.severity,
             confidence=result.confidence,
-            evidence=self._map_evidence(analysis_input),
+            evidence=self._map_evidence(analysis_input, body),
             explanation=template.explanation,
             recommendation=template.recommendation,
         )
 
-    def _map_evidence(self, source: XssAnalysisInput) -> list[Evidence]:
+    def _map_evidence(self, source: XssAnalysisInput, body: str = "") -> list[Evidence]:
         parameter = source.parameter
         parameter_description = (
             f"Input {parameter.location.value}:{parameter.name!r} "
@@ -111,14 +115,26 @@ class XssFindingMapper:
                 )
             ]
 
-        return [
-            Evidence(
-                location="response.body",
-                description=(
-                    f"{parameter_description}; context={location.context}, "
-                    f"character={location.offset}, length={location.length}: "
-                    f"{location.excerpt}"
-                ),
+        evidence: list[Evidence] = []
+        for location in source.reflection.locations:
+            shown = location.excerpt
+            extra = ""
+            if location.context == "JAVASCRIPT" and body:
+                block = shown_script(
+                    body, location.offset, location.offset + location.length
+                )
+                if block and block not in shown:
+                    label = sink_name(block)
+                    sink = f"\nSink: {label}" if label else ""
+                    extra = f"{sink}\n{block}"
+            evidence.append(
+                Evidence(
+                    location="response.body",
+                    description=(
+                        f"{parameter_description}; context={location.context}, "
+                        f"character={location.offset}, length={location.length}: "
+                        f"{shown}{extra}"
+                    ),
+                )
             )
-            for location in source.reflection.locations
-        ]
+        return evidence

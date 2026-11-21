@@ -96,7 +96,14 @@
     {"rule_id":"mongodb.command_exception","technology":"MongoDB","category":"DATABASE","source":"RESPONSE_BODY","matcher":{"type":"CONTAINS","value":"MongoCommandException"},"strength":"EXPLICIT","evidence_group":"mongodb.exception"},
     {"rule_id":"mongodb.pymongo","technology":"MongoDB","category":"DATABASE","source":"RESPONSE_BODY","matcher":{"type":"CONTAINS","value":"pymongo.errors."},"strength":"EXPLICIT","evidence_group":"mongodb.exception"},
     {"rule_id":"mongodb.java","technology":"MongoDB","category":"DATABASE","source":"RESPONSE_BODY","matcher":{"type":"CONTAINS","value":"com.mongodb.Mongo"},"strength":"EXPLICIT","evidence_group":"mongodb.exception"},
-    {"rule_id":"mysql_mariadb.syntax_error","technology":"MySQL/MariaDB","category":"DATABASE","source":"RESPONSE_BODY","matcher":{"type":"CASE_INSENSITIVE_CONTAINS","value":"You have an error in your SQL syntax"},"strength":"STRONG","evidence_group":"mysql_mariadb.syntax_error"}
+    {"rule_id":"mysql_mariadb.syntax_error","technology":"MySQL/MariaDB","category":"DATABASE","source":"RESPONSE_BODY","matcher":{"type":"CASE_INSENSITIVE_CONTAINS","value":"You have an error in your SQL syntax"},"strength":"STRONG","evidence_group":"mysql_mariadb.syntax_error"},
+    {"rule_id":"flask.server_werkzeug","technology":"Flask","category":"BACKEND_FRAMEWORK","source":"RESPONSE_HEADER","locator":"Server","matcher":{"type":"CASE_INSENSITIVE_CONTAINS","value":"Werkzeug"},"strength":"STRONG","evidence_group":"flask.server"},
+    {"rule_id":"jinja.body","technology":"Jinja2","category":"BACKEND_FRAMEWORK","source":"RESPONSE_BODY","matcher":{"type":"CONTAINS","value":"Jinja2"},"strength":"EXPLICIT","evidence_group":"jinja.body"},
+    {"rule_id":"twig.body","technology":"Twig","category":"BACKEND_FRAMEWORK","source":"RESPONSE_BODY","matcher":{"type":"CONTAINS","value":"Twig"},"strength":"EXPLICIT","evidence_group":"twig.body"},
+    {"rule_id":"symfony.powered_by","technology":"Symfony","category":"BACKEND_FRAMEWORK","source":"RESPONSE_HEADER","locator":"X-Powered-By","matcher":{"type":"CASE_INSENSITIVE_CONTAINS","value":"Symfony"},"strength":"EXPLICIT","evidence_group":"symfony.powered_by"},
+    {"rule_id":"freemarker.body","technology":"FreeMarker","category":"BACKEND_FRAMEWORK","source":"RESPONSE_BODY","matcher":{"type":"CONTAINS","value":"FreeMarker"},"strength":"EXPLICIT","evidence_group":"freemarker.body"},
+    {"rule_id":"erb.body","technology":"ERB","category":"BACKEND_FRAMEWORK","source":"RESPONSE_BODY","matcher":{"type":"CONTAINS","value":"ERB template"},"strength":"EXPLICIT","evidence_group":"erb.body"},
+    {"rule_id":"smarty.body","technology":"Smarty","category":"BACKEND_FRAMEWORK","source":"RESPONSE_BODY","matcher":{"type":"CONTAINS","value":"Smarty"},"strength":"EXPLICIT","evidence_group":"smarty.body"}
   ],
   "relations": [
     {"rule_id":"wordpress.requires.php","source_technology":"WordPress","source_category":"CMS","technology":"PHP","category":"RUNTIME","relation_type":"REQUIRES"},

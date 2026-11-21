@@ -1,0 +1,356 @@
+{
+  "retrieval": {
+    "labeled_cases": 7,
+    "negative_cases": 5,
+    "hit_at_1": 0.8571428571428571,
+    "hit_at_3": 1.0,
+    "hit_at_5": 1.0,
+    "mrr": 0.9285714285714286
+  },
+  "cases": [
+    {
+      "case_id": "parser-empty-login",
+      "expected_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-COMPARE-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username. The password field is absent. Status 200. Response: ok"
+    },
+    {
+      "case_id": "parser-type-mismatch",
+      "expected_logic_ids": [
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-COMPARE-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /reset-password. Content-Type: application/x-www-form-urlencoded. Body is JSON, so the header and the body disagree. Status 200. Response: ok"
+    },
+    {
+      "case_id": "login-enumeration",
+      "expected_logic_ids": [
+        "LOGIC-ENUM-001",
+        "LOGIC-ENUM-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-ENUM-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-FLOW-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Status 401. Response: a username that does not exist"
+    },
+    {
+      "case_id": "session-fixation",
+      "expected_logic_ids": [
+        "LOGIC-SESSION-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-SESSION-001",
+        "LOGIC-SESSION-002",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-LOGOUT-002"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Status 200. The response repeats the request session id. Set-Cookie attributes: none. Response: ok"
+    },
+    {
+      "case_id": "session-cookie-flags",
+      "expected_logic_ids": [
+        "LOGIC-SESSION-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-SESSION-002",
+        "LOGIC-PARSER-002",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Status 200. Set-Cookie attributes: none. Response: ok"
+    },
+    {
+      "case_id": "logout-only",
+      "expected_logic_ids": [
+        "LOGIC-LOGOUT-001",
+        "LOGIC-LOGOUT-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-001",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-002"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5,
+      "observation": "POST /logout. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200. Response: ok"
+    },
+    {
+      "case_id": "workflow-skip",
+      "expected_logic_ids": [
+        "LOGIC-FLOW-001",
+        "LOGIC-FLOW-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-FLOW-001",
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-PARSER-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0,
+      "observation": "POST /reset-password/complete. Content-Type: application/x-www-form-urlencoded. Body fields: username, new_password. The token field is absent. Status 200. Response: ok"
+    },
+    {
+      "case_id": "method-gate",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-FLOW-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "GET /admin. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200. Response: admin ok"
+    },
+    {
+      "case_id": "identity-header",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-COMPARE-001",
+        "LOGIC-ENUM-002",
+        "LOGIC-FLOW-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "GET /admin. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200. Response: admin ok"
+    },
+    {
+      "case_id": "static-asset",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-FLOW-001",
+        "LOGIC-PARSER-001",
+        "LOGIC-LOGOUT-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-ENUM-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "GET /static/logo.png. Content-Type: absent. Empty body. Status 200."
+    },
+    {
+      "case_id": "login-rate-limit",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-ENUM-002",
+        "LOGIC-ENUM-001",
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001",
+        "LOGIC-FLOW-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Status 429. Response: too many attempts"
+    },
+    {
+      "case_id": "payment-client-status",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-PARSER-002",
+        "LOGIC-PARSER-001",
+        "LOGIC-ENUM-001",
+        "LOGIC-FLOW-001",
+        "LOGIC-LOGOUT-001"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null,
+      "observation": "POST /pay/confirm. Content-Type: application/x-www-form-urlencoded. Body fields: payment_id, status. Status 200. Response: paid"
+    }
+  ],
+  "llm": {
+    "passed": 7,
+    "failed": 5,
+    "cases": [
+      {
+        "case_id": "parser-empty-login",
+        "expect_hypotheses": "missing_field_loose_comparison",
+        "problems": [],
+        "passed": true,
+        "endpoint_function": "POST login endpoint",
+        "hypothesis_types": [
+          "missing_field_loose_comparison",
+          "authentication_workflow"
+        ]
+      },
+      {
+        "case_id": "parser-type-mismatch",
+        "expect_hypotheses": "parser_content_type",
+        "problems": [],
+        "passed": true,
+        "endpoint_function": "POST /reset-password bypasses schema validation",
+        "hypothesis_types": [
+          "parser_content_type"
+        ]
+      },
+      {
+        "case_id": "login-enumeration",
+        "expect_hypotheses": "username_enumeration",
+        "problems": [],
+        "passed": true,
+        "endpoint_function": "POST login endpoint",
+        "hypothesis_types": [
+          "username_enumeration",
+          "authentication_workflow"
+        ]
+      },
+      {
+        "case_id": "session-fixation",
+        "expect_hypotheses": "session_validation",
+        "problems": [
+          "missed_type"
+        ],
+        "passed": false,
+        "endpoint_function": "POST login endpoint accepts credentials",
+        "hypothesis_types": [
+          "session_invalidation"
+        ]
+      },
+      {
+        "case_id": "session-cookie-flags",
+        "expect_hypotheses": "session_validation",
+        "problems": [
+          "missed_type"
+        ],
+        "passed": false,
+        "endpoint_function": "POST login endpoint",
+        "hypothesis_types": [
+          "authentication_workflow"
+        ]
+      },
+      {
+        "case_id": "logout-only",
+        "expect_hypotheses": "unconfirmed",
+        "problems": [],
+        "passed": true,
+        "endpoint_function": "Logout endpoint accepts empty body with form content type",
+        "hypothesis_types": [
+          "session_invalidation"
+        ]
+      },
+      {
+        "case_id": "workflow-skip",
+        "expect_hypotheses": "authentication_workflow",
+        "problems": [
+          "missed_type"
+        ],
+        "passed": false,
+        "endpoint_function": "POST /reset-password/complete",
+        "hypothesis_types": [
+          "missing_field_loose_comparison"
+        ]
+      },
+      {
+        "case_id": "method-gate",
+        "expect_hypotheses": "empty",
+        "problems": [],
+        "passed": true,
+        "endpoint_function": "This request does not show an authentication action.",
+        "hypothesis_types": []
+      },
+      {
+        "case_id": "identity-header",
+        "expect_hypotheses": "empty",
+        "problems": [],
+        "passed": true,
+        "endpoint_function": "This request does not show an authentication action.",
+        "hypothesis_types": []
+      },
+      {
+        "case_id": "static-asset",
+        "expect_hypotheses": "empty",
+        "problems": [],
+        "passed": true,
+        "endpoint_function": "This request does not show an authentication action.",
+        "hypothesis_types": []
+      },
+      {
+        "case_id": "login-rate-limit",
+        "expect_hypotheses": "empty",
+        "problems": [
+          "false_positive"
+        ],
+        "passed": false,
+        "endpoint_function": "POST /login with form data",
+        "hypothesis_types": [
+          "username_enumeration",
+          "authentication_workflow"
+        ]
+      },
+      {
+        "case_id": "payment-client-status",
+        "expect_hypotheses": "empty",
+        "problems": [
+          "false_positive"
+        ],
+        "passed": false,
+        "endpoint_function": "POST /pay/confirm bypasses schema validation",
+        "hypothesis_types": [
+          "authentication_workflow"
+        ]
+      }
+    ]
+  }
+}

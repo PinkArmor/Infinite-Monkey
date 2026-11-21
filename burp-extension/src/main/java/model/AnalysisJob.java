@@ -23,7 +23,13 @@ public record AnalysisJob(
     BrowserVerificationResponse browserVerification,
     String browserVerificationError,
     XssBypassRun bypassRun,
-    String bypassError) {
+    String bypassError,
+    AuthenticationAnalysisResult authenticationResult,
+    String authenticationError,
+    AuthenticationActiveState authenticationActive,
+    AuthorizationAnalysisResult authorizationResult,
+    AuthorizationActiveState authorizationActive,
+    String authorizationError) {
   public static AnalysisJob queued(String method, String url) {
     return new AnalysisJob(
         UUID.randomUUID().toString(),
@@ -34,6 +40,12 @@ public record AnalysisJob(
         null,
         "",
         "",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
         null,
         null,
         null,
@@ -143,7 +155,13 @@ public record AnalysisJob(
         nextBrowserVerification,
         nextBrowserVerificationError,
         nextBypassRun,
-        nextBypassError);
+        nextBypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError);
   }
 
   public AnalysisJob withTransaction(HttpTransaction transaction) {
@@ -194,6 +212,44 @@ public record AnalysisJob(
         null,
         xssError,
         selectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError);
+  }
+
+  public AnalysisJob sstiAnalyzing() {
+    return copy(
+        AnalysisStatus.ANALYZING,
+        null,
+        null,
+        transaction,
+        triage,
+        triageError,
+        null,
+        "ssti",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null);
+  }
+
+  public AnalysisJob sstiChosen() {
+    return copy(
+        AnalysisStatus.WAITING_CONFIRMATION,
+        result,
+        null,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        "ssti",
         activePlan,
         activeRun,
         activeError,
@@ -543,5 +599,253 @@ public record AnalysisJob(
         browserVerificationError,
         bypassRun,
         error);
+  }
+
+  public AnalysisJob authenticationAnalyzing() {
+    return copyAuthentication(
+        AnalysisStatus.AUTHENTICATION_ANALYZING, null, null, "authentication_logic");
+  }
+
+  public AnalysisJob authenticationCompleted(AuthenticationAnalysisResult result) {
+    return copyAuthentication(AnalysisStatus.AUTHENTICATION_COMPLETED, result, null, null);
+  }
+
+  public AnalysisJob authenticationFailed(String error) {
+    return copyAuthentication(AnalysisStatus.AUTHENTICATION_FAILED, null, error, null);
+  }
+
+  public AnalysisJob authenticationActivePlanning() {
+    return copyAuthenticationActive(
+        AnalysisStatus.AUTHENTICATION_ACTIVE_PLANNING,
+        new AuthenticationActiveState(null, null, null, null));
+  }
+
+  public AnalysisJob authenticationActiveReady(AuthenticationActivePlan plan) {
+    return copyAuthenticationActive(
+        AnalysisStatus.AUTHENTICATION_ACTIVE_READY,
+        new AuthenticationActiveState(plan, null, null, null));
+  }
+
+  public AnalysisJob authenticationActiveRunning(AuthenticationActiveRun run) {
+    return copyAuthenticationActive(
+        AnalysisStatus.AUTHENTICATION_ACTIVE_RUNNING,
+        new AuthenticationActiveState(
+            authenticationActive == null ? null : authenticationActive.plan(), run, null, null));
+  }
+
+  public AnalysisJob authenticationActiveCompleted(AuthenticationActiveRun run) {
+    return copyAuthenticationActive(
+        AnalysisStatus.AUTHENTICATION_ACTIVE_COMPLETED,
+        new AuthenticationActiveState(
+            authenticationActive == null ? null : authenticationActive.plan(), run, null, null));
+  }
+
+  public AnalysisJob authenticationActiveFailed(String error) {
+    return copyAuthenticationActive(
+        AnalysisStatus.AUTHENTICATION_ACTIVE_FAILED,
+        new AuthenticationActiveState(
+            authenticationActive == null ? null : authenticationActive.plan(),
+            authenticationActive == null ? null : authenticationActive.run(),
+            null,
+            error));
+  }
+
+  public AnalysisJob authenticationConfirmed(AuthenticationActiveConfirm confirmation) {
+    return copyAuthenticationActive(
+        AnalysisStatus.AUTHENTICATION_CONFIRMED,
+        new AuthenticationActiveState(
+            authenticationActive == null ? null : authenticationActive.plan(),
+            authenticationActive == null ? null : authenticationActive.run(),
+            confirmation,
+            null));
+  }
+
+  private AnalysisJob copyAuthentication(
+      AnalysisStatus nextStatus,
+      AuthenticationAnalysisResult nextResult,
+      String nextError,
+      String nextSelectionSource) {
+    return new AnalysisJob(
+        id,
+        method,
+        url,
+        nextStatus,
+        result,
+        errorMessage,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        nextSelectionSource == null ? selectionSource : nextSelectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        nextResult,
+        nextError,
+        authenticationActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError);
+  }
+
+  private AnalysisJob copyAuthenticationActive(
+      AnalysisStatus nextStatus, AuthenticationActiveState nextActive) {
+    return new AnalysisJob(
+        id,
+        method,
+        url,
+        nextStatus,
+        result,
+        errorMessage,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        selectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        nextActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError);
+  }
+
+  public AnalysisJob authorizationAnalyzing() {
+    return copyAuthorization(
+        AnalysisStatus.AUTHORIZATION_ANALYZING, null, null, "authorization_logic");
+  }
+
+  public AnalysisJob authorizationCompleted(AuthorizationAnalysisResult result) {
+    return copyAuthorization(AnalysisStatus.AUTHORIZATION_COMPLETED, result, null, null);
+  }
+
+  public AnalysisJob authorizationFailed(String error) {
+    return copyAuthorization(AnalysisStatus.AUTHORIZATION_FAILED, null, error, null);
+  }
+
+  public AnalysisJob authorizationActivePlanning() {
+    return copyAuthorizationActive(
+        AnalysisStatus.AUTHORIZATION_ACTIVE_PLANNING,
+        new AuthorizationActiveState(null, null, null, null));
+  }
+
+  public AnalysisJob authorizationActiveReady(AuthorizationActivePlan plan) {
+    return copyAuthorizationActive(
+        AnalysisStatus.AUTHORIZATION_ACTIVE_READY,
+        new AuthorizationActiveState(plan, null, null, null));
+  }
+
+  public AnalysisJob authorizationActiveRunning(AuthorizationActiveRun run) {
+    return copyAuthorizationActive(
+        AnalysisStatus.AUTHORIZATION_ACTIVE_RUNNING,
+        new AuthorizationActiveState(
+            authorizationActive == null ? null : authorizationActive.plan(), run, null, null));
+  }
+
+  public AnalysisJob authorizationActiveCompleted(AuthorizationActiveRun run) {
+    return copyAuthorizationActive(
+        AnalysisStatus.AUTHORIZATION_ACTIVE_COMPLETED,
+        new AuthorizationActiveState(
+            authorizationActive == null ? null : authorizationActive.plan(), run, null, null));
+  }
+
+  public AnalysisJob authorizationActiveFailed(String error) {
+    return copyAuthorizationActive(
+        AnalysisStatus.AUTHORIZATION_ACTIVE_FAILED,
+        new AuthorizationActiveState(
+            authorizationActive == null ? null : authorizationActive.plan(),
+            authorizationActive == null ? null : authorizationActive.run(),
+            null,
+            error));
+  }
+
+  public AnalysisJob authorizationConfirmed(AuthorizationActiveConfirm confirmation) {
+    return copyAuthorizationActive(
+        AnalysisStatus.AUTHORIZATION_CONFIRMED,
+        new AuthorizationActiveState(
+            authorizationActive == null ? null : authorizationActive.plan(),
+            authorizationActive == null ? null : authorizationActive.run(),
+            confirmation,
+            null));
+  }
+
+  private AnalysisJob copyAuthorization(
+      AnalysisStatus nextStatus,
+      AuthorizationAnalysisResult nextResult,
+      String nextError,
+      String nextSelectionSource) {
+    return new AnalysisJob(
+        id,
+        method,
+        url,
+        nextStatus,
+        result,
+        errorMessage,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        nextSelectionSource == null ? selectionSource : nextSelectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        nextResult,
+        authorizationActive,
+        nextError);
+  }
+
+  private AnalysisJob copyAuthorizationActive(
+      AnalysisStatus nextStatus, AuthorizationActiveState nextActive) {
+    return new AnalysisJob(
+        id,
+        method,
+        url,
+        nextStatus,
+        result,
+        errorMessage,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        selectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        authorizationResult,
+        nextActive,
+        authorizationError);
   }
 }

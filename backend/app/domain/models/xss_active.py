@@ -200,6 +200,7 @@ class BrowserVerificationState(StrEnum):
 
 class BrowserVerificationVerdict(StrEnum):
     CONFIRMED_XSS = "confirmed_xss"
+    CONFIRMED_SSTI = "confirmed_ssti"
     NOT_CONFIRMED = "not_confirmed"
     INCONCLUSIVE = "inconclusive"
     UNSUPPORTED_BROWSER_FLOW = "unsupported_browser_flow"

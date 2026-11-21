@@ -1,4 +1,5 @@
 import json
+import logging
 
 import httpx
 import pytest
@@ -211,6 +212,59 @@ def test_config_reads_environment_explicitly(monkeypatch):
         "chosen-model:small",
         90.5,
     )
+
+
+def test_generate_structured_logs_counts_without_the_prompt(caplog):
+    def handle(request):
+        body = json.loads(request.content)
+        assert body["format"] == {"type": "object"}
+        assert body["think"] is False
+        return httpx.Response(
+            200,
+            json={
+                "done": True,
+                "response": '{"endpoint_function":"Checks a login."}',
+                "done_reason": "stop",
+                "prompt_eval_count": 12,
+                "eval_count": 4,
+            },
+        )
+
+    client = OllamaClient(OllamaConfig(), transport=httpx.MockTransport(handle))
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    result = client.generate_structured("secret prompt text", {"type": "object"})
+    assert result.text.startswith("{")
+    assert result.prompt_eval_count == 12
+    assert result.eval_count == 4
+    assert result.done_reason == "stop"
+    assert "prompt_eval_count=12" in caplog.text
+    assert "eval_count=4" in caplog.text
+    assert "done_reason=stop" in caplog.text
+    assert "secret prompt text" not in caplog.text
+
+
+def test_generate_structured_rejects_a_truncated_response(caplog):
+    client = OllamaClient(
+        OllamaConfig(),
+        transport=httpx.MockTransport(
+            lambda _: httpx.Response(
+                200,
+                json={
+                    "done": True,
+                    "response": '{"endpoint_function":',
+                    "done_reason": "length",
+                    "prompt_eval_count": 30,
+                    "eval_count": 512,
+                },
+            )
+        ),
+    )
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
+    with pytest.raises(OllamaOutputLimitError):
+        client.generate_structured("secret prompt text", {"type": "object"})
+    assert "eval_count=512" in caplog.text
+    assert "secret prompt text" not in caplog.text
+    assert '{"endpoint_function":' not in caplog.text
 
 
 @pytest.mark.parametrize(

@@ -117,7 +117,8 @@ def apply_transform(payload: str, transform_id: str, token: str | None = None) -
         return "".join(_HTML_ENTITIES.get(char, char) for char in payload)
     if transform_id == "zero_padded_entity":
         return "".join(
-            f"&#00000{ord(char)};" if char in _HTML_ENTITIES else char for char in payload
+            f"&#00000{ord(char)};" if char in _HTML_ENTITIES else char
+            for char in payload
         )
     if transform_id == "mixed_case":
         return _mixed_case(payload, token)
@@ -300,15 +301,21 @@ def _validate_representative(
         raise PayloadCatalogError(f"Representative {rep_id} has a non-execution signal")
     template = representative.get("payload_template")
     if not isinstance(template, str) or not template.strip():
-        raise PayloadCatalogError(f"Representative {rep_id} is missing a payload template")
+        raise PayloadCatalogError(
+            f"Representative {rep_id} is missing a payload template"
+        )
     if "/*{token}*/" in template or placeholder in template:
         raise PayloadCatalogError(
             f"Representative {rep_id} must not carry a token comment"
         )
     if not isinstance(representative.get("requires_interaction"), bool):
-        raise PayloadCatalogError(f"Representative {rep_id} is missing requires_interaction")
+        raise PayloadCatalogError(
+            f"Representative {rep_id} is missing requires_interaction"
+        )
     events = representative.get("browser_events")
-    if not isinstance(events, list) or not all(isinstance(item, str) for item in events):
+    if not isinstance(events, list) or not all(
+        isinstance(item, str) for item in events
+    ):
         raise PayloadCatalogError(f"Representative {rep_id} has invalid browser_events")
     if not isinstance(representative.get("order"), int):
         raise PayloadCatalogError(f"Representative {rep_id} is missing an order")
@@ -441,7 +448,9 @@ class PayloadCatalog:
         closing_tag: str = DEFAULT_CLOSING_TAG,
     ) -> tuple[Attempt, ...]:
         attempts: list[Attempt] = []
-        for family in self.context_families(contexts, include_deferred=include_deferred):
+        for family in self.context_families(
+            contexts, include_deferred=include_deferred
+        ):
             attempts.extend(self.plan_family(family, token, closing_tag=closing_tag))
         return tuple(attempts)
 

@@ -1,0 +1,52 @@
+{
+  "families": [
+    {
+      "family_id": "polyglot",
+      "engine": "",
+      "purpose": "See which template delimiters survive",
+      "payloads": ["${{<%[%'\"}}%\\"]
+    },
+    {
+      "family_id": "brace_multiply",
+      "engine": "jinja2_or_twig",
+      "purpose": "Arithmetic probe for brace delimiters",
+      "payloads": ["{{7*7}}"]
+    },
+    {
+      "family_id": "brace_string_multiply",
+      "engine": "jinja2_or_twig",
+      "purpose": "Split Jinja2 from Twig after brace arithmetic evaluates",
+      "payloads": ["{{7*'7'}}"]
+    },
+    {
+      "family_id": "dollar_multiply",
+      "engine": "freemarker",
+      "purpose": "Arithmetic probe for dollar delimiters",
+      "payloads": ["${7*7}"]
+    },
+    {
+      "family_id": "erb_multiply",
+      "engine": "erb",
+      "purpose": "Arithmetic probe for ERB delimiters",
+      "payloads": ["<%= 7*7 %>"]
+    },
+    {
+      "family_id": "smarty_multiply",
+      "engine": "smarty",
+      "purpose": "Arithmetic probe for Smarty delimiters",
+      "payloads": ["{7*7}"]
+    },
+    {
+      "family_id": "tornado_breakout",
+      "engine": "tornado",
+      "purpose": "Arithmetic breakout when the template is already in code context",
+      "payloads": ["user.name}}{{7*7}}"]
+    },
+    {
+      "family_id": "django_widthratio",
+      "engine": "django",
+      "purpose": "Arithmetic probe for Django templates",
+      "payloads": ["{% widthratio 7 1 7 %}"]
+    }
+  ]
+}

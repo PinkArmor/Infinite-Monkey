@@ -1,0 +1,296 @@
+{
+  "retrieval": {
+    "labeled_cases": 12,
+    "negative_cases": 6,
+    "hit_at_1": 0.6666666666666666,
+    "hit_at_3": 0.9166666666666666,
+    "hit_at_5": 1.0,
+    "mrr": 0.8125
+  },
+  "cases": [
+    {
+      "case_id": "direct-path-id",
+      "expected_logic_ids": [
+        "LOGIC-BOUNDARY-001",
+        "LOGIC-IDOR-001",
+        "LOGIC-IDOR-003",
+        "LOGIC-IDOR-005"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-003",
+        "LOGIC-IDOR-005",
+        "LOGIC-IDOR-003",
+        "LOGIC-VERIFY-001",
+        "LOGIC-IDOR-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5
+    },
+    {
+      "case_id": "query-user-id",
+      "expected_logic_ids": [
+        "LOGIC-IDOR-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-IDOR-001",
+        "LOGIC-IDOR-005",
+        "LOGIC-IDOR-003",
+        "LOGIC-IDOR-007",
+        "LOGIC-IDOR-002"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "json-owner-id",
+      "expected_logic_ids": [
+        "LOGIC-BOUNDARY-001",
+        "LOGIC-IDOR-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-IDENTITY-001",
+        "LOGIC-IDOR-003",
+        "LOGIC-IDOR-007",
+        "LOGIC-IDOR-001",
+        "LOGIC-IDOR-002"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.25
+    },
+    {
+      "case_id": "uuid-reference",
+      "expected_logic_ids": [
+        "LOGIC-IDOR-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-IDOR-002",
+        "LOGIC-IDOR-005",
+        "LOGIC-ROUTE-001",
+        "LOGIC-IDOR-009",
+        "LOGIC-IDOR-008"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "attachment-file",
+      "expected_logic_ids": [
+        "LOGIC-IDOR-002",
+        "LOGIC-IDOR-005"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-IDOR-005",
+        "LOGIC-IDOR-007",
+        "LOGIC-METHOD-003",
+        "LOGIC-IDOR-002",
+        "LOGIC-IDOR-008"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "nested-submission",
+      "expected_logic_ids": [
+        "LOGIC-IDOR-008"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-IDOR-008",
+        "LOGIC-IDOR-005",
+        "LOGIC-IDOR-007",
+        "LOGIC-IDOR-002",
+        "LOGIC-VERIFY-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "array-document-id",
+      "expected_logic_ids": [
+        "LOGIC-ARRAY-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-IDOR-005",
+        "LOGIC-ARRAY-001",
+        "LOGIC-ARRAY-002",
+        "LOGIC-HPP-002",
+        "LOGIC-HPP-003"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5
+    },
+    {
+      "case_id": "duplicate-message-id",
+      "expected_logic_ids": [
+        "LOGIC-HPP-002",
+        "LOGIC-HPP-003"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-HPP-002",
+        "LOGIC-HPP-003",
+        "LOGIC-IDOR-002",
+        "LOGIC-ARRAY-002",
+        "LOGIC-ARRAY-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "query-body-duplicate",
+      "expected_logic_ids": [
+        "LOGIC-HPP-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-HPP-002",
+        "LOGIC-HPP-003",
+        "LOGIC-ARRAY-002",
+        "LOGIC-IDOR-005",
+        "LOGIC-METHOD-001"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "method-mismatch",
+      "expected_logic_ids": [
+        "LOGIC-METHOD-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-001",
+        "LOGIC-IDOR-005",
+        "LOGIC-IDOR-008",
+        "LOGIC-IDOR-007",
+        "LOGIC-METHOD-003"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "method-override",
+      "expected_logic_ids": [
+        "LOGIC-METHOD-002",
+        "LOGIC-METHOD-003"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-001",
+        "LOGIC-METHOD-003",
+        "LOGIC-IDOR-007",
+        "LOGIC-METHOD-002",
+        "LOGIC-VERIFY-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5
+    },
+    {
+      "case_id": "path-representation",
+      "expected_logic_ids": [
+        "LOGIC-IDOR-002",
+        "LOGIC-ROUTE-001"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-IDOR-002",
+        "LOGIC-IDOR-005",
+        "LOGIC-METHOD-003",
+        "LOGIC-ROUTE-001",
+        "LOGIC-IDOR-007"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "static-asset",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-001",
+        "LOGIC-IDOR-007",
+        "LOGIC-METHOD-003",
+        "LOGIC-VERIFY-001",
+        "LOGIC-IDOR-005"
+      ],
+      "hit_at_5": null
+    },
+    {
+      "case_id": "login-only",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-001",
+        "LOGIC-METHOD-003",
+        "LOGIC-IDOR-004",
+        "LOGIC-IDOR-003",
+        "LOGIC-BOUNDARY-002"
+      ],
+      "hit_at_5": null
+    },
+    {
+      "case_id": "logout-only",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-001",
+        "LOGIC-IDOR-004",
+        "LOGIC-METHOD-003",
+        "LOGIC-VERIFY-001",
+        "LOGIC-IDOR-007"
+      ],
+      "hit_at_5": null
+    },
+    {
+      "case_id": "settings-without-object",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-001",
+        "LOGIC-IDOR-007",
+        "LOGIC-VERIFY-001",
+        "LOGIC-METHOD-003",
+        "LOGIC-IDOR-004"
+      ],
+      "hit_at_5": null
+    },
+    {
+      "case_id": "vertical-admin",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-001",
+        "LOGIC-IDOR-007",
+        "LOGIC-METHOD-003",
+        "LOGIC-VERIFY-001",
+        "LOGIC-IDOR-004"
+      ],
+      "hit_at_5": null
+    },
+    {
+      "case_id": "public-list",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-METHOD-001",
+        "LOGIC-IDOR-007",
+        "LOGIC-IDOR-003",
+        "LOGIC-METHOD-003",
+        "LOGIC-VERIFY-001"
+      ],
+      "hit_at_5": null
+    }
+  ]
+}

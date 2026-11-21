@@ -413,6 +413,126 @@ class AiHttpClientTest {
     }
   }
 
+  @Test
+  void authenticationAnalyzeParsesHypothesesAndRejectsABadShape() throws Exception {
+    String valid =
+        "{\"category\":\"authentication\",\"observed\":\"POST /php/login.\","
+            + "\"endpoint_function\":\"Shop login.\",\"hypotheses\":[{\"type\":\"missing_field_loose_comparison\","
+            + "\"reason\":\"The password field is absent.\",\"evidence\":[\"The password field is absent.\"],"
+            + "\"missing_information\":[],\"recommended_checks\":[\"Send the password.\"]}],"
+            + "\"retrieved_sources\":[{\"logic_id\":\"LOGIC-COMPARE-001\",\"category\":\"missing_field_loose_comparison\","
+            + "\"source_url\":\"https://www.php.net/manual/en/types.comparisons.php\",\"score\":0.5}],"
+            + "\"needs_verification\":true}";
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    java.util.concurrent.atomic.AtomicReference<String> path =
+        new java.util.concurrent.atomic.AtomicReference<>();
+    server.createContext(
+        "/api/v1/authentication/analyze",
+        exchange -> {
+          path.set(exchange.getRequestURI().getPath());
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = valid.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var result = client.analyzeAuthentication(transaction(), "job-1");
+      assertEquals("/api/v1/authentication/analyze", path.get());
+      assertEquals("authentication", result.category());
+      assertTrue(result.needsVerification());
+      assertEquals("LOGIC-COMPARE-001", result.sources().get(0).logicId());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void authenticationAnalyzeRejectsMissingVerificationAndOversizedLists() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    java.util.concurrent.atomic.AtomicReference<String> body =
+        new java.util.concurrent.atomic.AtomicReference<>(
+            "{\"category\":\"authentication\",\"observed\":\"POST /php/login.\","
+                + "\"endpoint_function\":\"Shop login.\",\"hypotheses\":[],"
+                + "\"retrieved_sources\":[],\"needs_verification\":false}");
+    server.createContext(
+        "/api/v1/authentication/analyze",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = body.get().getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      assertThrows(IOException.class, () -> client.analyzeAuthentication(transaction(), "job-1"));
+      body.set(fourHypotheses());
+      assertThrows(IOException.class, () -> client.analyzeAuthentication(transaction(), "job-1"));
+      body.set(sixSources());
+      assertThrows(IOException.class, () -> client.analyzeAuthentication(transaction(), "job-1"));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void authenticationIndexErrorUsesASafeMessage() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/api/v1/authentication/analyze",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes =
+              "{\"status\":\"error\",\"error\":{\"code\":\"AUTH_INDEX_NOT_READY\",\"message\":\"SECRET\"}}"
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(503, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      BackendAnalysisException error =
+          assertThrows(
+              BackendAnalysisException.class,
+              () -> client.analyzeAuthentication(transaction(), "job-1"));
+      assertEquals("AUTH_INDEX_NOT_READY", error.code());
+      assertEquals(
+          "Authentication index is not ready. Rebuild it or restart the backend.",
+          error.userMessage());
+      assertFalse(error.userMessage().contains("SECRET"));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  private static String fourHypotheses() {
+    String one =
+        "{\"type\":\"missing_field_loose_comparison\",\"reason\":\"Missing.\","
+            + "\"evidence\":[\"POST /php/login.\"],\"missing_information\":[],\"recommended_checks\":[]}";
+    return "{\"category\":\"authentication\",\"observed\":\"POST /php/login.\","
+        + "\"endpoint_function\":\"Shop login.\",\"hypotheses\":["
+        + one
+        + ","
+        + one
+        + ","
+        + one
+        + ","
+        + one
+        + "],\"retrieved_sources\":[],\"needs_verification\":true}";
+  }
+
+  private static String sixSources() {
+    String one =
+        "{\"logic_id\":\"LOGIC-COMPARE-001\",\"category\":\"missing_field_loose_comparison\","
+            + "\"source_url\":\"https://example.test\",\"score\":0.1}";
+    return "{\"category\":\"authentication\",\"observed\":\"POST /php/login.\","
+        + "\"endpoint_function\":\"Shop login.\",\"hypotheses\":[],\"retrieved_sources\":["
+        + String.join(",", java.util.Collections.nCopies(6, one))
+        + "],\"needs_verification\":true}";
+  }
+
   private static ExtensionConfig config(HttpServer server, Duration timeout) {
     return new ExtensionConfig(
         URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/v1/analyze"),

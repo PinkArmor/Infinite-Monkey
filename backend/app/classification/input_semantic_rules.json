@@ -13,6 +13,7 @@
     {"rule_id":"name.path","tag":"PATH_LIKE","names":["path","dir","directory","folder","location","filepath"]},
     {"rule_id":"name.command","tag":"COMMAND_LIKE","names":["cmd","command","exec","execute","shell","ping","process"]},
     {"rule_id":"name.template","tag":"TEMPLATE_LIKE","names":["template","tpl","view","layout"]},
+    {"rule_id":"name.ssti","tag":"SSTI_LIKE","names":["template","tmpl","content","body","message","msg","preview","preview_template","email","email_body","subject","html","markup","text","description","bio","comment","note","page","view","layout","theme","format","name","q","search","title"]},
     {"rule_id":"name.html","tag":"HTML_LIKE","names":["html","markup"]},
     {"rule_id":"name.content","tag":"CONTENT_LIKE","names":["content","body","message","description","comment","text","title"]},
     {"rule_id":"name.filter","tag":"FILTER_LIKE","names":["filter","where","condition"]},
@@ -27,7 +28,9 @@
     {"rule_id":"name.offset","tag":"OFFSET_LIKE","names":["offset","start"]},
     {"rule_id":"name.token","tag":"TOKEN_LIKE","names":["token","access_token","refresh_token","api_key","apikey","jwt","csrf","xsrf"]},
     {"rule_id":"name.session","tag":"SESSION_LIKE","names":["session","session_id","sessionid","sid"]},
-    {"rule_id":"name.code","tag":"CODE_LIKE","names":["code","otp","verification_code","auth_code"]}
+    {"rule_id":"name.code","tag":"CODE_LIKE","names":["code","otp","verification_code","auth_code"]},
+    {"rule_id":"name.auth_state","tag":"AUTH_STATE_LIKE","names":["email_verified","emailverified","is_public","ispublic","require_reauth","requirereauth","remember_me","rememberme","verified","current_password","currentpassword"]},
+    {"rule_id":"name.credential","tag":"CREDENTIAL_LIKE","names":["password","passwd","passphrase","secret_answer","security_answer"]}
   ],
   "suffix_rules": [
     {"rule_id":"suffix.identifier","tag":"IDENTIFIER_LIKE","suffixes":["_id"]},

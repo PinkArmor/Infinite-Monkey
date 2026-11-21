@@ -156,10 +156,43 @@ def test_dom_search_source_opens_browser_verify_without_an_http_marker():
     assert final["evidence_summary"]["reflection_status"] == "dom_source"
     assert final["evidence_summary"]["verification_status"] == "passed"
     assert (
-        final["result"]["final_classification"]
-        == "possible_xss_needs_browser_verify"
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
     )
     assert "document.write" in final["result"]["explanation"]
+
+
+def test_reflected_dom_script_asks_qwen_then_sends_the_lab_payload():
+    page = "<script src='/resources/js/searchResults.js'></script>"
+    llm = FakeDecisionClient(
+        {"dom_sink": "yes", "reason": "eval reads window.location.search."}
+    )
+    sender = FakeSender("none")
+    with active_client(llm, sender) as client:
+        final = wait_done(
+            client,
+            start_run(
+                client,
+                create_plan(
+                    client,
+                    transaction(
+                        "/",
+                        body=page,
+                        query="search=mckesson",
+                    ),
+                ),
+            )["run_id"],
+        )
+
+    assert final["request_budget_used"] == 2
+    assert final["request_budget_total"] == 5
+    assert final["model_decisions_used"] == 1
+    assert final["model_decisions_total"] == 3
+    assert "XSS_DOM_SCRIPT_CONFIRM_V1" in llm.calls[0][0]
+    assert '\\"-alert(1)}//' in sender.payloads
+    assert (
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    )
+    assert "qwen_confirmed_dom_sink" in final["result"]["limitations"]
 
 
 def test_plan_adds_store_id_when_the_page_script_reads_it():
@@ -175,7 +208,44 @@ def test_plan_adds_store_id_when_the_page_script_reads_it():
         plan = create_plan(
             client, transaction("/product", body=page, query="productId=1")
         )
-    assert "storeId" in [item["name"] for item in plan["candidates"]]
+    assert [item["name"] for item in plan["candidates"]][0] == "storeId"
+
+
+def test_product_id_run_probes_the_hidden_store_id_payload():
+    page = """
+    <html><body>
+    <script>
+    var store = (new URLSearchParams(window.location.search)).get('storeId');
+    document.write('<option>' + store + '</option>');
+    </script>
+    </body></html>
+    """
+    sender = FakeSender("none")
+    with active_client(FakeDecisionClient(), sender) as client:
+        plan = create_plan(
+            client, transaction("/product", body=page, query="productId=2")
+        )
+        product = next(
+            item for item in plan["candidates"] if item["name"] == "productId"
+        )
+        response = client.post(
+            "/api/v1/xss/active/runs",
+            json={
+                "plan_id": plan["plan_id"],
+                "candidate_id": product["candidate_id"],
+                "user_confirmed": True,
+            },
+        )
+        assert response.status_code == 200, response.text
+        final = wait_done(client, response.json()["run_id"])
+    assert final["model_decisions_used"] == 0
+    assert final["request_budget_used"] == 1
+    assert sender.payloads == ['"></select><img src=1 onerror=alert(1)>']
+    assert final["selected_candidate"]["name"] == "storeId"
+    assert (
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    )
+    assert "storeId" in final["result"]["explanation"]
 
 
 def test_url_field_marker_is_an_http_url_and_does_not_send_a_second_probe():
@@ -188,7 +258,7 @@ def test_url_field_marker_is_an_http_url_and_does_not_send_a_second_probe():
     </form>
     </body></html>
     """
-    fake_llm = FakeDecisionClient()
+    fake_llm = FakeDecisionClient(_stored_yes())
     sender = FakeSender("html")
     with active_client(fake_llm, sender) as client:
         plan = create_plan(client, transaction("/post", body=page, query="postId=4"))
@@ -203,13 +273,23 @@ def test_url_field_marker_is_an_http_url_and_does_not_send_a_second_probe():
         )
         assert response.status_code == 200, response.text
         final = wait_done(client, response.json()["run_id"])
-    assert fake_llm.calls == []
+    assert len(fake_llm.calls) == 1
+    assert final["model_decisions_used"] == 1
+    assert final["model_decisions_total"] == 3
+    assert final["request_budget_used"] == 1
     assert len(sender.payloads) == 1
     assert sender.payloads[0].startswith("https://example.com/im-")
     assert final["result"]["final_classification"] in {
         "reflected_but_needs_bypass_attempt",
         "active_reflection_evidence",
         "possible_xss_needs_browser_verify",
+    }
+
+
+def _stored_yes() -> dict:
+    return {
+        "stored_xss": "yes",
+        "reason": "The comment is stored and rendered after the form post.",
     }
 
 
@@ -223,13 +303,19 @@ def test_comment_form_without_an_http_marker_stays_open_for_the_browser():
     </form>
     </body></html>
     """
-    fake_llm = FakeDecisionClient()
+    fake_llm = FakeDecisionClient(_stored_yes())
     with active_client(fake_llm, FakeSender("none")) as client:
         plan = create_plan(client, transaction("/post", body=page, query="postId=3"))
         assert plan["candidates"][0]["name"] == "comment"
         final = wait_done(client, start_run(client, plan)["run_id"])
-    assert fake_llm.calls == []
-    assert final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    assert len(fake_llm.calls) == 1
+    assert "XSS_STORED_CONFIRM_V1" in fake_llm.calls[0][0]
+    assert final["model_decisions_used"] == 1
+    assert final["model_decisions_total"] == 3
+    assert final["request_budget_used"] == 1
+    assert (
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    )
     assert final["evidence_summary"]["verification_status"] == "passed"
     assert "comment" in final["result"]["explanation"]
 
@@ -246,13 +332,20 @@ def test_stored_comment_script_opens_browser_verify_without_an_http_marker():
     <script>loadComments('/post/comment')</script>
     </body></html>
     """
-    fake_llm = FakeDecisionClient()
-    with active_client(fake_llm, FakeSender("none")) as client:
+    fake_llm = FakeDecisionClient(_stored_yes())
+    sender = FakeSender("none")
+    with active_client(fake_llm, sender) as client:
         plan = create_plan(client, transaction("/post", body=page, query="postId=3"))
         assert plan["candidates"][0]["name"] == "comment"
         final = wait_done(client, start_run(client, plan)["run_id"])
-    assert fake_llm.calls == []
-    assert final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    assert len(fake_llm.calls) == 1
+    assert final["model_decisions_used"] == 1
+    assert final["model_decisions_total"] == 3
+    assert final["request_budget_used"] == 2
+    assert "<><img src=1 onerror=alert(1)>" in sender.payloads[1]
+    assert (
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    )
     assert final["evidence_summary"]["verification_status"] == "passed"
     assert "loadComments" in final["result"]["explanation"]
 
@@ -265,7 +358,8 @@ def test_return_path_stays_the_probe_when_a_form_is_also_on_the_page():
     <textarea name="comment"></textarea>
     </form>
     <script>
-    $('#backLink').attr("href", (new URLSearchParams(window.location.search)).get('returnPath'));
+    var params = new URLSearchParams(window.location.search);
+    $('#backLink').attr("href", params.get('returnPath'));
     </script>
     </body></html>
     """
@@ -274,7 +368,9 @@ def test_return_path_stays_the_probe_when_a_form_is_also_on_the_page():
         plan = create_plan(
             client, transaction("/feedback", body=page, query="returnPath=/")
         )
-        chosen = next(item for item in plan["candidates"] if item["name"] == "returnPath")
+        chosen = next(
+            item for item in plan["candidates"] if item["name"] == "returnPath"
+        )
         response = client.post(
             "/api/v1/xss/active/runs",
             json={
@@ -286,7 +382,9 @@ def test_return_path_stays_the_probe_when_a_form_is_also_on_the_page():
         assert response.status_code == 200, response.text
         final = wait_done(client, response.json()["run_id"])
     assert fake_llm.calls == []
-    assert final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    assert (
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    )
     assert "returnPath" in final["result"]["explanation"]
 
 
@@ -310,7 +408,9 @@ def test_jquery_href_sink_opens_browser_verify_without_an_http_marker():
                 ),
             )["run_id"],
         )
-    assert final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    assert (
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    )
     assert final["evidence_summary"]["verification_status"] == "passed"
 
 
@@ -345,7 +445,14 @@ def test_html_route_records_qwen_decision_and_fresh_token_verification():
             "evidence_ids": ["e1_1", "e2_1"],
             "reason": "Stable reflection was observed in HTML text.",
             "stop_reason": None,
-        }
+        },
+        {
+            "next_action": "REQUEST_VERIFICATION",
+            "payload_id": None,
+            "evidence_ids": [],
+            "reason": "Ask for another verification.",
+            "stop_reason": None,
+        },
     )
     sender = FakeSender("html")
     with active_client(fake_llm, sender) as client:
@@ -355,14 +462,16 @@ def test_html_route_records_qwen_decision_and_fresh_token_verification():
 
     assert final["state"] == "COMPLETED"
     assert final["request_budget_used"] == 3
-    assert final["model_decisions_used"] == 1
+    assert final["request_budget_total"] == 5
+    assert final["model_decisions_used"] == 2
+    assert "llm_requested_bypass" in final["result"]["limitations"]
     assert final["result"]["final_classification"] in {
-        "active_reflection_evidence",
+        "reflected_but_needs_bypass_attempt",
         "possible_xss_needs_browser_verify",
     }
     assert any(item["source"] == "qwen" for item in final["decision_trace"])
     assert any(item["source"] == "verifier" for item in final["decision_trace"])
-    assert len(fake_llm.calls) == 1
+    assert len(fake_llm.calls) == 2
     prompt, schema = fake_llm.calls[0]
     assert "META-PROMPT: XSS_ACTIVE_DECISION_V1" in prompt
     assert "Input contract:" in prompt
@@ -391,12 +500,15 @@ def test_qwen_opens_bypass_only_for_a_characteristic_filter():
     with active_client(encoded_llm, encoded_sender) as client:
         final = wait_done(
             client,
-            start_run(client, create_plan(client, transaction("/xss/encoded")))["run_id"],
+            start_run(client, create_plan(client, transaction("/xss/encoded")))[
+                "run_id"
+            ],
         )
     assert final["result"]["final_classification"] == "harmless_encoded_reflection"
     assert "llm_requested_bypass" in final["result"]["limitations"]
     assert any(
-        item["proposed_action"] == "REQUEST_BYPASS" and item["policy_result"] == "accepted"
+        item["proposed_action"] == "REQUEST_BYPASS"
+        and item["policy_result"] == "accepted"
         for item in final["decision_trace"]
     )
     assert "characteristic_filter" in encoded_llm.calls[0][0]
@@ -412,7 +524,8 @@ def test_qwen_opens_bypass_only_for_a_characteristic_filter():
         )
     assert "llm_requested_bypass" not in (raw["result"]["limitations"] or [])
     assert any(
-        item["rejection_code"] == "BYPASS_NOT_GROUNDED" for item in raw["decision_trace"]
+        item["rejection_code"] == "BYPASS_NOT_GROUNDED"
+        for item in raw["decision_trace"]
     )
 
 
@@ -447,7 +560,9 @@ def test_dom_sink_keeps_browser_confirm_when_qwen_asks_for_bypass():
                 ),
             )["run_id"],
         )
-    assert final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    assert (
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
+    )
     assert "llm_requested_bypass" not in (final["result"]["limitations"] or [])
     assert any(
         item["rejection_code"] == "BYPASS_NOT_FOR_DOM_SINK"
@@ -480,7 +595,10 @@ def test_active_plan_allows_online_http_targets_without_sending():
         response = client.post("/api/v1/xss/active/plan", json={"transaction": payload})
 
     assert response.status_code == 200
-    assert response.json()["preview"] == "Active XSS plan. Select exactly one candidate input."
+    assert (
+        response.json()["preview"]
+        == "Active XSS plan. Select exactly one candidate input."
+    )
     assert sender.payloads == []
 
 
@@ -559,17 +677,20 @@ def test_identifier_param_uses_response_form_without_an_llm_call():
         run = start_run(client, plan)
         final = wait_done(client, run["run_id"])
 
-    assert all(form is not None and form.target_name == "comment" for form in sender.forms)
+    assert all(
+        form is not None and form.target_name == "comment" for form in sender.forms
+    )
     assert fake_llm.calls
-    assert all("XSS_ACTIVE_INPUT_SELECTION" not in prompt for prompt, _schema in fake_llm.calls)
+    assert all(
+        "XSS_ACTIVE_INPUT_SELECTION" not in prompt for prompt, _schema in fake_llm.calls
+    )
     assert final["decision_trace"][0]["source"] == "rule"
     assert final["decision_trace"][0]["stage"] == "input_selection"
     assert "comment" in final["decision_trace"][0]["reason"]
-    assert final["model_decisions_used"] == 1
+    assert final["model_decisions_used"] == 2
     assert final["evidence_summary"]["verification_status"] == "passed"
     assert (
-        final["result"]["final_classification"]
-        == "possible_xss_needs_browser_verify"
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
     )
 
 
@@ -601,7 +722,7 @@ def test_unknown_search_like_name_stays_on_the_parameter():
     assert all(form is None for form in sender.forms)
     assert final["decision_trace"][0]["stage"] == "input_generalization"
     assert final["decision_trace"][0]["source"] == "qwen"
-    assert final["model_decisions_used"] == 1
+    assert final["model_decisions_used"] == 2
 
 
 def test_unknown_date_name_falls_through_to_the_response_form():
@@ -617,15 +738,19 @@ def test_unknown_date_name_falls_through_to_the_response_form():
     with active_client(fake_llm, sender) as client:
         run = start_run(
             client,
-            create_plan(client, transaction("/search", body=BLOG_FORM, query="year=2020")),
+            create_plan(
+                client, transaction("/search", body=BLOG_FORM, query="year=2020")
+            ),
         )
         final = wait_done(client, run["run_id"])
 
     assert fake_llm.calls[0][0].count("XSS_PARAM_RULE_GENERALIZATION_V1") == 1
-    assert all(form is not None and form.target_name == "comment" for form in sender.forms)
+    assert all(
+        form is not None and form.target_name == "comment" for form in sender.forms
+    )
     assert final["decision_trace"][0]["stage"] == "input_generalization"
     assert "comment" in final["decision_trace"][1]["reason"]
-    assert final["model_decisions_used"] == 1
+    assert final["model_decisions_used"] == 2
 
 
 def test_encoded_search_box_still_opens_browser_when_the_script_writes_it():
@@ -651,8 +776,7 @@ def test_encoded_search_box_still_opens_browser_when_the_script_writes_it():
         )
     assert final["evidence_summary"]["verification_status"] == "passed"
     assert (
-        final["result"]["final_classification"]
-        == "possible_xss_needs_browser_verify"
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
     )
     assert "document.write" in final["result"]["explanation"]
 
@@ -739,14 +863,11 @@ def test_risky_html_context_stays_browser_verify_when_recheck_uses_another_probe
     assert final["evidence_summary"]["transformation_status"] == "none"
     assert final["evidence_summary"]["verification_status"] == "passed"
     verify = [
-        step
-        for step in final["steps"]
-        if step["action"] == "REQUEST_VERIFICATION"
+        step for step in final["steps"] if step["action"] == "REQUEST_VERIFICATION"
     ]
     assert verify[-1]["payload_id"] == "attribute_boundary_probe"
     assert (
-        final["result"]["final_classification"]
-        == "possible_xss_needs_browser_verify"
+        final["result"]["final_classification"] == "possible_xss_needs_browser_verify"
     )
     assert final["result"]["observation_confidence"] == 0.7
 

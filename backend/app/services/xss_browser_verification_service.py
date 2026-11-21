@@ -1,6 +1,5 @@
 import hashlib
 import json
-import re
 import secrets
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -31,21 +30,22 @@ from app.domain.models.xss_active import (
     XssActiveRunResponse,
 )
 from app.services.http_normalizer import HttpNormalizer, header_entries
+from app.services.response_form_inputs import (
+    parse_response_forms,
+    reflection_candidates,
+)
 from app.services.xss_active_service import (
     ActiveHttpSender,
     XssActiveService,
     browser_flow_supported,
     stored_render_url,
 )
-from app.services.response_form_inputs import (
-    parse_response_forms,
-    reflection_candidates,
-)
 from app.services.xss_lab_sheet import (
     _has_control,
     blog_back_href,
     dom_source_excerpt,
     hidden_value,
+    merge_cookie,
     resolve_page,
     set_query_param,
 )
@@ -71,6 +71,8 @@ EXECUTION_SIGNALS = {
     BrowserSignalType.WINDOW_MARKER,
     BrowserSignalType.DIALOG_MARKER,
 }
+
+
 class XssBrowserVerificationError(RuntimeError):
     def __init__(self, code: str, message: str):
         self.code = code
@@ -292,10 +294,14 @@ class PlaywrightBrowserRunner:
                 )
                 page.close()
                 current_phase["value"] = BrowserSignalPhase.ATTACK
-                attack_target = before_attack() if before_attack is not None else attack_url
+                attack_target = (
+                    before_attack() if before_attack is not None else attack_url
+                )
                 page = context.new_page()
                 _wire_signal_handlers(page, BrowserSignalPhase.ATTACK, attack, token)
-                page.goto(attack_target, wait_until="domcontentloaded", timeout=timeout_ms)
+                page.goto(
+                    attack_target, wait_until="domcontentloaded", timeout=timeout_ms
+                )
                 _settle_browser_page(page, timeout_ms)
                 _wait_for_script_loaded_comments(page)
                 _trigger_common_dom_events(page)
@@ -306,9 +312,7 @@ class PlaywrightBrowserRunner:
         except PlaywrightTimeoutError:
             limitations.append("browser_timeout")
         except PlaywrightError as exc:
-            limitations.append(
-                f"browser_error:{type(exc).__name__}:{str(exc)[:160]}"
-            )
+            limitations.append(f"browser_error:{type(exc).__name__}:{str(exc)[:160]}")
         return BrowserRunResult(tuple(baseline), tuple(attack), tuple(limitations))
 
 
@@ -414,7 +418,9 @@ class BrowserPayloadAttemptExecutor:
                 gesture=lab.gesture,
             )
         else:
-            attack_url = set_query_param(transaction.request.url, lab.parameter, payload)
+            attack_url = set_query_param(
+                transaction.request.url, lab.parameter, payload
+            )
             result = self.browser_runner.run(
                 original_url=transaction.request.url,
                 attack_url=attack_url,
@@ -485,7 +491,9 @@ class XssBrowserVerificationService:
         self.max_jobs = max_jobs
         self._lock = threading.RLock()
         self._jobs: dict[str, BrowserVerificationResponse] = {}
+        self.bypass_service = None
         self._confirm_payloads: dict[str, BrowserPayloadCandidate] = {}
+        self._bypass_runs: dict[str, str] = {}
         self._executor = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="xss-browser-verify"
         )
@@ -526,6 +534,8 @@ class XssBrowserVerificationService:
             self._jobs[verification.verification_id] = verification
             if confirm_payload is not None:
                 self._confirm_payloads[verification.verification_id] = confirm_payload
+            if request.bypass_run_id:
+                self._bypass_runs[verification.verification_id] = request.bypass_run_id
             self._trim_jobs()
         self._executor.submit(self._execute, verification.verification_id)
         return self.get(verification.verification_id)
@@ -537,9 +547,7 @@ class XssBrowserVerificationService:
                 raise XssBrowserVerificationError(
                     "BROWSER_VERIFY_NOT_FOUND", "Browser verification job not found."
                 )
-            return BrowserVerificationResponse.model_validate(
-                verification.model_dump()
-            )
+            return BrowserVerificationResponse.model_validate(verification.model_dump())
 
     def _execute(self, verification_id: str) -> None:
         try:
@@ -801,7 +809,10 @@ class XssBrowserVerificationService:
                 "Active run has no result to verify.",
             )
         if not after_bypass:
-            if active_run.result.final_classification not in _BROWSER_CONFIRM_CLASSIFICATIONS:
+            if (
+                active_run.result.final_classification
+                not in _BROWSER_CONFIRM_CLASSIFICATIONS
+            ):
                 raise XssBrowserVerificationError(
                     "ACTIVE_RUN_NOT_VERIFIABLE",
                     "This active result cannot enter browser verification.",
@@ -838,7 +849,11 @@ class XssBrowserVerificationService:
             return
         render_url = stored_render_url(active_run)
         lab = _resolve_lab(transaction)
-        if payload.payload_source == "lab_sheet" and lab is not None and lab.parameter == target.name:
+        if (
+            payload.payload_source == "lab_sheet"
+            and lab is not None
+            and lab.parameter == target.name
+        ):
             result = self.payload_executor.execute_lab(
                 transaction=transaction,
                 lab=lab,
@@ -861,6 +876,7 @@ class XssBrowserVerificationService:
                 1.0,
                 limitations=["bypass_payload_confirmed"],
             )
+            self._record_bypass_confirmation(verification_id, True)
             return
         self._complete(
             verification_id,
@@ -868,6 +884,16 @@ class XssBrowserVerificationService:
             0.6,
             limitations=["bypass_payload_not_confirmed"],
         )
+        self._record_bypass_confirmation(verification_id, False)
+
+    def _record_bypass_confirmation(
+        self, verification_id: str, confirmed: bool
+    ) -> None:
+        bypass_run_id = self._bypass_runs.get(verification_id)
+        recorder = getattr(self, "bypass_service", None)
+        if not bypass_run_id or recorder is None:
+            return
+        recorder.record_browser_confirmation(bypass_run_id, confirmed)
 
     def _selected_input(
         self, transaction: HttpTransaction, active_run: XssActiveRunResponse
@@ -1007,9 +1033,7 @@ class XssBrowserVerificationService:
             job.error = message
             job.updated_at = _now()
 
-    def _set_state(
-        self, verification_id: str, state: BrowserVerificationState
-    ) -> None:
+    def _set_state(self, verification_id: str, state: BrowserVerificationState) -> None:
         with self._lock:
             job = self._jobs[verification_id]
             job.state = state
@@ -1049,8 +1073,6 @@ def parse_browser_payload_candidates(raw: str) -> list[BrowserPayloadCandidate]:
     return candidates
 
 
-
-
 def filter_valid_qwen_candidates(
     candidates: list[BrowserPayloadCandidate] | tuple[BrowserPayloadCandidate, ...],
     expected_parameter: str,
@@ -1060,6 +1082,7 @@ def filter_valid_qwen_candidates(
         for candidate in candidates
         if validate_payload_candidate(candidate, expected_parameter) is None
     ]
+
 
 def fallback_payload_candidates(
     target_parameter: str, contexts: list[str] | None = None
@@ -1215,7 +1238,6 @@ def _settle_browser_page(page, timeout_ms: int) -> None:
         pass
 
 
-
 def _wait_for_script_loaded_comments(page) -> None:
     """Stored comments arrive on a later request and are written into the page."""
     try:
@@ -1297,7 +1319,9 @@ def _resolve_lab(transaction: HttpTransaction):
         return None
 
 
-def _post_lab_comment(transaction: HttpTransaction, lab, payload: str, cookie: str | None) -> str:
+def _post_lab_comment(
+    transaction: HttpTransaction, lab, payload: str, cookie: str | None
+) -> str:
     comment = payload if lab.form_field == "comment" else "hello"
     website = payload if lab.form_field == "website" else "http://example.com/"
     return _post_rendered_comment(
@@ -1310,6 +1334,18 @@ def _post_lab_comment(transaction: HttpTransaction, lab, payload: str, cookie: s
 
 
 def _post_rendered_comment(
+    url: str, html: str, comment: str, website: str, cookie: str | None
+) -> str:
+    landed = _submit_comment(url, html, comment, website, cookie)
+    if _page_has_comment(landed, comment, cookie):
+        return landed
+    fresh_html, fresh_cookie = _reload_comment_form(url, cookie)
+    if not hidden_value(fresh_html, "csrf") or not hidden_value(fresh_html, "postId"):
+        return landed
+    return _submit_comment(url, fresh_html, comment, website, fresh_cookie)
+
+
+def _submit_comment(
     url: str, html: str, comment: str, website: str, cookie: str | None
 ) -> str:
     csrf = hidden_value(html, "csrf")
@@ -1337,8 +1373,47 @@ def _post_rendered_comment(
         return url
     href = blog_back_href(response.text)
     if href:
-        return urljoin(str(response.url), href)
+        return urljoin(str(getattr(response, "url", url)), href)
     return url
+
+
+def _page_has_comment(landed: str, comment: str, cookie: str | None) -> bool:
+    if not landed or not comment:
+        return False
+    headers = {"Cookie": cookie} if cookie else {}
+    try:
+        response = httpx.get(landed, headers=headers, timeout=15, follow_redirects=True)
+    except Exception:
+        return False
+    return _comment_landed(getattr(response, "text", "") or "", comment)
+
+
+def _reload_comment_form(url: str, cookie: str | None) -> tuple[str, str | None]:
+    headers = {"Cookie": cookie} if cookie else {}
+    try:
+        response = httpx.get(url, headers=headers, timeout=15, follow_redirects=True)
+    except Exception:
+        return "", cookie
+    fresh_cookie = merge_cookie(cookie, _response_set_cookies(response))
+    return getattr(response, "text", "") or "", fresh_cookie
+
+
+def _comment_landed(html: str, comment: str) -> bool:
+    if comment in html:
+        return True
+    encoded = comment.replace("<", "&lt;").replace(">", "&gt;")
+    return encoded != comment and encoded in html
+
+
+def _response_set_cookies(response: object) -> list[str]:
+    headers = getattr(response, "headers", None)
+    if headers is None:
+        return []
+    getter = getattr(headers, "get_list", None)
+    if getter is not None:
+        return list(getter("set-cookie"))
+    value = headers.get("set-cookie") if hasattr(headers, "get") else None
+    return [value] if value else []
 
 
 def _trigger_common_dom_events(page) -> None:
@@ -1384,6 +1459,7 @@ def _trigger_common_dom_events(page) -> None:
         page.wait_for_timeout(250)
     except Exception:
         pass
+
 
 def _collect_passive_signals(page, phase, bucket, token: str) -> None:
     try:

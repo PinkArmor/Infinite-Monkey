@@ -26,16 +26,25 @@ def test_reflection_enables_only_supported_xss_action_and_keeps_other_hints():
         "rule",
     )
     assert ("injection", "xss") in families(result)
-    assert ("authentication", "login_flow") in families(result)
+    assert ("authentication", "authentication_logic") in families(result)
     assert {item.family for item in result.family_catalog} >= {
         "xss",
         "sqli",
         "os_command_injection",
         "ssti",
         "ssrf",
-        "login_flow",
+        "authentication_logic",
         "object_access",
     }
+    auth = next(
+        item for item in result.family_catalog if item.family == "authentication_logic"
+    )
+    assert auth.support_status == "supported_now"
+    assert result.backend_capabilities.authentication_analysis_supported is True
+    object_access = next(
+        item for item in result.family_catalog if item.family == "object_access"
+    )
+    assert object_access.support_status == "future"
     assert result.bug_boundary.actions.run_xss_analysis.state == "enabled"
     assert not result.bug_boundary.actions.run_xss_analysis.requires_confirmation
     assert result.bug_boundary.actions.analyze_xss_anyway.requires_confirmation
@@ -75,13 +84,47 @@ def test_request_only_triage_keeps_review_hints_but_blocks_xss_actions():
         )
     )
     observed = families(result)
-    assert ("authentication", "login_flow") in observed
+    assert ("authentication", "authentication_logic") in observed
     assert ("authorization", "object_access") in observed
     assert ("injection", "ssrf") in observed
     assert ("injection", "os_command_injection") in observed
     assert ("injection", "sqli") in observed
     assert result.bug_boundary.actions.run_xss_analysis.reason_code == "no_response"
     assert result.bug_boundary.actions.analyze_xss_anyway.state == "disabled"
+
+
+def test_authentication_state_parameter_suggests_authentication_logic():
+    result = BugBoundaryService().triage(
+        transaction(
+            "https://example.test/account/verify?emailVerified=1&require_reauth=1"
+        )
+    )
+    assert ("authentication", "authentication_logic") in families(result)
+    assert result.bug_boundary.suggested_family == "authentication_logic"
+
+
+def test_account_id_suggests_horizontal_idor_not_xss():
+    result = BugBoundaryService().triage(
+        transaction(
+            "https://0aaa.web-security-academy.net/my-account?id=wiener",
+            "<p>Your username is: wiener</p>",
+        ),
+        "rule",
+    )
+    assert ("authorization", "authorization_logic") in families(result)
+    assert result.bug_boundary.suggested_family == "authorization_logic"
+
+
+def test_order_page_suggests_horizontal_idor_not_the_previous_xss_hint():
+    result = BugBoundaryService().triage(
+        transaction(
+            "http://127.0.0.1:9020/idor/orders?id=1337",
+            "<p>Order 1337 for Alice Nguyen</p>",
+        ),
+        "rule",
+    )
+    assert ("authorization", "authorization_logic") in families(result)
+    assert result.bug_boundary.suggested_family == "authorization_logic"
 
 
 def test_unknown_input_has_no_bug_claim_and_no_xss_primary_action():
@@ -103,7 +146,7 @@ def test_template_name_only_gives_planned_review_hint():
         next(
             h for h in result.bug_boundary.review_hints if h.family == "ssti"
         ).support_status
-        == "triage_only"
+        == "supported_now"
     )
 
 

@@ -23,6 +23,7 @@ SEMANTIC_TAGS = frozenset(
         "PATH_LIKE",
         "COMMAND_LIKE",
         "TEMPLATE_LIKE",
+        "SSTI_LIKE",
         "HTML_LIKE",
         "CONTENT_LIKE",
         "FILTER_LIKE",
@@ -38,6 +39,8 @@ SEMANTIC_TAGS = frozenset(
         "TOKEN_LIKE",
         "SESSION_LIKE",
         "CODE_LIKE",
+        "AUTH_STATE_LIKE",
+        "CREDENTIAL_LIKE",
     }
 )
 _HOST = re.compile(r"(?i)^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")

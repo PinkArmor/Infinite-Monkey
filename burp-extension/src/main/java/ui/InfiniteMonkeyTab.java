@@ -14,6 +14,16 @@ import java.util.function.Predicate;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import model.AnalysisJob;
+import model.AuthenticationActiveCandidate;
+import model.AuthenticationActiveEvidence;
+import model.AuthenticationActivePlan;
+import model.AuthenticationActiveRunResult;
+import model.AuthorizationActiveCandidate;
+import model.AuthorizationActivePlan;
+import model.AuthorizationActiveRunResult;
+import model.AuthorizationEvidence;
+import model.AuthorizationHttpEvidence;
+import model.AuthorizationVariant;
 import model.BrowserVerificationResponse;
 import model.BrowserVerificationSignal;
 import model.XssActiveCandidate;
@@ -21,13 +31,13 @@ import model.XssBypassRun;
 
 public final class InfiniteMonkeyTab extends JPanel {
   private final AnalysisTableModel jobs = new AnalysisTableModel();
-  private final JTable table = new JTable(jobs);
+  private final JTable table = new EmptyStateTable(jobs);
   private final DefaultListModel<String> findingNames = new DefaultListModel<>();
   private final JList<String> findings = new JList<>(findingNames);
   private final FindingDetailPanel details = new FindingDetailPanel();
-  private final JTextArea requestViewer = new JTextArea();
-  private final JTextArea responseViewer = new JTextArea();
-  private final JTextArea technologyViewer = new JTextArea();
+  private final JTextPane requestViewer = wrappingViewer();
+  private final JTextPane responseViewer = wrappingViewer();
+  private final JTextPane technologyViewer = wrappingViewer();
   private final JTextPane activeViewer =
       new JTextPane() {
         @Override
@@ -35,7 +45,9 @@ public final class InfiniteMonkeyTab extends JPanel {
           return true;
         }
       };
-  private final JComboBox<XssActiveCandidate> activeCandidateChooser = new JComboBox<>();
+  private final JComboBox<Object> activeCandidateChooser = new JComboBox<>();
+  private final ActivitySpinner flowSpinner = new ActivitySpinner();
+  private final JLabel flowLabel = new JLabel("Idle");
   private final JButton createActivePlanButton = new JButton("Create Active Plan");
   private final JButton runActiveAgentButton = new JButton("Run Active Agent");
   private final JButton runBypassLoopButton = new JButton("Try Bypass Payloads");
@@ -49,6 +61,7 @@ public final class InfiniteMonkeyTab extends JPanel {
   private final BooleanSupplier confirmHistoryDeletion;
   private final JLabel status =
       new JLabel("Select HTTP History rows, then Send to Infinite Monkey.");
+  private final JLabel workspaceMode = new JLabel("MOCKUP PREVIEW");
   private final AtomicBoolean closed = new AtomicBoolean();
   private volatile Consumer<List<String>> jobDeletionListener = ignored -> {};
   private volatile BiConsumer<String, JobAction> jobActionListener = (id, action) -> {};
@@ -57,6 +70,26 @@ public final class InfiniteMonkeyTab extends JPanel {
   private volatile Predicate<AnalysisJob> securityTestChooser =
       job -> SecurityTestDialog.choose(this, job);
   private AnalysisJob selected;
+  private MockStage mockStage = MockStage.PREVIEW;
+  private boolean mockRunCompleted;
+  private Timer mockFlowTimer;
+
+  private enum MockStage {
+    PREVIEW,
+    PLANNING,
+    PLAN_READY,
+    RUNNING,
+    RUN_COMPLETE,
+    CONFIRMING,
+    CONFIRMED,
+    BYPASS_RUNNING,
+    BYPASS_READY,
+    CANCELLED;
+
+    private boolean isActive() {
+      return this == PLANNING || this == RUNNING || this == CONFIRMING || this == BYPASS_RUNNING;
+    }
+  }
 
   public InfiniteMonkeyTab() {
     this(null);
@@ -66,10 +99,27 @@ public final class InfiniteMonkeyTab extends JPanel {
     super(new BorderLayout(8, 8));
     FindingTableModel.requireEdt();
     this.confirmHistoryDeletion = confirmHistoryDeletion;
+    setBackground(UiPalette.APP_BG);
     setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
     var header = new JPanel(new BorderLayout());
-    header.add(new JLabel("Infinite Monkey v0.0"), BorderLayout.WEST);
+    header.setBackground(UiPalette.APP_BG);
+    header.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+    var brand = new JPanel();
+    brand.setOpaque(false);
+    brand.setLayout(new BoxLayout(brand, BoxLayout.Y_AXIS));
+    var title = new JLabel("Infinite Monkey");
+    title.setForeground(UiPalette.TEXT);
+    title.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 18));
+    var subtitle = new JLabel("RAG-assisted authentication, authorization and injection review");
+    subtitle.setForeground(UiPalette.MUTED);
+    subtitle.setFont(subtitle.getFont().deriveFont(java.awt.Font.PLAIN, 11f));
+    brand.add(title);
+    brand.add(subtitle);
+    header.add(brand, BorderLayout.WEST);
     var actions = new JPanel();
+    actions.setOpaque(false);
+    styleModeBadge(true);
+    actions.add(workspaceMode);
     clearButton.setEnabled(false);
     clearButton.addActionListener(ignored -> deleteSelectedJob());
     clearHistoryButton.setEnabled(false);
@@ -82,9 +132,6 @@ public final class InfiniteMonkeyTab extends JPanel {
     responseViewer.setEditable(false);
     technologyViewer.setEditable(false);
     activeViewer.setEditable(false);
-    technologyViewer.setLineWrap(true);
-    technologyViewer.setWrapStyleWord(true);
-    activeViewer.setEditable(false);
     var textFont = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12);
     requestViewer.setFont(textFont);
     responseViewer.setFont(textFont);
@@ -93,6 +140,17 @@ public final class InfiniteMonkeyTab extends JPanel {
     table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     table.setAutoCreateRowSorter(true);
     table.setFillsViewportHeight(true);
+    table.setRowHeight(27);
+    table.setShowGrid(false);
+    table.setIntercellSpacing(new Dimension(0, 1));
+    table.setForeground(UiPalette.TEXT);
+    table.setSelectionBackground(UiPalette.ACCENT_SOFT);
+    table.setSelectionForeground(UiPalette.ACCENT);
+    table.getTableHeader().setBackground(UiPalette.SURFACE_ALT);
+    table.getTableHeader().setForeground(UiPalette.MUTED);
+    table
+        .getTableHeader()
+        .setFont(table.getTableHeader().getFont().deriveFont(java.awt.Font.BOLD, 12f));
     var rowMenu = new JPopupMenu();
     deleteSelectedItem.addActionListener(ignored -> deleteSelectedJob());
     rowMenu.add(deleteSelectedItem);
@@ -115,6 +173,10 @@ public final class InfiniteMonkeyTab extends JPanel {
     var listRenderer = new DefaultListCellRenderer();
     listRenderer.putClientProperty("html.disable", true);
     findings.setCellRenderer(listRenderer);
+    findings.setBackground(UiPalette.SURFACE);
+    findings.setForeground(UiPalette.TEXT);
+    findings.setSelectionBackground(UiPalette.ACCENT_SOFT);
+    findings.setSelectionForeground(UiPalette.ACCENT);
     table.getColumnModel().getColumn(1).setPreferredWidth(450);
     table
         .getSelectionModel()
@@ -124,12 +186,23 @@ public final class InfiniteMonkeyTab extends JPanel {
             });
     findings.addListSelectionListener(
         e -> {
-          if (!e.getValueIsAdjusting() && selected != null && selected.result() != null) {
+          if (!e.getValueIsAdjusting() && selected != null) {
             int index = findings.getSelectedIndex();
-            if (index >= 0 && index < selected.result().findings().size())
+            if (selected.authorizationResult() != null
+                && selected.authenticationResult() == null
+                && selected.result() == null) {
+              showAuthorizationDetail(index);
+            } else if (selected.authenticationResult() != null && selected.result() == null) {
+              showAuthenticationDetail(index);
+            } else if (selected.result() != null
+                && index >= 0
+                && index < selected.result().findings().size()) {
               details.showFinding(
                   new FindingTableModel.Row(
-                      selected.method(), selected.url(), selected.result().findings().get(index)));
+                      selected.method(), selected.url(), selected.result().findings().get(index)),
+                  selected.requestText(),
+                  selected.responseText());
+            }
           }
         });
     var resultPanel =
@@ -150,9 +223,14 @@ public final class InfiniteMonkeyTab extends JPanel {
     exportReportButton.setEnabled(false);
     exportReportButton.addActionListener(ignored -> exportReport());
     var footer = new JPanel(new BorderLayout(8, 0));
+    footer.setBackground(UiPalette.SURFACE_ALT);
+    footer.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+    status.setForeground(UiPalette.MUTED);
+    status.setFont(status.getFont().deriveFont(java.awt.Font.PLAIN, 12f));
     footer.add(status, BorderLayout.CENTER);
     footer.add(exportReportButton, BorderLayout.EAST);
     add(footer, BorderLayout.SOUTH);
+    showPreviewWorkspace();
   }
 
   public void addJob(AnalysisJob job) {
@@ -176,6 +254,14 @@ public final class InfiniteMonkeyTab extends JPanel {
     activeRunListener = listener;
   }
 
+  public String victimObjectReference() {
+    return "";
+  }
+
+  public String victimMarker() {
+    return "";
+  }
+
   public void setOverrideConfirmation(BooleanSupplier confirmation) {
     confirmOverride = confirmation;
   }
@@ -184,12 +270,185 @@ public final class InfiniteMonkeyTab extends JPanel {
     securityTestChooser = chooser;
   }
 
+  private void styleModeBadge(boolean preview) {
+    workspaceMode.setText(preview ? "MOCKUP PREVIEW" : "LIVE JOB");
+    workspaceMode.setOpaque(true);
+    workspaceMode.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+    workspaceMode.setFont(workspaceMode.getFont().deriveFont(java.awt.Font.BOLD, 11f));
+    if (preview) {
+      workspaceMode.setBackground(UiPalette.SURFACE_RAISED);
+      workspaceMode.setForeground(UiPalette.PREVIEW);
+    } else {
+      workspaceMode.setBackground(UiPalette.ACCENT_SOFT);
+      workspaceMode.setForeground(UiPalette.SUCCESS);
+    }
+  }
+
+  private void startMockPlanning() {
+    if (selected != null) return;
+    stopMockFlowTimer();
+    mockRunCompleted = false;
+    mockStage = MockStage.PLANNING;
+    renderMockActiveWorkspace();
+    scheduleMockCompletion(
+        1100,
+        () -> {
+          mockStage = MockStage.PLAN_READY;
+          status.setText("Mockup plan ready. Run the bounded preview agent or try more variants.");
+          renderMockActiveWorkspace();
+        });
+  }
+
+  private void startMockRun() {
+    if (selected != null) return;
+    if (mockStage != MockStage.PLAN_READY && mockStage != MockStage.BYPASS_READY) return;
+    stopMockFlowTimer();
+    mockRunCompleted = false;
+    mockStage = MockStage.RUNNING;
+    renderMockActiveWorkspace();
+    scheduleMockCompletion(
+        1400,
+        () -> {
+          mockRunCompleted = true;
+          mockStage = MockStage.RUN_COMPLETE;
+          status.setText("Mockup run completed. Confirm Execution is now available.");
+          renderMockActiveWorkspace();
+        });
+  }
+
+  private void startMockConfirmation() {
+    if (selected != null || !mockRunCompleted || mockStage == MockStage.CONFIRMED) return;
+    stopMockFlowTimer();
+    mockStage = MockStage.CONFIRMING;
+    renderMockActiveWorkspace();
+    scheduleMockCompletion(
+        1000,
+        () -> {
+          mockStage = MockStage.CONFIRMED;
+          status.setText("Mockup confirmation completed. No backend request was sent.");
+          renderMockActiveWorkspace();
+        });
+  }
+
+  private void startMockBypassPreview() {
+    if (selected != null) return;
+    if (mockStage != MockStage.PLAN_READY
+        && mockStage != MockStage.RUN_COMPLETE
+        && mockStage != MockStage.BYPASS_READY) return;
+    stopMockFlowTimer();
+    mockStage = MockStage.BYPASS_RUNNING;
+    renderMockActiveWorkspace();
+    scheduleMockCompletion(
+        900,
+        () -> {
+          mockStage = MockStage.BYPASS_READY;
+          status.setText("Mockup variant queue refreshed. No request was sent.");
+          renderMockActiveWorkspace();
+        });
+  }
+
+  private void cancelMockRun() {
+    if (selected != null) return;
+    if (!mockStage.isActive() && mockStage != MockStage.PLAN_READY) return;
+    stopMockFlowTimer();
+    mockStage = MockStage.CANCELLED;
+    status.setText("Mockup run cancelled. No backend request was sent.");
+    renderMockActiveWorkspace();
+  }
+
+  private void scheduleMockCompletion(int delayMs, Runnable completion) {
+    mockFlowTimer =
+        new Timer(
+            delayMs,
+            ignored -> {
+              stopMockFlowTimer();
+              completion.run();
+            });
+    mockFlowTimer.setRepeats(false);
+    mockFlowTimer.start();
+  }
+
+  private void stopMockFlowTimer() {
+    if (mockFlowTimer == null) return;
+    mockFlowTimer.stop();
+    mockFlowTimer = null;
+  }
+
+  private void renderMockActiveWorkspace() {
+    if (selected != null) return;
+    activeCandidateChooser.removeAllItems();
+    activeCandidateChooser.addItem("PREVIEW · missing_field_loose_comparison-1");
+    activeCandidateChooser.setSelectedIndex(0);
+    switch (mockStage) {
+      case PLANNING -> WorkspacePreview.showActivePlanning(activeViewer);
+      case PLAN_READY -> WorkspacePreview.showActivePlanReady(activeViewer);
+      case BYPASS_READY -> WorkspacePreview.showActiveBypassReady(activeViewer);
+      case RUNNING -> WorkspacePreview.showActiveRunning(activeViewer);
+      case RUN_COMPLETE -> WorkspacePreview.showActiveComplete(activeViewer);
+      case CONFIRMING -> WorkspacePreview.showActiveConfirming(activeViewer);
+      case CONFIRMED -> WorkspacePreview.showActiveConfirmed(activeViewer);
+      case BYPASS_RUNNING -> WorkspacePreview.showActiveRunning(activeViewer);
+      case CANCELLED -> WorkspacePreview.showActiveCancelled(activeViewer);
+      default -> WorkspacePreview.showActive(activeViewer);
+    }
+    boolean busy = mockStage.isActive();
+    createActivePlanButton.setEnabled(!busy);
+    runActiveAgentButton.setEnabled(
+        !busy && (mockStage == MockStage.PLAN_READY || mockStage == MockStage.BYPASS_READY));
+    runBypassLoopButton.setVisible(true);
+    runBypassLoopButton.setEnabled(
+        !busy
+            && (mockStage == MockStage.PLAN_READY
+                || mockStage == MockStage.RUN_COMPLETE
+                || mockStage == MockStage.BYPASS_READY));
+    verifyInBrowserButton.setEnabled(!busy && mockRunCompleted && mockStage != MockStage.CONFIRMED);
+    exportReportButton.setEnabled(!busy && mockRunCompleted);
+    cancelActiveButton.setEnabled(busy || mockStage == MockStage.PLAN_READY);
+    flowSpinner.setSpinning(busy);
+    flowLabel.setText(
+        switch (mockStage) {
+          case PLANNING -> "Creating mock active plan";
+          case RUNNING -> "Running mock active agent";
+          case CONFIRMING -> "Confirming mock execution";
+          case BYPASS_RUNNING -> "Preparing mock variants";
+          case PLAN_READY, BYPASS_READY -> "Mock plan ready";
+          case RUN_COMPLETE -> "Mock result ready for confirmation";
+          case CONFIRMED -> "Mock confirmation complete";
+          case CANCELLED -> "Mock run cancelled";
+          default -> "MOCKUP PREVIEW";
+        });
+  }
+
   private void runSecurityTest() {
     FindingTableModel.requireEdt();
     AnalysisJob job = selected;
-    if (!SecurityTestDialog.isXssRunnable(job)) return;
+    if (job == null) {
+      AnalysisJob preview = MockReportFactory.plannerSelectionJob();
+      if (!SecurityTestDialog.isSecurityTestRunnable(preview)) return;
+      if (!securityTestChooser.test(preview)) return;
+      String choice = SecurityTestDialog.consumeChoice();
+      String family =
+          choice == null ? "Security Test preview" : SecurityTestDialog.familyLabel(choice);
+      boundaryPanel.showMockSelection(family);
+      status.setText("Mockup Security Test selection: " + family + ". No real job was created.");
+      return;
+    }
+    if (!SecurityTestDialog.isSecurityTestRunnable(job)) return;
     if (!securityTestChooser.test(job)) return;
     if (selected == null || !selected.id().equals(job.id())) return;
+    String choice = SecurityTestDialog.consumeChoice();
+    if ("authorization_logic".equals(choice)) {
+      performJobAction(JobAction.RUN_AUTHORIZATION_LOGIC);
+      return;
+    }
+    if ("authentication_logic".equals(choice)) {
+      performJobAction(JobAction.RUN_AUTHENTICATION_LOGIC);
+      return;
+    }
+    if ("ssti".equals(choice)) {
+      performJobAction(JobAction.RUN_SSTI);
+      return;
+    }
     performJobAction(
         SecurityTestDialog.isXssSuggested(job) ? JobAction.RUN_XSS : JobAction.ANALYZE_XSS_ANYWAY);
   }
@@ -225,15 +484,49 @@ public final class InfiniteMonkeyTab extends JPanel {
       if (uri.getHost() != null) host = uri.getScheme() + "://" + uri.getHost();
     } catch (IllegalArgumentException ignored) {
     }
+    boolean ssti = "ssti".equals(job.selectionSource());
     return JOptionPane.showConfirmDialog(
             this,
             "Try bypass payloads against this selected transaction?\n\n"
                 + "Target: "
                 + host
                 + "\n\n"
-                + "Infinite Monkey will send bounded active XSS payloads only to the selected "
+                + (ssti
+                    ? "Infinite Monkey will send the remaining SSTI arithmetic probes only to the selected "
+                    : "Infinite Monkey will send bounded active XSS payloads only to the selected ")
                 + "URL/parameter. Continue only for labs or targets you are allowed to test.",
-            "Confirm active XSS bypass",
+            ssti ? "Confirm active SSTI bypass" : "Confirm active XSS bypass",
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.WARNING_MESSAGE)
+        == JOptionPane.OK_OPTION;
+  }
+
+  private boolean confirmAuthenticationActiveRun(AnalysisJob job) {
+    if (confirmOverride != null) return confirmOverride.getAsBoolean();
+    var active = job.authenticationActive();
+    if (active == null || active.plan() == null) return false;
+    var candidate = activeCandidateChooser.getSelectedItem();
+    String label =
+        candidate instanceof AuthenticationActiveCandidate authCandidate
+            ? authCandidate.displayLabel()
+            : active.plan().selectedCandidateId();
+    String variants =
+        active.plan().selectedVariantIds() == null
+            ? "not reported"
+            : String.join(", ", active.plan().selectedVariantIds());
+    return JOptionPane.showConfirmDialog(
+            this,
+            "Run the RAG-selected Authentication scenarios?\n\n"
+                + "Target: "
+                + job.url()
+                + "\nScenario: "
+                + label
+                + "\nVariants: "
+                + variants
+                + "\nRequest budget: 10 total\n\n"
+                + "The backend resets the loopback lab before each variant, stops on the "
+                + "first confirmed bypass, and never sends an LLM-authored arbitrary body.",
+            "Confirm Authentication active run",
             JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE)
         == JOptionPane.OK_OPTION;
@@ -247,45 +540,71 @@ public final class InfiniteMonkeyTab extends JPanel {
         });
   }
 
+  private static JTextPane wrappingViewer() {
+    return new JTextPane() {
+      @Override
+      public boolean getScrollableTracksViewportWidth() {
+        return true;
+      }
+    };
+  }
+
   private void refreshSelection() {
     int view = table.getSelectedRow();
     selected = view < 0 ? null : jobs.rowAt(table.convertRowIndexToModel(view));
+    if (selected == null) {
+      showPreviewWorkspace();
+      return;
+    }
+    stopMockFlowTimer();
+    styleModeBadge(false);
     boundaryPanel.showJob(selected);
     showActive(selected);
     clearButton.setEnabled(selected != null);
     deleteSelectedItem.setEnabled(selected != null);
-    exportReportButton.setEnabled(selected != null && selected.result() != null);
+    exportReportButton.setEnabled(
+        selected != null
+            && (selected.result() != null
+                || (selected.authenticationActive() != null
+                    && selected.authenticationActive().confirmation() != null)
+                || (selected.authorizationActive() != null
+                    && selected.authorizationActive().confirmation() != null)));
     findingNames.clear();
-    if (selected == null) {
-      requestViewer.setText("");
-      responseViewer.setText("");
-      technologyViewer.setText("");
-      showActive(null);
-      status.setText("Select an analysis job.");
-      details.showMessage("Select an analysis job.");
-      return;
-    }
-    requestViewer.setText(selected.requestText());
-    responseViewer.setText(selected.responseText());
+    ColoredText.showHttp(requestViewer, selected.requestText(), false);
+    ColoredText.showHttp(responseViewer, selected.responseText(), true);
     showTechnologies(
         selected.triage() != null
             ? selected.triage().technologies()
             : selected.result() == null ? null : selected.result().technologies());
-    requestViewer.setCaretPosition(0);
-    responseViewer.setCaretPosition(0);
     status.setText("Selected job: " + selected.status());
     if (selected.errorMessage() != null) {
       details.showMessage("Failed: " + selected.errorMessage());
       return;
     }
+    if (selected.authorizationResult() != null
+        && selected.authenticationResult() == null
+        && selected.result() == null) {
+      showAuthorizationAnalysis(selected);
+      return;
+    }
+    if (selected.authenticationResult() != null && selected.result() == null) {
+      showAuthenticationAnalysis(selected);
+      return;
+    }
     if (selected.result() == null) {
-      details.showMessage("Status: " + selected.status());
+      if (selected.authorizationError() != null && selected.authenticationResult() == null) {
+        details.showMessage("Failed: " + selected.authorizationError());
+        return;
+      }
+      if (selected.authenticationError() != null)
+        details.showMessage(selected.authenticationError());
+      else details.showMessage("Status: " + selected.status());
       return;
     }
     var scope = selected.result().analysisScope();
     if (scope != null) {
       status.setText(
-          "XSS analysis: "
+          ("ssti".equals(selected.selectionSource()) ? "SSTI analysis: " : "XSS analysis: ")
               + scope.analyzedCandidates()
               + " / "
               + scope.eligibleCandidates()
@@ -307,13 +626,359 @@ public final class InfiniteMonkeyTab extends JPanel {
     } else findings.setSelectedIndex(0);
   }
 
+  private void showAuthorizationAnalysis(AnalysisJob job) {
+    var review = job.authorizationResult();
+    int count = review.hypotheses() == null ? 0 : review.hypotheses().size();
+    status.setText(
+        "Horizontal IDOR review: "
+            + count
+            + (count == 1 ? " hypothesis." : " hypotheses.")
+            + " Needs verification.");
+    if (count == 0) findingNames.addElement("info | No supported object boundary");
+    else {
+      for (var hypothesis : review.hypotheses())
+        findingNames.addElement("medium | " + hypothesis.type());
+    }
+    findings.setSelectedIndex(0);
+  }
+
+  private void showAuthorizationDetail(int index) {
+    if (selected == null || selected.authorizationResult() == null) return;
+    var review = selected.authorizationResult();
+    var hypotheses = review.hypotheses();
+    StringBuilder detail = new StringBuilder();
+    detail
+        .append("Method: ")
+        .append(selected.method())
+        .append("\nURL: ")
+        .append(selected.url())
+        .append("\n");
+    appendObjectParameters(detail, selected.url());
+    detail
+        .append("\nSeverity: medium\nCWE: CWE-639\nCVSS: 6.5 reference only, not a confirmed score")
+        .append("\nNeeds verification: ")
+        .append(review.needsVerification())
+        .append("\n\n");
+    if (hypotheses == null || hypotheses.isEmpty() || index < 0 || index >= hypotheses.size()) {
+      detail.append("No horizontal object-boundary hypothesis was opened.\n");
+    } else {
+      var hypothesis = hypotheses.get(index);
+      detail
+          .append("Mechanism: ")
+          .append(hypothesis.type())
+          .append("\n\nReason:\n")
+          .append(hypothesis.reason())
+          .append("\n\nEvidence:\n");
+      appendLines(detail, hypothesis.evidence(), "No evidence provided.");
+      detail.append("\nThis passive review is not a confirmed IDOR.\n");
+    }
+    detail
+        .append("\nEndpoint function: ")
+        .append(review.endpointFunction())
+        .append("\n\nObserved:\n");
+    detail.append(review.observed()).append("\n\n");
+    detail.append(
+        "RAG: FAISS retrieved the notes below. Qwen read this HTTP transaction and those notes, then wrote the hypothesis. Qwen did not search the index. This is not a confirmed IDOR until Confirm Execution.\n\nRetrieved sources:\n");
+    if (review.sources() == null || review.sources().isEmpty()) detail.append("None.\n");
+    else {
+      for (var source : review.sources()) {
+        detail
+            .append(source.logicId())
+            .append(" | ")
+            .append(source.category())
+            .append(" | ")
+            .append(source.score())
+            .append("\n")
+            .append(source.sourceUrl() == null ? "" : source.sourceUrl())
+            .append("\n");
+        if (source.mechanism() != null && !source.mechanism().isBlank())
+          detail.append(source.mechanism()).append("\n");
+        detail.append("\n");
+      }
+    }
+    details.showMessage(detail.toString());
+  }
+
+  private static void appendObjectParameters(StringBuilder detail, String url) {
+    if (url == null) return;
+    int query = url.indexOf('?');
+    if (query < 0 || query == url.length() - 1) return;
+    String raw = url.substring(query + 1);
+    int hash = raw.indexOf('#');
+    if (hash >= 0) raw = raw.substring(0, hash);
+    for (String pair : raw.split("&")) {
+      if (pair.isBlank()) continue;
+      int eq = pair.indexOf('=');
+      String name = eq < 0 ? pair : pair.substring(0, eq);
+      String value = eq < 0 ? "" : pair.substring(eq + 1);
+      try {
+        name = java.net.URLDecoder.decode(name, java.nio.charset.StandardCharsets.UTF_8);
+        value = java.net.URLDecoder.decode(value, java.nio.charset.StandardCharsets.UTF_8);
+      } catch (IllegalArgumentException ex) {
+        // Keep the raw parameter when the query is not valid percent-encoding.
+      }
+      detail.append("Parameter: ").append(name).append("=").append(value).append("\n");
+    }
+  }
+
+  private void showAuthenticationAnalysis(AnalysisJob job) {
+    var review = job.authenticationResult();
+    int count = review.hypotheses() == null ? 0 : review.hypotheses().size();
+    status.setText(
+        "Authentication analysis: "
+            + count
+            + (count == 1 ? " hypothesis." : " hypotheses.")
+            + " Needs verification.");
+    if (count == 0) findingNames.addElement("info | No supported mechanism");
+    else {
+      for (var hypothesis : review.hypotheses()) {
+        findingNames.addElement(
+            referenceFor(hypothesis.type()).level() + " | " + hypothesis.type());
+      }
+    }
+    findings.setSelectedIndex(0);
+  }
+
+  private void showAuthenticationDetail(int index) {
+    if (selected == null || selected.authenticationResult() == null) return;
+    var hypotheses = selected.authenticationResult().hypotheses();
+    if (hypotheses == null || hypotheses.isEmpty() || index < 0 || index >= hypotheses.size()) {
+      showUnsupportedAuthentication(selected);
+      return;
+    }
+    var hypothesis = hypotheses.get(index);
+    var reference = referenceFor(hypothesis.type());
+    StringBuilder detail = new StringBuilder();
+    detail
+        .append("Method: ")
+        .append(selected.method())
+        .append("\nURL: ")
+        .append(selected.url())
+        .append("\n\nMechanism: ")
+        .append(hypothesis.type())
+        .append("\nSeverity: ")
+        .append(reference.level())
+        .append("\nCWE: ")
+        .append(reference.cwe())
+        .append("\nCVSS: ")
+        .append(reference.cvss())
+        .append("\nNeeds verification: ")
+        .append(selected.authenticationResult().needsVerification())
+        .append("\n\nReason:\n")
+        .append(hypothesis.reason())
+        .append("\n\nEvidence:\n");
+    appendLines(detail, hypothesis.evidence(), "No evidence provided.");
+    detail.append("\nMissing information:\n");
+    appendLines(detail, hypothesis.missingInformation(), "None.");
+    detail.append("\nRecommended checks:\n");
+    appendLines(detail, hypothesis.recommendedChecks(), "None.");
+    detail.append("\n").append(authenticationContext(selected));
+    details.showMessage(detail.toString());
+  }
+
+  private void showUnsupportedAuthentication(AnalysisJob job) {
+    var review = job.authenticationResult();
+    StringBuilder detail = new StringBuilder();
+    detail
+        .append("Method: ")
+        .append(job.method())
+        .append("\nURL: ")
+        .append(job.url())
+        .append("\n\nSeverity: info\nCWE: —\nCVSS: Not scored")
+        .append("\nNeeds verification: ")
+        .append(review.needsVerification())
+        .append("\n\nNo supported authentication mechanism was identified.")
+        .append("\nThis does not prove the endpoint is secure.")
+        .append("\nThe retrieved notes stayed closed because this observation")
+        .append(" did not show their required signal.")
+        .append("\n\n")
+        .append(authenticationContext(job));
+    details.showMessage(detail.toString());
+  }
+
+  private static String authenticationContext(AnalysisJob job) {
+    var review = job.authenticationResult();
+    StringBuilder text = new StringBuilder();
+    text.append("Endpoint function: ").append(review.endpointFunction()).append("\n\n");
+    text.append(technologyAndCookies(job)).append("\n");
+    text.append("Observed:\n").append(review.observed()).append("\n\nRetrieved sources:\n");
+    if (review.sources() == null || review.sources().isEmpty()) text.append("None.\n");
+    else {
+      for (var source : review.sources()) {
+        text.append(source.logicId())
+            .append(" | ")
+            .append(source.category())
+            .append(" | ")
+            .append(source.score())
+            .append("\n")
+            .append(source.sourceUrl())
+            .append("\n");
+      }
+    }
+    return text.toString();
+  }
+
+  private record AuthReference(String level, String cwe, String cvss) {}
+
+  private static AuthReference referenceFor(String type) {
+    String score = "Reference only, not a confirmed score. ";
+    return switch (type == null ? "" : type) {
+      case "missing_field_loose_comparison", "loose_equality_coercion" ->
+          new AuthReference(
+              "medium",
+              "CWE-697 Incorrect Comparison",
+              score + "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N");
+      case "parser_content_type" ->
+          new AuthReference(
+              "medium",
+              "CWE-436 Interpretation Conflict",
+              score + "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N");
+      case "scalar_type_coercion", "form_collection_truthiness" ->
+          new AuthReference(
+              "medium",
+              "CWE-704 Incorrect Type Conversion or Cast",
+              score + "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N");
+      case "missing_boolean_zero_value", "nullable_default_fail_open" ->
+          new AuthReference(
+              "medium",
+              "CWE-453 Insecure Default Variable Initialization",
+              score + "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N");
+      case "username_enumeration" ->
+          new AuthReference(
+              "low",
+              "CWE-204 Observable Response Discrepancy",
+              score + "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N");
+      case "authentication_workflow" ->
+          new AuthReference(
+              "medium",
+              "CWE-287 Improper Authentication",
+              score + "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N");
+      case "session_validation" ->
+          new AuthReference(
+              "medium",
+              "CWE-384 Session Fixation",
+              score + "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:N");
+      case "session_invalidation" ->
+          new AuthReference(
+              "low",
+              "CWE-613 Insufficient Session Expiration",
+              score + "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N");
+      default -> new AuthReference("info", "—", "Not scored");
+    };
+  }
+
+  private static String technologyAndCookies(AnalysisJob job) {
+    StringBuilder text = new StringBuilder();
+    text.append("Technology signals:\n");
+    String url = job.url() == null ? "" : job.url().toLowerCase();
+    boolean hinted = false;
+    hinted |= appendTech(text, url, "/php", "PHP");
+    hinted |= appendTech(text, url, "/node", "Node.js");
+    hinted |= appendTech(text, url, "/java", "Java");
+    hinted |= appendTech(text, url, "/go", "Go");
+    hinted |= appendTech(text, url, "/dotnet", ".NET");
+    hinted |= appendTech(text, url, "/ruby", "Ruby");
+    String server = headerValue(job, false, "server");
+    String powered = headerValue(job, false, "x-powered-by");
+    if (!server.isBlank()) {
+      text.append("- Server: ").append(server).append("\n");
+      hinted = true;
+    }
+    if (!powered.isBlank()) {
+      text.append("- X-Powered-By: ").append(powered).append("\n");
+      hinted = true;
+    }
+    if (!hinted) {
+      text.append("- No runtime prefix, Server, or X-Powered-By header was observed.\n");
+    }
+    text.append("\nCookies:\n");
+    String requestCookie = headerValue(job, true, "cookie");
+    String responseCookie = headerValue(job, false, "set-cookie");
+    text.append("- Request: ")
+        .append(requestCookie.isBlank() ? "none" : redactCookie(requestCookie))
+        .append("\n");
+    text.append("- Response: ")
+        .append(responseCookie.isBlank() ? "none" : redactCookie(responseCookie))
+        .append("\n");
+    if (requestCookie.toLowerCase().contains("php")
+        || responseCookie.toLowerCase().contains("php")) {
+      text.append("- A cookie name contains \"php\", so the session handler may be PHP.\n");
+    }
+    return text.toString();
+  }
+
+  private static boolean appendTech(StringBuilder text, String url, String prefix, String name) {
+    if (!url.contains(prefix + "/") && !url.endsWith(prefix)) return false;
+    text.append("- Path prefix ")
+        .append(prefix)
+        .append(" suggests ")
+        .append(name)
+        .append(". This is a route hint, not a Server fingerprint.\n");
+    return true;
+  }
+
+  private static String headerValue(AnalysisJob job, boolean request, String name) {
+    if (job.transaction() == null) return "";
+    var requestMessage = request ? job.transaction().request() : null;
+    var responseMessage = request ? null : job.transaction().response();
+    java.util.List<model.HeaderEntry> entries =
+        request
+            ? requestMessage == null ? null : requestMessage.headerEntries()
+            : responseMessage == null ? null : responseMessage.headerEntries();
+    java.util.Map<String, String> headers =
+        request
+            ? requestMessage == null ? null : requestMessage.headers()
+            : responseMessage == null ? null : responseMessage.headers();
+    StringBuilder found = new StringBuilder();
+    if (entries != null) {
+      for (var entry : entries) {
+        if (entry.name() != null && entry.name().equalsIgnoreCase(name)) {
+          if (!found.isEmpty()) found.append("; ");
+          found.append(entry.value() == null ? "" : entry.value());
+        }
+      }
+    }
+    if (found.isEmpty() && headers != null) {
+      for (var entry : headers.entrySet()) {
+        if (entry.getKey() != null && entry.getKey().equalsIgnoreCase(name)) {
+          if (!found.isEmpty()) found.append("; ");
+          found.append(entry.getValue() == null ? "" : entry.getValue());
+        }
+      }
+    }
+    return found.toString();
+  }
+
+  private static String redactCookie(String header) {
+    StringBuilder out = new StringBuilder();
+    for (String part : header.split(";")) {
+      String piece = part.trim();
+      if (piece.isEmpty()) continue;
+      if (!out.isEmpty()) out.append("; ");
+      int split = piece.indexOf('=');
+      if (split <= 0) out.append(piece);
+      else out.append(piece, 0, split + 1).append("[redacted]");
+    }
+    return out.toString();
+  }
+
+  private static void appendLines(
+      StringBuilder detail, java.util.List<String> lines, String empty) {
+    if (lines == null || lines.isEmpty()) {
+      detail.append(empty).append("\n");
+      return;
+    }
+    for (String line : lines) detail.append(line).append("\n");
+  }
+
   private void showTechnologies(List<model.TechnologyHint> technologies) {
     if (technologies == null) {
-      technologyViewer.setText("Technology fingerprints will appear after triage.");
+      ColoredText.show(technologyViewer, "Technology fingerprints will appear after triage.");
       return;
     }
     if (technologies.isEmpty()) {
-      technologyViewer.setText("No technology fingerprints observed in this captured transaction.");
+      ColoredText.show(
+          technologyViewer, "No technology fingerprints observed in this captured transaction.");
       return;
     }
     var fingerprints =
@@ -350,8 +1015,7 @@ public final class InfiniteMonkeyTab extends JPanel {
         }
       }
     }
-    technologyViewer.setText(text.toString());
-    technologyViewer.setCaretPosition(0);
+    ColoredText.show(technologyViewer, text.toString());
   }
 
   private JPanel activePanel() {
@@ -362,23 +1026,72 @@ public final class InfiniteMonkeyTab extends JPanel {
               JList<?> list, Object value, int index, boolean selected, boolean focus) {
             super.getListCellRendererComponent(list, value, index, selected, focus);
             if (value instanceof XssActiveCandidate candidate) setText(candidate.label());
+            else if (value instanceof AuthenticationActiveCandidate candidate)
+              setText(candidate.displayLabel());
+            else if (value instanceof AuthorizationActiveCandidate candidate)
+              setText(candidate.label());
             return this;
           }
         });
     createActivePlanButton.addActionListener(
-        ignored -> performJobAction(JobAction.CREATE_ACTIVE_PLAN));
+        ignored -> {
+          if (selected == null) {
+            startMockPlanning();
+            return;
+          }
+          performJobAction(
+              "authorization_logic".equals(selected.selectionSource())
+                  ? JobAction.CREATE_AUTHORIZATION_ACTIVE_PLAN
+                  : "authentication_logic".equals(selected.selectionSource())
+                      ? JobAction.CREATE_AUTHENTICATION_ACTIVE_PLAN
+                      : isSstiJob(selected)
+                          ? JobAction.CREATE_SSTI_ACTIVE_PLAN
+                          : JobAction.CREATE_ACTIVE_PLAN);
+        });
     runActiveAgentButton.addActionListener(
         ignored -> {
           FindingTableModel.requireEdt();
-          if (selected == null) return;
-          var candidate = (XssActiveCandidate) activeCandidateChooser.getSelectedItem();
-          if (candidate == null) return;
-          activeRunListener.accept(selected.id(), candidate.candidateId());
+          if (selected == null) {
+            startMockRun();
+            return;
+          }
+          String candidateId = activeCandidateId(activeCandidateChooser.getSelectedItem());
+          if (candidateId == null) return;
+          if ("authorization_logic".equals(selected.selectionSource())
+              && !confirmAuthorizationActiveRun(selected)) return;
+          if ("authentication_logic".equals(selected.selectionSource())
+              && !confirmAuthenticationActiveRun(selected)) return;
+          activeRunListener.accept(selected.id(), candidateId);
         });
-    cancelActiveButton.addActionListener(ignored -> performJobAction(JobAction.CANCEL_ACTIVE));
+    cancelActiveButton.addActionListener(
+        ignored -> {
+          if (selected == null) {
+            cancelMockRun();
+            return;
+          }
+          performJobAction(JobAction.CANCEL_ACTIVE);
+        });
     verifyInBrowserButton.addActionListener(
-        ignored -> performJobAction(JobAction.VERIFY_IN_BROWSER));
-    runBypassLoopButton.addActionListener(ignored -> performJobAction(JobAction.RUN_BYPASS_LOOP));
+        ignored -> {
+          if (selected == null) {
+            startMockConfirmation();
+            return;
+          }
+          performJobAction(
+              "authorization_logic".equals(selected.selectionSource())
+                  ? JobAction.CONFIRM_AUTHORIZATION_ACTIVE
+                  : "authentication_logic".equals(selected.selectionSource())
+                      ? JobAction.CONFIRM_AUTHENTICATION_ACTIVE
+                      : JobAction.VERIFY_IN_BROWSER);
+        });
+    runBypassLoopButton.addActionListener(
+        ignored -> {
+          if (selected == null) {
+            startMockBypassPreview();
+            return;
+          }
+          performJobAction(JobAction.RUN_BYPASS_LOOP);
+        });
     activeCandidateChooser.setPreferredSize(new Dimension(360, 28));
     activeCandidateChooser.setMaximumRowCount(12);
     var buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
@@ -387,12 +1100,14 @@ public final class InfiniteMonkeyTab extends JPanel {
     buttons.add(runBypassLoopButton);
     buttons.add(verifyInBrowserButton);
     buttons.add(cancelActiveButton);
-    var candidateRow = new JPanel(new BorderLayout(6, 0));
-    candidateRow.add(new JLabel("Input:"), BorderLayout.WEST);
-    candidateRow.add(activeCandidateChooser, BorderLayout.CENTER);
-    var actions = new JPanel(new BorderLayout(0, 4));
-    actions.add(buttons, BorderLayout.NORTH);
-    actions.add(candidateRow, BorderLayout.SOUTH);
+    flowLabel.setForeground(UiPalette.MUTED);
+    var candidateRow = new JPanel(new BorderLayout(8, 0));
+    candidateRow.add(flowSpinner, BorderLayout.CENTER);
+    candidateRow.add(flowLabel, BorderLayout.EAST);
+    var actions = new JPanel();
+    actions.setLayout(new javax.swing.BoxLayout(actions, javax.swing.BoxLayout.Y_AXIS));
+    actions.add(buttons);
+    actions.add(candidateRow);
     var panel = new JPanel(new BorderLayout(8, 8));
     panel.add(actions, BorderLayout.NORTH);
     panel.add(new JScrollPane(activeViewer), BorderLayout.CENTER);
@@ -402,9 +1117,20 @@ public final class InfiniteMonkeyTab extends JPanel {
 
   private void showActive(AnalysisJob job) {
     FindingTableModel.requireEdt();
+    showFlow(job);
     activeCandidateChooser.removeAllItems();
+    boolean ssti = isSstiJob(job);
+    boolean authentication = job != null && "authentication_logic".equals(job.selectionSource());
+    boolean authorization = job != null && "authorization_logic".equals(job.selectionSource());
+    runBypassLoopButton.setVisible(!authentication && !authorization);
     boolean canCreate =
-        job != null && job.transaction() != null && job.result() != null && !isActiveBusy(job);
+        job != null
+            && job.transaction() != null
+            && !isActiveBusy(job)
+            && (job.result() != null
+                || ssti
+                || job.authenticationResult() != null
+                || job.authorizationResult() != null);
     createActivePlanButton.setEnabled(canCreate);
     runActiveAgentButton.setEnabled(false);
     verifyInBrowserButton.setEnabled(false);
@@ -412,24 +1138,40 @@ public final class InfiniteMonkeyTab extends JPanel {
     cancelActiveButton.setEnabled(
         job != null && job.status() == model.AnalysisStatus.ACTIVE_RUNNING);
     if (job == null) {
-      ColoredText.show(
-          activeViewer, "Select a completed XSS analysis job to create an active plan.");
+      renderMockActiveWorkspace();
+      return;
+    }
+    if (authorization) {
+      showAuthorizationActive(job);
+      return;
+    }
+    if (authentication) {
+      showAuthenticationActive(job);
       return;
     }
     StringBuilder out = new StringBuilder();
-    out.append("XSS active testing sends bounded safe probes to the selected target.\n\n");
+    out.append(
+        ssti
+            ? "SSTI active testing sends bounded arithmetic probes to the selected target.\n\n"
+            : "XSS active testing sends bounded safe probes to the selected target.\n\n");
     if (job.activeError() != null) out.append("Error: ").append(job.activeError()).append("\n\n");
     if (job.activePlan() == null) {
-      out.append("Create an active plan after passive XSS analysis completes.");
+      out.append(
+          ssti
+              ? "Create an SSTI active plan for the selected transaction."
+              : "Create an active plan after passive XSS analysis completes.");
+      if (!ssti) appendDomScript(out, job);
       ColoredText.show(activeViewer, out.toString());
       return;
     }
     out.append("Plan: ").append(job.activePlan().planId()).append("\n");
+    out.append("The run uses the first candidate.\n");
     out.append("Candidates:\n");
     for (var candidate : job.activePlan().candidates()) {
       activeCandidateChooser.addItem(candidate);
       out.append("- ").append(candidate.label()).append("\n");
     }
+    if (activeCandidateChooser.getItemCount() > 0) activeCandidateChooser.setSelectedIndex(0);
     runActiveAgentButton.setEnabled(
         activeCandidateChooser.getItemCount() > 0 && !isActiveBusy(job));
     verifyInBrowserButton.setEnabled(canVerifyInBrowser(job));
@@ -449,17 +1191,27 @@ public final class InfiniteMonkeyTab extends JPanel {
           .append(run.modelDecisionsTotal())
           .append("\n\nEvidence Summary:\n");
       if (run.evidenceSummary() != null) {
-        out.append("- reflection: ").append(run.evidenceSummary().reflectionStatus()).append("\n");
-        out.append("- transformation: ")
-            .append(run.evidenceSummary().transformationStatus())
-            .append("\n");
-        out.append("- structural: ").append(run.evidenceSummary().structuralStatus()).append("\n");
-        out.append("- differential: ")
-            .append(run.evidenceSummary().differentialStatus())
-            .append("\n");
-        out.append("- fresh_token_verification: ")
-            .append(run.evidenceSummary().verificationStatus())
-            .append("\n");
+        if (ssti) {
+          out.append("- reflection: ")
+              .append(run.evidenceSummary().reflectionStatus())
+              .append("\n");
+        } else {
+          out.append("- reflection: ")
+              .append(run.evidenceSummary().reflectionStatus())
+              .append("\n");
+          out.append("- transformation: ")
+              .append(run.evidenceSummary().transformationStatus())
+              .append("\n");
+          out.append("- structural: ")
+              .append(run.evidenceSummary().structuralStatus())
+              .append("\n");
+          out.append("- differential: ")
+              .append(run.evidenceSummary().differentialStatus())
+              .append("\n");
+          out.append("- fresh_token_verification: ")
+              .append(run.evidenceSummary().verificationStatus())
+              .append("\n");
+        }
       }
       out.append("\nProbe Steps:\n");
       for (var step : run.steps())
@@ -500,22 +1252,770 @@ public final class InfiniteMonkeyTab extends JPanel {
           out.append("Limitations: ")
               .append(String.join(", ", run.result().limitations()))
               .append("\n");
+        if (ssti
+            && job.browserVerification() == null
+            && "template_evaluated".equals(run.result().finalClassification()))
+          out.append(
+              "\nPress Confirm Execution to compare the computed result with the baseline page.\n");
       }
     }
     appendBrowserVerification(out, job);
-    appendBypassLoop(out, job);
+    if (!ssti) appendDomScript(out, job);
+    if (!ssti) appendBypassLoop(out, job);
     appendConfirmedConclusion(out, job);
     ColoredText.show(activeViewer, out.toString());
+  }
+
+  private void showAuthorizationActive(AnalysisJob job) {
+    var active = job.authorizationActive();
+    StringBuilder out = new StringBuilder();
+    out.append(
+        "FAISS selects the notes. Run Active Agent asks Qwen which of those notes to fuzz, "
+            + "then sends that request.\n"
+            + "Confirm Execution replays the selected request, the one that read another "
+            + "user's object, then asks Qwen whether that response is a horizontal IDOR.\n"
+            + "Status 200 alone is not a bug.\n\n");
+    if (active != null && active.error() != null)
+      out.append("Error: ").append(active.error()).append("\n\n");
+    if (job.authorizationResult() == null) {
+      out.append("Complete Horizontal IDOR Review before creating an active plan.");
+      ColoredText.show(activeViewer, out.toString());
+      createActivePlanButton.setEnabled(false);
+      return;
+    }
+    createActivePlanButton.setEnabled(job.transaction() != null && !isActiveBusy(job));
+    if (active == null || active.plan() == null) {
+      out.append("Create an active plan after the passive review.");
+      ColoredText.show(activeViewer, out.toString());
+      return;
+    }
+    var plan = active.plan();
+    out.append("Plan: ").append(plan.planId()).append("\n");
+    out.append("Selected: ").append(plan.selectedCandidateId()).append("\n");
+    out.append("Hypothesis: ").append(plan.hypothesis()).append("\n");
+    out.append("LLM reason: ").append(plan.decisionReason()).append("\n\n");
+    appendAuthorizationSources(out, plan);
+    if (plan.candidates() != null) {
+      out.append("Candidates:\n");
+      for (var candidate : plan.candidates()) {
+        activeCandidateChooser.addItem(candidate);
+        out.append("- ")
+            .append(candidate.bugType())
+            .append(" | ")
+            .append(candidate.label())
+            .append("\n  Reason: ")
+            .append(candidate.reason())
+            .append("\n  Hypothesis: ")
+            .append(candidate.hypothesis())
+            .append("\n  Candidate notes: ")
+            .append(
+                candidate.sourceLogicIds() == null
+                    ? "none"
+                    : String.join(", ", candidate.sourceLogicIds()))
+            .append("\n");
+        if (candidate.variants() != null) {
+          for (var variant : candidate.variants()) appendAuthorizationVariant(out, variant);
+        }
+      }
+    }
+    runActiveAgentButton.setEnabled(
+        activeCandidateChooser.getItemCount() > 0 && !isActiveBusy(job));
+    verifyInBrowserButton.setEnabled(canVerifyInBrowser(job));
+    if (active.run() != null && active.run().result() != null) {
+      var result = active.run().result();
+      out.append("\nRun: ").append(active.run().runId()).append("\n");
+      out.append("Classification: ").append(result.finalClassification()).append("\n");
+      if ("confirmed_horizontal_idor".equals(result.finalClassification())
+          && active.confirmation() == null)
+        out.append(
+            "The run read another user's object. Qwen still has to replay it "
+                + "and judge the context before this is called a bug.\n");
+      out.append("Severity: ").append(result.severity()).append("\n");
+      out.append("CWE: ").append(result.cwe()).append("\n");
+      out.append("CVSS reference: ")
+          .append(result.cvssScore())
+          .append(" ")
+          .append(result.cvssVector())
+          .append("\n");
+      out.append(result.explanation()).append("\n");
+      out.append("\nAttempts:\n");
+      appendAuthorizationAttempts(out, result);
+      out.append("\nSelected request:\n");
+      appendAuthorizationSelected(out, result);
+      if (result.winningVariantId() != null)
+        out.append("Successful bypass note: ").append(winningNotes(result)).append("\n");
+    }
+    if (active.confirmation() != null) {
+      var confirmation = active.confirmation();
+      out.append("\nConfirmation: ").append(confirmation.confirmed()).append("\n");
+      if (confirmation.confirmed()) {
+        String notes =
+            active.run() == null || active.run().result() == null
+                ? ""
+                : winningNotes(active.run().result());
+        out.append("Qwen judged the replay as a horizontal IDOR bug.\n");
+        if (!notes.isBlank() && !"none".equals(notes))
+          out.append("Successful bypass used ").append(notes).append(".\n");
+      } else out.append("Qwen did not judge the replay as a horizontal IDOR bug.\n");
+      out.append(confirmation.explanation()).append("\n");
+      appendAuthorizationEvidenceList(out, "Confirmation replay", confirmation.evidence());
+    } else if (canVerifyInBrowser(job)) {
+      out.append(
+          "\nConfirm Execution is on. It replays the selected request, then Qwen judges "
+              + "that response.\n");
+    }
+    ColoredText.show(activeViewer, out.toString());
+  }
+
+  private static void appendAuthorizationSources(StringBuilder out, AuthorizationActivePlan plan) {
+    var retrieved = plan.retrievedSources();
+    var used = plan.usedLogicIds() == null ? java.util.List.<String>of() : plan.usedLogicIds();
+    out.append("FAISS selected these notes for Qwen:\n");
+    if (retrieved == null || retrieved.isEmpty()) {
+      out.append("- none\n");
+    } else {
+      for (var source : retrieved) {
+        out.append("- ")
+            .append(source.logicId())
+            .append(" | ")
+            .append(source.category())
+            .append(" | score=")
+            .append(source.score())
+            .append("\n  Source: ")
+            .append(source.sourceUrl() == null ? "" : source.sourceUrl())
+            .append("\n  Mechanism: ")
+            .append(authenticationExcerpt(source.mechanism(), 320))
+            .append("\n");
+      }
+    }
+    out.append("Qwen used these retrieved notes for the test:\n");
+    boolean anyUsed = false;
+    if (retrieved != null) {
+      for (var source : retrieved) {
+        if (!used.contains(source.logicId())) continue;
+        anyUsed = true;
+        out.append("- used: ")
+            .append(source.logicId())
+            .append(" | ")
+            .append(source.category())
+            .append("\n");
+      }
+    }
+    if (!anyUsed) out.append("- Qwen did not use a retrieved note for this payload.\n");
+    for (String logicId : used) {
+      boolean inRetrieval =
+          retrieved != null
+              && retrieved.stream().anyMatch(source -> logicId.equals(source.logicId()));
+      if (!inRetrieval)
+        out.append("- not from FAISS: ")
+            .append(logicId)
+            .append(" was attached by the lab candidate, not chosen by Qwen.\n");
+    }
+  }
+
+  private static void appendAuthorizationVariant(StringBuilder out, AuthorizationVariant variant) {
+    out.append("  - payload: ")
+        .append(variant.variantId())
+        .append(" | ")
+        .append(variant.label())
+        .append("\n    ")
+        .append(variant.method())
+        .append(" ")
+        .append(variant.url())
+        .append("\n");
+    if (variant.headers() != null && !variant.headers().isEmpty()) {
+      variant
+          .headers()
+          .forEach(
+              (name, value) ->
+                  out.append("    Header: ").append(name).append(": ").append(value).append("\n"));
+    }
+    if (variant.body() != null && !variant.body().isBlank())
+      out.append("    Body: ").append(variant.body()).append("\n");
+    if (variant.mutations() != null) {
+      for (var mutation : variant.mutations()) {
+        out.append("    Change: ")
+            .append(mutation.operation())
+            .append(" ")
+            .append(mutation.location())
+            .append(" -> ")
+            .append(mutation.valuePreview())
+            .append("\n    ")
+            .append(mutation.description())
+            .append("\n");
+      }
+    }
+  }
+
+  private static void appendAuthorizationAttempts(
+      StringBuilder out, AuthorizationActiveRunResult result) {
+    var evidence = result.evidence();
+    var tested = result.testedVariantIds();
+    if (evidence == null || evidence.isEmpty()) {
+      out.append("- none\n");
+      return;
+    }
+    for (int index = 0; index < evidence.size(); index++) {
+      var item = evidence.get(index);
+      String variant =
+          tested != null && index < tested.size() ? tested.get(index) : "attempt " + (index + 1);
+      boolean selected = variant.equals(result.winningVariantId());
+      out.append(index + 1).append(". ").append(variant).append("\n");
+      appendSentRequest(out, "   ", item.request());
+      out.append("   Status: ")
+          .append(item.response() == null ? "none" : item.response().statusCode())
+          .append("\n");
+      out.append("   Owner: ").append(blank(item.owner(), "none")).append("\n");
+      out.append("   Marker: ").append(blank(item.marker(), "none")).append("\n");
+      out.append("   Selected: ").append(selected ? "yes" : "no").append("\n");
+    }
+  }
+
+  private static void appendAuthorizationSelected(
+      StringBuilder out, AuthorizationActiveRunResult result) {
+    var item = selectedAuthorizationEvidence(result);
+    if (item == null) {
+      out.append("none\n");
+      return;
+    }
+    out.append(blank(result.winningVariantId(), "none")).append("\n");
+    appendSentRequest(out, "", item.request());
+    out.append("Status: ")
+        .append(item.response() == null ? "none" : item.response().statusCode())
+        .append("\n");
+    out.append("Owner: ").append(blank(item.owner(), "none")).append("\n");
+    out.append("Marker: ").append(blank(item.marker(), "none")).append("\n");
+    if (item.response() != null) out.append(shortBody(item.response().body())).append("\n");
+  }
+
+  private static AuthorizationEvidence selectedAuthorizationEvidence(
+      AuthorizationActiveRunResult result) {
+    if (result == null || result.evidence() == null || result.evidence().isEmpty()) return null;
+    if (result.winningVariantId() == null) return null;
+    var tested = result.testedVariantIds();
+    if (tested != null) {
+      int index = tested.indexOf(result.winningVariantId());
+      if (index >= 0 && index < result.evidence().size()) return result.evidence().get(index);
+    }
+    return null;
+  }
+
+  private static String winningNotes(AuthorizationActiveRunResult result) {
+    if (result.winningVariantId() == null || result.mutations() == null) return "none";
+    java.util.LinkedHashSet<String> notes = new java.util.LinkedHashSet<>();
+    for (var mutation : result.mutations()) {
+      if (mutation == null || !result.winningVariantId().equals(mutation.variantId())) continue;
+      if (mutation.logicIds() == null) continue;
+      notes.addAll(mutation.logicIds());
+    }
+    return notes.isEmpty() ? "none" : String.join(", ", notes);
+  }
+
+  private static void appendAuthorizationEvidenceList(
+      StringBuilder out, String title, java.util.List<AuthorizationEvidence> evidence) {
+    out.append("\n").append(title).append(":\n");
+    if (evidence == null || evidence.isEmpty()) {
+      out.append("- none\n");
+      return;
+    }
+    for (var item : evidence) {
+      out.append(item.description()).append("\n");
+      appendSentRequest(out, "", item.request());
+      out.append("Status: ")
+          .append(item.response() == null ? "none" : item.response().statusCode())
+          .append("\n");
+      out.append("Owner: ").append(blank(item.owner(), "none")).append("\n");
+      out.append("Marker: ").append(blank(item.marker(), "none")).append("\n");
+      if (item.response() != null) out.append(shortBody(item.response().body())).append("\n");
+    }
+  }
+
+  private static void appendSentRequest(
+      StringBuilder out, String indent, AuthorizationHttpEvidence request) {
+    if (request == null) return;
+    out.append(indent)
+        .append(blank(request.method(), "GET"))
+        .append(" ")
+        .append(shownUrl(request.url()))
+        .append("\n");
+    if (request.relevantHeaders() != null) {
+      for (String header : request.relevantHeaders()) {
+        if (header == null || header.toLowerCase(java.util.Locale.ROOT).contains("[redacted]"))
+          continue;
+        out.append(indent).append("Header: ").append(header).append("\n");
+      }
+    }
+    if (request.body() != null && !request.body().isBlank())
+      out.append(indent).append("Body: ").append(request.body()).append("\n");
+  }
+
+  private static String blank(String value, String fallback) {
+    return value == null || value.isBlank() ? fallback : value;
+  }
+
+  private static String shownUrl(String url) {
+    if (url == null) return "";
+    try {
+      return java.net.URLDecoder.decode(url, java.nio.charset.StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException ex) {
+      return url;
+    }
+  }
+
+  private static String shortBody(String body) {
+    if (body == null || body.isBlank()) return "(empty)";
+    String clean = body.replace("\r", "").strip();
+    String lower = clean.toLowerCase(java.util.Locale.ROOT);
+    if (lower.startsWith("<!doctype") || lower.startsWith("<html"))
+      return "HTML page, " + clean.length() + " characters";
+    return clean.length() > 360 ? clean.substring(0, 360) + "..." : clean;
+  }
+
+  private boolean confirmAuthorizationActiveRun(AnalysisJob job) {
+    if (confirmOverride != null) return confirmOverride.getAsBoolean();
+    var active = job.authorizationActive();
+    if (active == null || active.plan() == null) return false;
+    var chosen = activeCandidateChooser.getSelectedItem();
+    String method = job.method();
+    String mutation = "allowlisted object-reference mutation";
+    if (chosen instanceof AuthorizationActiveCandidate candidate
+        && candidate.variants() != null
+        && !candidate.variants().isEmpty()) {
+      String selectedId =
+          active.plan().selectedVariantIds() == null || active.plan().selectedVariantIds().isEmpty()
+              ? candidate.variants().get(0).variantId()
+              : active.plan().selectedVariantIds().get(0);
+      AuthorizationVariant variant = candidate.variants().get(0);
+      for (AuthorizationVariant item : candidate.variants()) {
+        if (selectedId.equals(item.variantId())) variant = item;
+      }
+      method = variant.method();
+      mutation = variant.url();
+    }
+    String reference = requestTarget(job.url());
+    return JOptionPane.showConfirmDialog(
+            this,
+            "Send this horizontal IDOR mutation?\n\nHost: "
+                + requestHost(job.url())
+                + "\nMethod: "
+                + method
+                + "\nObject reference: "
+                + reference
+                + "\nMutation: "
+                + mutation,
+            "Confirm Horizontal IDOR active run",
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.WARNING_MESSAGE)
+        == JOptionPane.OK_OPTION;
+  }
+
+  private void showAuthenticationActive(AnalysisJob job) {
+    var active = job.authenticationActive();
+    StringBuilder out = new StringBuilder();
+    out.append(
+        "Authentication Logic active testing runs a bounded set of RAG-derived scenarios "
+            + "against the loopback target.\n"
+            + "Review the scenarios before Run Active Agent; Confirm Execution replays the "
+            + "winning scenario independently.\n\n");
+    if (active != null && active.error() != null)
+      out.append("Error: ").append(active.error()).append("\n\n");
+    if (job.authenticationResult() == null) {
+      out.append("Complete Authentication Logic Review before creating an active plan.");
+      ColoredText.show(activeViewer, out.toString());
+      return;
+    }
+    createActivePlanButton.setEnabled(job.transaction() != null && !isActiveBusy(job));
+    if (active == null || active.plan() == null) {
+      out.append("Create an Authentication active plan for the selected transaction.");
+      ColoredText.show(activeViewer, out.toString());
+      return;
+    }
+    out.append("Plan: ").append(active.plan().planId()).append("\n");
+    out.append("LLM selected: ")
+        .append(active.plan().selectedCandidateId())
+        .append("\nLLM selected variants: ")
+        .append(
+            active.plan().selectedVariantIds() == null
+                ? "not reported"
+                : String.join(", ", active.plan().selectedVariantIds()))
+        .append("\nLLM hypothesis: ")
+        .append(active.plan().hypothesis())
+        .append("\nLLM reason: ")
+        .append(active.plan().decisionReason())
+        .append("\n");
+    if (active.plan().retrievedSources() != null && !active.plan().retrievedSources().isEmpty()) {
+      out.append("RAG retrieved notes:\n");
+      for (var source : active.plan().retrievedSources()) {
+        out.append("- retrieved: ")
+            .append(source.logicId())
+            .append(" | ")
+            .append(source.category())
+            .append(" | score=")
+            .append(source.score())
+            .append("\n  Mechanism: ")
+            .append(authenticationExcerpt(source.mechanism(), 320))
+            .append("\n  Source: ")
+            .append(source.sourceUrl())
+            .append("\n");
+      }
+      out.append("LLM used RAG notes:\n");
+      if (active.plan().usedLogicIds() == null || active.plan().usedLogicIds().isEmpty()) {
+        out.append("- used: none reported\n");
+      } else {
+        for (String logicId : active.plan().usedLogicIds())
+          out.append("- used: ").append(logicId).append("\n");
+      }
+    }
+    out.append("Candidates:\n");
+    for (var candidate : active.plan().candidates()) {
+      activeCandidateChooser.addItem(candidate);
+      out.append("- ")
+          .append(candidate.bugType())
+          .append(" | ")
+          .append(candidate.label())
+          .append("\n  Reason: ")
+          .append(candidate.reason())
+          .append("\n  Expected: ")
+          .append(candidate.expectedSignal())
+          .append("\n  Hypothesis: ")
+          .append(candidate.hypothesis())
+          .append("\n  RAG logic: ")
+          .append(String.join(", ", candidate.sourceLogicIds()))
+          .append("\n");
+      for (var variant : candidate.variants()) {
+        out.append("  - variant: ")
+            .append(variant.variantId())
+            .append(" | ")
+            .append(variant.label())
+            .append("\n    Content-Type: ")
+            .append(variant.contentType())
+            .append("\n    Body: ")
+            .append(variant.bodyPreview().isEmpty() ? "(empty)" : variant.bodyPreview())
+            .append("\n    Expected: ")
+            .append(variant.expectedSignal())
+            .append("\n");
+      }
+    }
+    for (int index = 0; index < activeCandidateChooser.getItemCount(); index++) {
+      Object item = activeCandidateChooser.getItemAt(index);
+      if (item instanceof AuthenticationActiveCandidate authCandidate
+          && authCandidate.candidateId().equals(active.plan().selectedCandidateId())) {
+        activeCandidateChooser.setSelectedIndex(index);
+        break;
+      }
+    }
+    runActiveAgentButton.setEnabled(
+        activeCandidateChooser.getItemCount() > 0 && !isActiveBusy(job));
+    verifyInBrowserButton.setEnabled(canVerifyInBrowser(job));
+    runBypassLoopButton.setEnabled(false);
+    cancelActiveButton.setEnabled(false);
+    if (active.run() != null) {
+      var run = active.run();
+      out.append("\nRun: ").append(run.runId()).append("\n");
+      out.append("State: ").append(run.state()).append("\n");
+      if (run.error() != null) out.append("Error: ").append(run.error()).append("\n");
+      if (run.result() != null) {
+        out.append("Result: ")
+            .append(run.result().finalClassification())
+            .append("\nSeverity: ")
+            .append(run.result().severity())
+            .append("\nCWE: ")
+            .append(run.result().cwe())
+            .append("\nCVSS: ")
+            .append(run.result().cvssScore())
+            .append(" ")
+            .append(run.result().cvssVector())
+            .append("\n")
+            .append(run.result().explanation())
+            .append("\n");
+        appendAuthenticationCoverage(out, run.result(), run.selectedCandidate(), active.plan());
+        var winningEvidence =
+            run.result().winningVariantId() == null
+                ? null
+                : run.result().evidence().stream()
+                    .filter(
+                        item ->
+                            item.description()
+                                .contains("'" + run.result().winningVariantId() + "'"))
+                    .findFirst()
+                    .orElse(null);
+        if (winningEvidence != null) {
+          out.append("Winning variant evidence:\n");
+          var evidence = winningEvidence;
+          out.append("\nEvidence summary: ").append(evidence.description()).append("\n");
+          appendAuthenticationHttpRequest(out, "Original request", evidence.originalRequest());
+          appendAuthenticationHttpResponse(out, "Original response", evidence.originalResponse());
+          appendAuthenticationHttpRequest(out, "Mutated request", evidence.request());
+          appendAuthenticationHttpResponse(out, "Mutated response", evidence.response());
+          out.append("Changes:\n");
+          for (var change : evidence.changes()) {
+            out.append("- ")
+                .append(change.target())
+                .append(" ")
+                .append(change.operation())
+                .append(" ")
+                .append(change.location());
+            if (change.before() != null) out.append("\n  Before: ").append(change.before());
+            if (change.after() != null) out.append("\n  After: ").append(change.after());
+            out.append("\n  Meaning: ").append(change.description());
+            out.append("\n");
+          }
+          out.append("Signals: ")
+              .append(String.join(", ", evidence.observedSignals()))
+              .append("\n");
+        }
+      }
+    }
+    if (active.confirmation() != null) {
+      var confirmation = active.confirmation();
+      out.append("\nConfirmed: ").append(confirmation.confirmed()).append("\n");
+      out.append("Bug: ").append(confirmation.bugType()).append("\n");
+      out.append("Severity: ").append(confirmation.severity()).append("\n");
+      out.append("CWE: ").append(confirmation.cwe()).append("\n");
+      out.append("CVSS: ")
+          .append(confirmation.cvssScore())
+          .append(" ")
+          .append(confirmation.cvssVector())
+          .append("\n");
+      out.append(confirmation.explanation()).append("\n");
+      if (confirmation.evidence() != null && !confirmation.evidence().isEmpty()) {
+        out.append("\nConfirmation replay evidence:\n");
+        for (var evidence : confirmation.evidence()) {
+          out.append("\nEvidence summary: ").append(evidence.description()).append("\n");
+          appendAuthenticationHttpRequest(out, "Original request", evidence.originalRequest());
+          appendAuthenticationHttpResponse(out, "Original response", evidence.originalResponse());
+          appendAuthenticationHttpRequest(out, "Mutated request", evidence.request());
+          appendAuthenticationHttpResponse(out, "Mutated response", evidence.response());
+          for (var change : evidence.changes()) {
+            out.append("- ")
+                .append(change.target())
+                .append(" ")
+                .append(change.operation())
+                .append(" ")
+                .append(change.location())
+                .append("\n");
+          }
+          out.append("Signals: ")
+              .append(String.join(", ", evidence.observedSignals()))
+              .append("\n");
+        }
+      }
+    } else if (canVerifyInBrowser(job)) {
+      out.append("\nPress Confirm Execution to confirm the active result.");
+    }
+    ColoredText.show(activeViewer, out.toString());
+  }
+
+  private static void appendAuthenticationCoverage(
+      StringBuilder out,
+      AuthenticationActiveRunResult result,
+      AuthenticationActiveCandidate candidate,
+      AuthenticationActivePlan plan) {
+    out.append("Scenario coverage:\n");
+    if (candidate == null || candidate.variants() == null) {
+      out.append("- skipped: no scenario variants were reported\n");
+      return;
+    }
+    for (var variant : candidate.variants()) {
+      String status;
+      if (variant.variantId().equals(result.winningVariantId())) {
+        status = "confirmed";
+      } else if (result.testedVariantIds() != null
+          && result.testedVariantIds().contains(variant.variantId())) {
+        status = "failed";
+      } else if (plan == null
+          || plan.selectedVariantIds() == null
+          || !plan.selectedVariantIds().contains(variant.variantId())) {
+        status = "not selected";
+      } else if (result.winningVariantId() != null) {
+        status = "skipped after success";
+      } else {
+        status = "skipped by budget";
+      }
+      out.append("- ")
+          .append(status)
+          .append(": ")
+          .append(variant.variantId())
+          .append(" | ")
+          .append(variant.label())
+          .append("\n");
+    }
+    out.append("RAG logic cited for this scenario: ")
+        .append(
+            candidate.sourceLogicIds() == null
+                ? "none"
+                : String.join(", ", candidate.sourceLogicIds()))
+        .append("\n");
+    if (result.replannedVariantIds() != null && !result.replannedVariantIds().isEmpty()) {
+      out.append("Replanned after the first round: ")
+          .append(String.join(", ", result.replannedVariantIds()))
+          .append("\n");
+    }
+  }
+
+  private static String authenticationExcerpt(String value, int limit) {
+    if (value == null || value.isBlank()) return "not provided";
+    String normalized = value.replaceAll("\\s+", " ").trim();
+    return normalized.length() <= limit
+        ? normalized
+        : normalized.substring(0, limit).stripTrailing() + "...";
+  }
+
+  private static void appendAuthenticationHttpRequest(
+      StringBuilder out, String label, AuthenticationActiveEvidence.Request request) {
+    out.append("\n").append(label).append(":\n");
+    out.append(request.method()).append(" ").append(requestTarget(request.url()));
+    out.append(" HTTP/1.1\n");
+    if (request.relevantHeaders() != null)
+      for (String header : request.relevantHeaders()) out.append(header).append("\n");
+    out.append("\n").append(request.body() == null ? "" : request.body()).append("\n");
+  }
+
+  private static void appendAuthenticationHttpResponse(
+      StringBuilder out, String label, AuthenticationActiveEvidence.Response response) {
+    out.append("\n").append(label).append(":\n");
+    out.append("HTTP/1.1 ")
+        .append(response.statusCode())
+        .append(" ")
+        .append(authenticationStatusText(response.statusCode()))
+        .append("\n");
+    if (response.relevantHeaders() != null)
+      for (String header : response.relevantHeaders()) out.append(header).append("\n");
+    out.append("\n").append(response.body() == null ? "" : response.body()).append("\n");
+  }
+
+  private static String authenticationStatusText(int statusCode) {
+    return switch (statusCode) {
+      case 200 -> "OK";
+      case 201 -> "Created";
+      case 202 -> "Accepted";
+      case 204 -> "No Content";
+      case 301 -> "Moved Permanently";
+      case 302 -> "Found";
+      case 304 -> "Not Modified";
+      case 400 -> "Bad Request";
+      case 401 -> "Unauthorized";
+      case 403 -> "Forbidden";
+      case 404 -> "Not Found";
+      case 405 -> "Method Not Allowed";
+      case 409 -> "Conflict";
+      case 422 -> "Unprocessable Content";
+      case 429 -> "Too Many Requests";
+      case 500 -> "Internal Server Error";
+      case 502 -> "Bad Gateway";
+      case 503 -> "Service Unavailable";
+      default -> "Status";
+    };
+  }
+
+  private static String requestHost(String url) {
+    try {
+      var uri = java.net.URI.create(url);
+      if (uri.getHost() == null) return url;
+      return uri.getScheme()
+          + "://"
+          + uri.getHost()
+          + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+    } catch (IllegalArgumentException ignored) {
+      return url;
+    }
+  }
+
+  private static String requestTarget(String url) {
+    try {
+      var uri = java.net.URI.create(url);
+      String path = uri.getRawPath() == null ? "/" : uri.getRawPath();
+      return uri.getRawQuery() == null ? path : path + "?" + uri.getRawQuery();
+    } catch (IllegalArgumentException ignored) {
+      return url;
+    }
+  }
+
+  private void appendDomScript(StringBuilder out, AnalysisJob job) {
+    String text = DomScriptText.from(job);
+    if (text.isBlank()) return;
+    out.append("\nDOM script sink:\n").append(text).append("\n");
+  }
+
+  private void showFlow(AnalysisJob job) {
+    boolean busy = job != null && isActiveBusy(job);
+    flowSpinner.setSpinning(busy);
+    flowLabel.setText(busy ? flowText(job) : "Idle");
+  }
+
+  private static String flowText(AnalysisJob job) {
+    return switch (job.status()) {
+      case ACTIVE_PLANNING, AUTHENTICATION_ACTIVE_PLANNING, AUTHORIZATION_ACTIVE_PLANNING ->
+          "Creating active plan";
+      case ACTIVE_RUNNING, AUTHENTICATION_ACTIVE_RUNNING, AUTHORIZATION_ACTIVE_RUNNING ->
+          "Running active test";
+      case BYPASS_RUNNING -> "Trying bypass payloads";
+      case BROWSER_VERIFY_RUNNING -> "Confirming execution";
+      default -> "Working";
+    };
+  }
+
+  private static boolean isSstiJob(AnalysisJob job) {
+    if (job == null) return false;
+    if ("ssti".equals(job.selectionSource())) return true;
+    if (job.result() == null || job.result().findings() == null) return false;
+    for (var finding : job.result().findings()) {
+      if (finding.weakness() != null && finding.weakness().contains("Template Injection"))
+        return true;
+    }
+    return false;
+  }
+
+  private static String activeCandidateId(Object value) {
+    if (value instanceof XssActiveCandidate candidate) return candidate.candidateId();
+    if (value instanceof AuthenticationActiveCandidate candidate) return candidate.candidateId();
+    if (value instanceof AuthorizationActiveCandidate candidate) return candidate.candidateId();
+    return null;
   }
 
   private boolean isActiveBusy(AnalysisJob job) {
     return job.status() == model.AnalysisStatus.ACTIVE_PLANNING
         || job.status() == model.AnalysisStatus.ACTIVE_RUNNING
         || job.status() == model.AnalysisStatus.BROWSER_VERIFY_RUNNING
-        || job.status() == model.AnalysisStatus.BYPASS_RUNNING;
+        || job.status() == model.AnalysisStatus.BYPASS_RUNNING
+        || job.status() == model.AnalysisStatus.AUTHENTICATION_ACTIVE_PLANNING
+        || job.status() == model.AnalysisStatus.AUTHENTICATION_ACTIVE_RUNNING
+        || job.status() == model.AnalysisStatus.AUTHORIZATION_ACTIVE_PLANNING
+        || job.status() == model.AnalysisStatus.AUTHORIZATION_ACTIVE_RUNNING;
   }
 
   private boolean canVerifyInBrowser(AnalysisJob job) {
+    if (job != null && "authorization_logic".equals(job.selectionSource())) {
+      var active = job.authorizationActive();
+      if (isActiveBusy(job)
+          || active == null
+          || active.plan() == null
+          || active.confirmation() != null) return false;
+      boolean hasPayload =
+          active.plan().selectedVariantIds() != null
+              && !active.plan().selectedVariantIds().isEmpty();
+      if (!hasPayload && active.plan().candidates() != null) {
+        for (var candidate : active.plan().candidates()) {
+          if (candidate.variants() != null && !candidate.variants().isEmpty()) hasPayload = true;
+        }
+      }
+      if (!hasPayload) return false;
+      var run = active.run();
+      if (run == null) return true;
+      return "COMPLETED".equals(run.state())
+          && run.result() != null
+          && "confirmed_horizontal_idor".equals(run.result().finalClassification());
+    }
+    if (job != null && "authentication_logic".equals(job.selectionSource())) {
+      var active = job.authenticationActive();
+      return !isActiveBusy(job)
+          && active != null
+          && active.run() != null
+          && active.confirmation() == null
+          && "COMPLETED".equals(active.run().state())
+          && active.run().result() != null
+          && "confirmed_bypass".equals(active.run().result().finalClassification());
+    }
     if (job == null
         || isActiveBusy(job)
         || job.activeRun() == null
@@ -525,10 +2025,16 @@ public final class InfiniteMonkeyTab extends JPanel {
     var result = run.result();
     var summary =
         result.evidenceSummary() != null ? result.evidenceSummary() : run.evidenceSummary();
+    if (isSstiJob(job))
+      return "COMPLETED".equals(run.state())
+          && "template_evaluated".equals(result.finalClassification());
     return "COMPLETED".equals(run.state())
-        && ("possible_xss_needs_browser_verify".equals(result.finalClassification())
+        && (("possible_xss_needs_browser_verify".equals(result.finalClassification())
                 && summary != null
-                && "passed".equals(summary.verificationStatus())
+                && "passed".equals(summary.verificationStatus()))
+            || ("no_active_reflection_signal".equals(result.finalClassification())
+                && result.limitations() != null
+                && result.limitations().contains("stored_form_not_in_http_body"))
             || bypassReadyForConfirm(job));
   }
 
@@ -545,10 +2051,22 @@ public final class InfiniteMonkeyTab extends JPanel {
         || job.activeRun() == null
         || job.activeRun().selectedCandidate() == null
         || job.activeRun().result() == null) return false;
+    if (isSstiJob(job)) return sstiBypassReady(job.activeRun());
     var run = job.activeRun();
     return "COMPLETED".equals(run.state())
         && java.util.Set.of("query", "form").contains(run.selectedCandidate().source())
-        && (encodedReflectionReady(run) || llmRequestedBypass(run));
+        && (encodedReflectionReady(run) || rawReflectionReady(run) || llmRequestedBypass(run));
+  }
+
+  private static boolean sstiBypassReady(model.XssActiveRun run) {
+    if (!"COMPLETED".equals(run.state()) || run.result() == null) return false;
+    if ("template_evaluated".equals(run.result().finalClassification())) return false;
+    return run.decisionTrace() != null
+        && run.decisionTrace().stream()
+            .anyMatch(
+                entry ->
+                    "REQUEST_BYPASS".equals(entry.proposedAction())
+                        && "accepted".equals(entry.policyResult()));
   }
 
   private boolean encodedReflectionReady(model.XssActiveRun run) {
@@ -557,6 +2075,16 @@ public final class InfiniteMonkeyTab extends JPanel {
             ? run.result().evidenceSummary()
             : run.evidenceSummary();
     return "harmless_encoded_reflection".equals(run.result().finalClassification())
+        && summary != null
+        && "passed".equals(summary.verificationStatus());
+  }
+
+  private boolean rawReflectionReady(model.XssActiveRun run) {
+    var summary =
+        run.result().evidenceSummary() != null
+            ? run.result().evidenceSummary()
+            : run.evidenceSummary();
+    return "reflected_but_needs_bypass_attempt".equals(run.result().finalClassification())
         && summary != null
         && "passed".equals(summary.verificationStatus());
   }
@@ -571,8 +2099,13 @@ public final class InfiniteMonkeyTab extends JPanel {
   }
 
   private void appendConfirmedConclusion(StringBuilder out, AnalysisJob job) {
-    if (job.browserVerification() == null
-        || !"confirmed_xss".equals(job.browserVerification().verdict())) return;
+    if (job.browserVerification() == null) return;
+    if ("confirmed_ssti".equals(job.browserVerification().verdict())) {
+      out.append(
+          "\nConclusion: Confirm Execution saw the computed result on the attack page and not on the baseline. This is an SSTI bug.\n");
+      return;
+    }
+    if (!"confirmed_xss".equals(job.browserVerification().verdict())) return;
     out.append(
         "\nConclusion: Confirm Execution recorded a dialog on the attack page and no dialog on the baseline. This is an XSS bug.\n");
   }
@@ -584,7 +2117,8 @@ public final class InfiniteMonkeyTab extends JPanel {
           .append("\n");
     if (job.browserVerification() == null) return;
     BrowserVerificationResponse verification = job.browserVerification();
-    out.append("\nBrowser Verification:\n");
+    boolean sstiConfirm = "ssti".equals(job.selectionSource());
+    out.append(sstiConfirm ? "\nConfirm Execution:\n" : "\nBrowser Verification:\n");
     out.append("- id: ").append(verification.verificationId()).append("\n");
     out.append("- state: ").append(verification.state()).append("\n");
     out.append("- mode: ")
@@ -596,10 +2130,15 @@ public final class InfiniteMonkeyTab extends JPanel {
         .append(" confidence=")
         .append(verification.confidence())
         .append("\n");
-    out.append("- reason: ").append(browserReason(verification)).append("\n");
+    out.append("- reason: ")
+        .append(sstiConfirm ? sstiConfirmReason(verification) : browserReason(verification))
+        .append("\n");
     if (verification.error() != null)
       out.append("- error: ").append(verification.error()).append("\n");
-    if (verification.payloadAttempts() != null && !verification.payloadAttempts().isEmpty()) {
+    if (sstiConfirm) {
+      appendSstiConfirm(out, verification);
+    } else if (verification.payloadAttempts() != null
+        && !verification.payloadAttempts().isEmpty()) {
       out.append("\nPayload Attempts:\n");
       for (var attempt : verification.payloadAttempts())
         appendPayloadAttempt(out, verification, attempt);
@@ -607,7 +2146,7 @@ public final class InfiniteMonkeyTab extends JPanel {
       appendSignals(out, "Baseline Signals", verification.baselineSignals());
       appendSignals(out, "Attack Signals", verification.attackSignals());
     }
-    if (verification.evidence() != null && !verification.evidence().isEmpty()) {
+    if (!sstiConfirm && verification.evidence() != null && !verification.evidence().isEmpty()) {
       out.append("\nBrowser Evidence:\n");
       for (var evidence : verification.evidence())
         out.append("- ")
@@ -801,6 +2340,26 @@ public final class InfiniteMonkeyTab extends JPanel {
     return "no_browser_marker_observed";
   }
 
+  private void appendSstiConfirm(StringBuilder out, BrowserVerificationResponse verification) {
+    if (verification.payloadAttempts() != null)
+      for (var attempt : verification.payloadAttempts())
+        if (attempt.payloadTemplatePreview() != null)
+          out.append("- probe: ").append(attempt.payloadTemplatePreview()).append("\n");
+    if (verification.evidence() == null) return;
+    for (var evidence : verification.evidence())
+      out.append("- ")
+          .append(evidence.summary())
+          .append("\n")
+          .append(evidence.details())
+          .append("\n");
+  }
+
+  private String sstiConfirmReason(BrowserVerificationResponse verification) {
+    return "confirmed_ssti".equals(verification.verdict())
+        ? "template_evaluation_observed"
+        : "template_evaluation_not_observed";
+  }
+
   private String browserReason(BrowserVerificationResponse verification) {
     boolean baselineExecution = executionSignalObserved(verification.baselineSignals());
     boolean attackExecution = executionSignalObserved(verification.attackSignals());
@@ -895,10 +2454,38 @@ public final class InfiniteMonkeyTab extends JPanel {
 
   private void exportReport() {
     FindingTableModel.requireEdt();
-    if (selected == null || selected.result() == null) return;
+    boolean mock = selected == null;
+    AnalysisJob reportJob = mock ? MockReportFactory.authenticationLogin() : selected;
+    if (mock && !mockRunCompleted) return;
+    if (!mock
+        && (reportJob.result() == null
+            && (reportJob.authenticationActive() == null
+                || reportJob.authenticationActive().confirmation() == null)
+            && (reportJob.authorizationActive() == null
+                || reportJob.authorizationActive().confirmation() == null))) return;
+    boolean ssti = "ssti".equals(reportJob.selectionSource());
+    boolean authentication = "authentication_logic".equals(reportJob.selectionSource());
+    boolean authorization = "authorization_logic".equals(reportJob.selectionSource());
     var chooser = new JFileChooser();
-    chooser.setDialogTitle("Export XSS report");
-    chooser.setSelectedFile(new java.io.File("infinite-monkey-xss-report.pdf"));
+    chooser.setDialogTitle(
+        mock
+            ? "Export mockup Authentication report"
+            : authorization
+                ? "Export Horizontal IDOR report"
+                : authentication
+                    ? "Export Authentication report"
+                    : ssti ? "Export SSTI report" : "Export XSS report");
+    chooser.setSelectedFile(
+        new java.io.File(
+            mock
+                ? "infinite-monkey-mockup-authentication-report.pdf"
+                : authorization
+                    ? "infinite-monkey-horizontal-idor-report.pdf"
+                    : authentication
+                        ? "infinite-monkey-authentication-report.pdf"
+                        : ssti
+                            ? "infinite-monkey-ssti-report.pdf"
+                            : "infinite-monkey-xss-report.pdf"));
     var markdown = new FileNameExtensionFilter("Markdown report (*.md)", "md");
     var pdf = new FileNameExtensionFilter("PDF report (*.pdf)", "pdf");
     chooser.addChoosableFileFilter(pdf);
@@ -911,10 +2498,10 @@ public final class InfiniteMonkeyTab extends JPanel {
     if (!file.getName().contains("."))
       file = new java.io.File(file.getParentFile(), file.getName() + (asPdf ? ".pdf" : ".md"));
     try {
-      String report = XssReport.markdown(selected);
-      if (asPdf) Files.write(file.toPath(), XssReport.pdf(selected));
+      String report = XssReport.markdown(reportJob);
+      if (asPdf) Files.write(file.toPath(), XssReport.pdf(reportJob));
       else Files.writeString(file.toPath(), report);
-      status.setText("Report saved: " + file.getAbsolutePath());
+      status.setText((mock ? "Mockup report saved: " : "Report saved: ") + file.getAbsolutePath());
     } catch (Exception exception) {
       status.setText("Report was not saved: " + exception.getMessage());
     }
@@ -941,14 +2528,22 @@ public final class InfiniteMonkeyTab extends JPanel {
   private void clearCurrentView() {
     FindingTableModel.requireEdt();
     table.clearSelection();
+    showPreviewWorkspace();
+  }
+
+  private void showPreviewWorkspace() {
     selected = null;
+    stopMockFlowTimer();
+    mockRunCompleted = false;
+    mockStage = MockStage.PREVIEW;
+    styleModeBadge(true);
     clearButton.setEnabled(false);
     deleteSelectedItem.setEnabled(false);
-    findingNames.clear();
-    requestViewer.setText("");
-    responseViewer.setText("");
-    technologyViewer.setText("");
-    activeViewer.setText("");
+    WorkspacePreview.populateFindings(findingNames);
+    WorkspacePreview.showRequest(requestViewer);
+    WorkspacePreview.showResponse(responseViewer);
+    WorkspacePreview.showTechnology(technologyViewer);
+    details.showFinding(null);
     exportReportButton.setEnabled(false);
     activeCandidateChooser.removeAllItems();
     createActivePlanButton.setEnabled(false);
@@ -956,7 +2551,9 @@ public final class InfiniteMonkeyTab extends JPanel {
     verifyInBrowserButton.setEnabled(false);
     runBypassLoopButton.setEnabled(false);
     cancelActiveButton.setEnabled(false);
-    details.showFinding(null);
+    boundaryPanel.showJob(null);
+    showActive(null);
+    status.setText("Mockup preview active. Select a captured Burp job to switch to live data.");
   }
 
   private void clearHistory() {
@@ -995,6 +2592,7 @@ public final class InfiniteMonkeyTab extends JPanel {
   }
 
   public void close() {
+    stopMockFlowTimer();
     closed.set(true);
   }
 

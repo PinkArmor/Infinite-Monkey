@@ -1,1 +1,1 @@
-"""Knowledge base for family analyzers: corpus ingestion, chunking, evaluation."""
+"""Knowledge base and retrieval: the family-analyzer corpus plus the Authentication/Authorization services."""

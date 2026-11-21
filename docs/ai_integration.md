@@ -1,10 +1,16 @@
 # AI integration — hiện trạng v0.0
 
+Từ 2026-11-18, Burp hỗ trợ XSS, SSTI, Authentication Logic và Horizontal IDOR.
+Authentication/Authorization dùng RAG top-5 trên corpus riêng, sau đó Qwen chỉ
+chọn hypothesis/ứng viên/biến thể trong allowlist. Backend gửi request bounded,
+confirmation replay và xuất evidence/report. `/api/v1/analyze` vẫn là đường
+injection/passive và có thể trả optional `analysis_scope`, `technologies`.
+
 Tài liệu này mô tả code đang chạy để thành viên và AI agent tiếp quản. Kế hoạch, lần chạy thử và quyết định từng bước nằm trong plan/ trên máy local. Xem [API contract](api_contract_v0.0.md) và [TargetObservation](target_observation.md) để biết schema và phần tiền xử lý.
 
 ## Luồng đang có
 
-Burp chỉ gửi transaction khi người dùng chọn request/response trong HTTP History và bấm Send to Infinite Monkey. FastAPI nhận một HttpTransaction tại POST /api/v1/analyze rồi trả Finding[] và optional technology summary cho Burp. Mode mặc định là rule, không cần Ollama. Các mode được hỗ trợ:
+Burp chỉ gửi transaction khi người dùng chọn request/response trong HTTP History và bấm Send to Infinite Monkey. FastAPI chạy triage trước; sau lựa chọn của người dùng, XSS đi injection analyzer, SSTI đi active route, Authentication/Authorization đi RAG + active route. Mode mặc định là rule, không cần Ollama. Các mode được hỗ trợ:
 
 | Mode | Vai trò |
 |---|---|
@@ -12,8 +18,9 @@ Burp chỉ gửi transaction khi người dùng chọn request/response trong HT
 | mock | Finding cố định để thử kết nối Java ↔ Python |
 | llm | Pipeline XSS cũ; vẫn được eval/harness và eval/pilot dùng |
 | llm_context | Pipeline XSS candidate-scoped thử nghiệm hiện tại |
+| family | RuleAnalyzer cộng năm họ của Đặng Đức Tài trên `main` đã publish. `FAMILY_REVIEW=llm` là một lần gọi prompt. Retriever chưa được nối. SQL và NoSQL không gắn retriever. MFA, password reset và vertical là chỗ RAG với LLM |
 
-Không xóa mode llm hoặc các model/parser liên quan khi eval còn phụ thuộc chúng. Chỉ composition root ở backend/app/main.py chọn mode; router, Finding và Java DTO không biết model nào tạo kết quả. RAGAnalyzer và Retriever là điểm mở rộng dành cho module Authentication/Authorization (hai thành viên còn lại), **không thuộc luồng XSS chính**; chưa có runtime mode RAG. Xem [ADR 002](adr/002-rag-scope-and-next-injection-family.md).
+Không xóa mode llm hoặc các model/parser liên quan khi eval còn phụ thuộc chúng. Chỉ composition root ở backend/app/main.py chọn mode; router, Finding và Java DTO không biết model nào tạo kết quả. Mọi họ Injection dùng rule và prompt, không retrieval. Authentication và Broken Access Control dùng RAG với LLM để tăng true positive. Mẫu password-based và session là `backend/app/rag` và `/api/v1/authentication/*`, chưa nằm trong `main` đã publish. Năm họ `family` của Đặng Đức Tài đã có trên `main`: SQL và NoSQL giữ retriever trống; MFA, password reset và vertical mới gắn RAG. Dialog Burp chưa chọn các họ đó. `RAGAnalyzer` không được bật trên `/api/v1/analyze`. Phân công nằm ở [team rules](../INFINITE_MONKEY_RULES.md). Xem [ADR 002](adr/002-rag-scope-and-next-injection-family.md) và [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
 
 ## Pipeline llm_context
 

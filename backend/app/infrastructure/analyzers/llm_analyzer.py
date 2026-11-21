@@ -5,6 +5,7 @@ from app.domain.interfaces.analyzer import Analyzer
 from app.domain.interfaces.llm_client import ConstrainedLLMClient, LLMClient
 from app.domain.models.finding import Finding
 from app.domain.models.http_transaction import HttpTransaction
+from app.domain.models.normalized_http_transaction import InputLocation
 from app.domain.models.xss_analysis_input import XssAnalysisInput
 from app.domain.models.xss_analysis_result import XssAnalysisResult
 from app.features.candidate_selector import CandidateSelector
@@ -16,9 +17,16 @@ from app.parsers.xss_structured_output_parser import (
 )
 from app.prompts.xss_prompt_builder import XssPromptBuilder
 from app.services.analysis_trace import stage_event
+from app.services.dom_script_evidence import enrich_dom_scripts
 from app.services.http_normalizer import HttpNormalizer
 from app.services.xss_analysis_input_builder import XssAnalysisInputBuilder
 from app.services.xss_finding_mapper import XssFindingMapper
+from app.services.xss_hidden_parameter import (
+    dom_script_finding,
+    hidden_parameter_finding,
+    stored_comment_finding,
+)
+from app.services.xss_lab_sheet import match_static
 
 
 class LLMAnalysisLimitError(RuntimeError):
@@ -201,6 +209,37 @@ class LLMAnalyzer(Analyzer):
                     ),
                 )
                 raise
-            findings.append(self.finding_mapper.map(result, analysis_input))
+            findings.append(
+                self.finding_mapper.map(
+                    result, analysis_input, normalized.response_body
+                )
+            )
 
-        return findings
+        request_names = {
+            item.name
+            for item in normalized.inputs
+            if item.location in {InputLocation.QUERY, InputLocation.FORM}
+        }
+        html = normalized.response_body or ""
+        hidden = hidden_parameter_finding(html, request_names)
+        script = None
+        if hidden is None:
+            script = dom_script_finding(
+                html,
+                [
+                    (item.name, item.value)
+                    for item in normalized.inputs
+                    if item.location in {InputLocation.QUERY, InputLocation.FORM}
+                ],
+            )
+        if hidden is not None:
+            findings.insert(0, hidden)
+        elif script is not None:
+            findings.insert(0, script)
+        lab = match_static(html)
+        if lab is None:
+            stored = stored_comment_finding(html)
+            if stored is not None:
+                findings.insert(0, stored)
+                return findings
+        return enrich_dom_scripts(findings, html, normalized.url)

@@ -16,6 +16,81 @@ import org.junit.jupiter.api.Test;
 
 class InfiniteMonkeyTabTest {
   @Test
+  void authenticationWithZeroHypothesesCanCreatePlanAndHasNoBypassButton() throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    var transaction =
+        new HttpTransaction(
+            new HttpRequestData(
+                "POST",
+                "http://127.0.0.1:9010/php/login",
+                Map.of("cookie", "im_php_session=preauth"),
+                "",
+                Map.of()),
+            new HttpResponseData(200, Map.of(), "{\"status\":\"success\"}"));
+    var review =
+        new AuthenticationAnalysisResult(
+            "authentication", "POST /php/login.", "Shop login.", List.of(), List.of(), true);
+    var job =
+        AnalysisJob.queued("POST", transaction.request().url())
+            .withTransaction(transaction)
+            .authenticationAnalyzing()
+            .authenticationCompleted(review);
+    tab.addJob(job);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          find(tab, JTable.class).setRowSelectionInterval(0, 0);
+          assertTrue(findButton(tab, "Create Active Plan").isEnabled());
+          assertFalse(findButton(tab, "Try Bypass Payloads").isVisible());
+        });
+    tab.close();
+  }
+
+  @Test
+  void selectingAuthenticationEnablesRunSelectedTestImmediately() throws Exception {
+    var transaction =
+        new HttpTransaction(
+            new HttpRequestData(
+                "POST",
+                "http://127.0.0.1:9010/node/api/register/verify",
+                Map.of("Content-Type", "application/json"),
+                "{\"emailVerified\":\"1\"}",
+                Map.of()),
+            new HttpResponseData(200, Map.of(), "{\"verified\":true}"));
+    var disabled =
+        new TriageActionState("disabled", "weak_correlation", "Weak match", false, List.of());
+    var override =
+        new TriageActionState(
+            "enabled", "manual_override_available", "Manual option", true, List.of());
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(
+                new FamilyCapability("injection", "xss", "supported_now"),
+                new FamilyCapability("authentication", "authentication_logic", "supported_now")),
+            new BugBoundaryResult(
+                List.of(), List.of(), new BugBoundaryResult.Actions(disabled, override), null),
+            new TriageResponse.BackendCapabilities("rule", true, true, true));
+    var job =
+        AnalysisJob.queued("POST", transaction.request().url())
+            .withTransaction(transaction)
+            .waiting(triage);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var pane = SecurityTestDialog.createOptionPane(job);
+          var panel = (JPanel) pane.getMessage();
+          var run = (JButton) pane.getOptions()[1];
+          assertFalse(run.isEnabled());
+          findRadio(panel, "Authentication Logic Review").doClick();
+          assertTrue(run.isEnabled());
+          run.doClick();
+          assertSame(run, pane.getValue());
+        });
+  }
+
+  @Test
   void boundaryActionsRequireSelectionAndOverrideConfirmation() throws Exception {
     AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
     SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
@@ -39,8 +114,8 @@ class InfiniteMonkeyTabTest {
             List.of(),
             List.of(new FamilyCapability("injection", "xss", "supported_now")),
             new BugBoundaryResult(
-                List.of(), List.of(), new BugBoundaryResult.Actions(run, override)),
-            new TriageResponse.BackendCapabilities("rule", true));
+                List.of(), List.of(), new BugBoundaryResult.Actions(run, override), null),
+            new TriageResponse.BackendCapabilities("rule", true, true, true));
     var job = AnalysisJob.queued("GET", transaction.request().url()).withTransaction(transaction);
     tab.addJob(job);
     tab.updateJob(job.waiting(triage));
@@ -68,7 +143,9 @@ class InfiniteMonkeyTabTest {
                   .summaryText()
                   .contains("Backend analyzer mode: rule"));
           assertTrue(
-              find(tab, BugBoundaryPanel.class).summaryText().contains("XSS suggested: false"));
+              find(tab, BugBoundaryPanel.class)
+                  .summaryText()
+                  .contains("suggested: No strong suggestion"));
         });
     tab.close();
   }
@@ -92,14 +169,15 @@ class InfiniteMonkeyTabTest {
             List.of(
                 new FamilyCapability("injection", "xss", "supported_now"),
                 new FamilyCapability("injection", "sqli", "triage_only"),
-                new FamilyCapability("authentication", "login_flow", "future")),
+                new FamilyCapability("authentication", "authentication_logic", "supported_now")),
             new BugBoundaryResult(
                 List.of(),
                 List.of(),
                 new BugBoundaryResult.Actions(
                     new TriageActionState("enabled", "correlated", "Suggested", true, List.of()),
-                    new TriageActionState("disabled", "not_needed", "", false, List.of()))),
-            new TriageResponse.BackendCapabilities("rule", true));
+                    new TriageActionState("disabled", "not_needed", "", false, List.of())),
+                null),
+            new TriageResponse.BackendCapabilities("rule", true, true, true));
     var job =
         AnalysisJob.queued("GET", request.url())
             .withTransaction(new HttpTransaction(request, response));
@@ -116,7 +194,9 @@ class InfiniteMonkeyTabTest {
           assertTrue(findRadio(panel, "XSS").isEnabled());
           assertTrue(findRadio(panel, "XSS").isSelected());
           assertFalse(findRadio(panel, "SQL Injection").isEnabled());
-          assertFalse(findRadio(panel, "Login flow review").isEnabled());
+          var auth = findRadio(panel, "Authentication Logic Review");
+          assertTrue(auth.isEnabled());
+          assertFalse(auth.isSelected());
           var dialog = SecurityTestDialog.createOptionPane(job.waiting(triage));
           var runOption = (JButton) dialog.getOptions()[1];
           assertTrue(runOption.isEnabled());
@@ -199,6 +279,184 @@ class InfiniteMonkeyTabTest {
           assertEquals("Failed", model.getValueAt(0, 2));
           assertEquals("Queued", model.getValueAt(1, 2));
         });
+  }
+
+  @Test
+  void emptyWorkspaceShowsLabelledMockupsWithoutFakeJobs() throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertEquals(0, find(tab, JTable.class).getRowCount());
+          assertTrue(viewer(tab, "Request").getText().contains("MOCKUP PREVIEW"));
+          assertTrue(viewer(tab, "Request").getText().contains("php/login"));
+          assertTrue(viewer(tab, "Response").getText().contains("MOCKUP PREVIEW"));
+          assertTrue(viewer(tab, "Response").getText().contains("Unauthorized"));
+          assertTrue(viewer(tab, "Technology").getText().contains("authentication.faiss"));
+          assertTrue(find(tab, FindingDetailPanel.class).detailText().contains("MOCKUP PREVIEW"));
+          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("TRIGGER"));
+          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("MOCKUP PREVIEW"));
+        });
+    tab.close();
+  }
+
+  @Test
+  void mockActiveButtonsDriveAnimatedPreviewWithoutCallingTheRealFlow() throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    var actions = new java.util.ArrayList<JobAction>();
+    var runs = new java.util.ArrayList<String>();
+    tab.setJobActionListener((id, action) -> actions.add(action));
+    tab.setActiveRunListener((id, candidateId) -> runs.add(candidateId));
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertEquals(0, find(tab, JTable.class).getRowCount());
+          assertTrue(findButton(tab, "Create Active Plan").isEnabled());
+          assertFalse(findButton(tab, "Run Active Agent").isEnabled());
+          assertFalse(findButton(tab, "Confirm Execution").isEnabled());
+          findButton(tab, "Create Active Plan").doClick();
+          assertFalse(findButton(tab, "Create Active Plan").isEnabled());
+          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+        });
+    Thread.sleep(1250);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+          assertTrue(findButton(tab, "Run Active Agent").isEnabled());
+          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("preview-7d2f"));
+          findButton(tab, "Run Active Agent").doClick();
+          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+          assertFalse(findButton(tab, "Confirm Execution").isEnabled());
+        });
+    Thread.sleep(1550);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+          assertTrue(findButton(tab, "Confirm Execution").isEnabled());
+          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("Access token"));
+          findButton(tab, "Confirm Execution").doClick();
+          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+        });
+    Thread.sleep(1150);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("Confirmed"));
+          assertTrue(actions.isEmpty());
+          assertTrue(runs.isEmpty());
+          assertEquals(0, find(tab, JTable.class).getRowCount());
+        });
+    tab.close();
+  }
+
+  @Test
+  void mockBypassAndCancelButtonsStayInsideThePreview() throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    var actions = new java.util.ArrayList<JobAction>();
+    tab.setJobActionListener((id, action) -> actions.add(action));
+    SwingUtilities.invokeAndWait(() -> findButton(tab, "Create Active Plan").doClick());
+    Thread.sleep(1250);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertTrue(findButton(tab, "Try Bypass Payloads").isEnabled());
+          findButton(tab, "Try Bypass Payloads").doClick();
+          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+        });
+    Thread.sleep(1000);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("v3"));
+          assertTrue(findButton(tab, "Run Active Agent").isEnabled());
+          findButton(tab, "Run Active Agent").doClick();
+          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+          findButton(tab, "Cancel Active").doClick();
+          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("CANCELLED"));
+          assertTrue(actions.isEmpty());
+          assertEquals(0, find(tab, JTable.class).getRowCount());
+        });
+    tab.close();
+  }
+
+  @Test
+  void mockBypassAfterACompletedRunKeepsConfirmAndExportAvailable() throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    SwingUtilities.invokeAndWait(() -> findButton(tab, "Create Active Plan").doClick());
+    Thread.sleep(1250);
+    SwingUtilities.invokeAndWait(() -> findButton(tab, "Run Active Agent").doClick());
+    Thread.sleep(1550);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertTrue(findButton(tab, "Confirm Execution").isEnabled());
+          assertTrue(findButton(tab, "Export Report").isEnabled());
+          findButton(tab, "Try Bypass Payloads").doClick();
+          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+        });
+    Thread.sleep(1000);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
+          assertTrue(findButton(tab, "Confirm Execution").isEnabled());
+          assertTrue(findButton(tab, "Export Report").isEnabled());
+        });
+    tab.close();
+  }
+
+  @Test
+  void securityTestPlannerPreviewUsesTheRealChooserShapeWithoutExtraRetryButtons()
+      throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    var actions = new java.util.ArrayList<JobAction>();
+    var chosenJob = new AtomicReference<AnalysisJob>();
+    tab.setJobActionListener((id, action) -> actions.add(action));
+    tab.setSecurityTestChooser(
+        job -> {
+          chosenJob.set(job);
+          return true;
+        });
+    SecurityTestDialog.consumeChoice();
+    SwingUtilities.invokeAndWait(
+        () -> {
+          assertNull(findButton(tab, "Retry Horizontal IDOR"));
+          assertFalse(findButton(tab, "Retry Triage").isVisible());
+          assertFalse(findButton(tab, "Retry XSS").isVisible());
+          assertFalse(findButton(tab, "Retry Authentication Logic").isVisible());
+          JButton choose = findButton(tab, "Run Security Test...");
+          assertTrue(choose.isVisible());
+          assertTrue(choose.isEnabled());
+          choose.doClick();
+          assertNotNull(chosenJob.get());
+          assertSame(AnalysisStatus.WAITING_CONFIRMATION, chosenJob.get().status());
+          assertTrue(find(tab, BugBoundaryPanel.class).summaryText().contains("Mockup selection"));
+          assertTrue(actions.isEmpty());
+
+          var chooser =
+              SecurityTestDialog.createOptionPane(MockReportFactory.plannerSelectionJob());
+          var panel = (JPanel) chooser.getMessage();
+          assertNotNull(findRadio(panel, "Authentication Logic Review"));
+        });
+    tab.close();
+  }
+
+  @Test
+  void mockAuthenticationReportContainsRealisticEvidence() {
+    String report = XssReport.markdown(MockReportFactory.authenticationLogin());
+    assertTrue(report.contains("Report `AUTH-"));
+    assertTrue(report.contains("Confirmed on loopback lab"));
+    assertTrue(report.contains("missing_field_loose_comparison"));
+    assertTrue(report.contains("LOGIC-PARSER-001"));
+    assertTrue(report.contains("CWE-697"));
+    assertTrue(report.contains("HTTP/1.1 401 Unauthorized"));
+    assertTrue(report.contains("HTTP/1.1 200 OK"));
   }
 
   @Test
@@ -289,7 +547,8 @@ class InfiniteMonkeyTabTest {
           assertTrue(text.contains("HTTP request/response metadata"));
           assertTrue(text.contains("- Captured response time: 231 ms"));
           findButton(tab, "Clear").doClick();
-          assertEquals("", viewer(tab, "Technology").getText());
+          assertTrue(viewer(tab, "Technology").getText().contains("MOCKUP PREVIEW"));
+          assertTrue(viewer(tab, "Technology").getText().contains("authentication.faiss"));
         });
     tab.close();
   }
@@ -485,6 +744,61 @@ class InfiniteMonkeyTabTest {
           var verify = findButton(tab, "Confirm Execution");
           assertNotNull(verify);
           assertFalse(verify.isEnabled());
+        });
+    tab.close();
+  }
+
+  @Test
+  void absentMarkerResultOpensConfirm() throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    var request =
+        new HttpRequestData("GET", "https://lab.test/post?postId=3", Map.of(), null, Map.of());
+    var response = new HttpResponseData(200, Map.of(), "<form></form>");
+    var base =
+        AnalysisJob.queued("GET", request.url())
+            .withTransaction(new HttpTransaction(request, response))
+            .completed(new AnalysisResponse("success", List.of()));
+    var candidate =
+        new XssActiveCandidate(
+            "cand-1", "form", "comment", 1, null, "", "hash", List.of("html_text"), "observed");
+    var plan =
+        new XssActivePlan(
+            "success", "plan-1", 600, List.of(candidate), List.of(), List.of("STOP"), "preview");
+    var summary =
+        new XssEvidenceSummary(
+            "not_observed", "not_in_http_body", "structure_absent", "not_tested", "failed");
+    var run =
+        new XssActiveRun(
+            "success",
+            "run-1",
+            "plan-1",
+            "COMPLETED",
+            "COMPLETED",
+            3,
+            5,
+            1,
+            2,
+            candidate,
+            List.of(),
+            List.of(),
+            summary,
+            List.of(),
+            new XssActiveRunResult(
+                "no_active_reflection_signal",
+                0.8,
+                "Marker was not in the HTTP body.",
+                List.of("stored_form_not_in_http_body"),
+                summary),
+            null);
+    tab.addJob(base);
+    tab.updateJob(base.activeReady(plan).activeUpdated(run));
+    SwingUtilities.invokeAndWait(
+        () -> {
+          find(tab, JTable.class).setRowSelectionInterval(0, 0);
+          assertTrue(findButton(tab, "Confirm Execution").isEnabled());
+          assertFalse(findButton(tab, "Try Bypass Payloads").isEnabled());
         });
     tab.close();
   }
@@ -852,16 +1166,15 @@ class InfiniteMonkeyTabTest {
         () -> {
           var table = find(tab, JTable.class);
           table.setRowSelectionInterval(0, 0);
-          assertEquals("GET /a HTTP/1.1", viewer(tab, "Request").getText());
-          assertEquals("HTTP/1.1 200 OK", viewer(tab, "Response").getText());
+          assertEquals("GET /a HTTP/1.1", viewer(tab, "Request").getText().trim());
+          assertEquals("HTTP/1.1 200 OK", viewer(tab, "Response").getText().trim());
           findButton(tab, "Clear").doClick();
           assertEquals(List.of(first.id()), deletedIds);
           assertEquals(1, table.getRowCount());
           assertEquals(-1, table.getSelectedRow());
-          assertEquals("", viewer(tab, "Request").getText());
-          assertEquals("", viewer(tab, "Response").getText());
-          assertTrue(
-              find(tab, FindingDetailPanel.class).detailText().contains("Select an analysis job"));
+          assertTrue(viewer(tab, "Request").getText().contains("MOCKUP PREVIEW"));
+          assertTrue(viewer(tab, "Response").getText().contains("MOCKUP PREVIEW"));
+          assertTrue(find(tab, FindingDetailPanel.class).detailText().contains("MOCKUP PREVIEW"));
           findButton(tab, "Clear History").doClick();
           assertEquals(1, table.getRowCount());
           confirm.set(true);
@@ -869,8 +1182,8 @@ class InfiniteMonkeyTabTest {
           assertEquals(0, table.getRowCount());
           assertEquals(List.of(first.id(), second.id()), deletedIds);
           assertFalse(findButton(tab, "Clear History").isEnabled());
-          assertEquals("", viewer(tab, "Request").getText());
-          assertEquals("", viewer(tab, "Response").getText());
+          assertTrue(viewer(tab, "Request").getText().contains("MOCKUP PREVIEW"));
+          assertTrue(viewer(tab, "Response").getText().contains("MOCKUP PREVIEW"));
         });
     tab.updateJob(first.completed(new AnalysisResponse("success", List.of())));
     SwingUtilities.invokeAndWait(() -> assertEquals(0, find(tab, JTable.class).getRowCount()));
@@ -911,17 +1224,17 @@ class InfiniteMonkeyTabTest {
           item.doClick();
           assertEquals(1, table.getRowCount());
           assertEquals("/z", table.getValueAt(0, 1));
-          assertEquals("", viewer(tab, "Request").getText());
+          assertTrue(viewer(tab, "Request").getText().contains("MOCKUP PREVIEW"));
         });
     tab.updateJob(second.completed(new AnalysisResponse("success", List.of())));
     SwingUtilities.invokeAndWait(() -> assertEquals(1, find(tab, JTable.class).getRowCount()));
     tab.close();
   }
 
-  private static JTextArea viewer(InfiniteMonkeyTab tab, String title) {
+  private static JTextPane viewer(InfiniteMonkeyTab tab, String title) {
     var tabs = find(tab, JTabbedPane.class);
     var pane = (JScrollPane) tabs.getComponentAt(tabs.indexOfTab(title));
-    return (JTextArea) pane.getViewport().getView();
+    return (JTextPane) pane.getViewport().getView();
   }
 
   private static Container activePanel(InfiniteMonkeyTab tab) {
@@ -976,6 +1289,30 @@ class InfiniteMonkeyTabTest {
   }
 
   @Test
+  void pdfSstiReportUsesSstiReferences() {
+    var finding =
+        new Finding(
+            "Server-Side Template Injection",
+            "CWE-1336",
+            "low",
+            0.6,
+            List.of(),
+            "Engine hint: Jinja2.",
+            "Create an active SSTI plan");
+    var job =
+        AnalysisJob.queued("GET", "http://127.0.0.1:9002/ssti/jinja?message=hi")
+            .completed(new AnalysisResponse("success", List.of(finding)));
+    String text = new String(XssReport.pdf(job), java.nio.charset.StandardCharsets.US_ASCII);
+    assertTrue(text.contains("SSTI not confirmed"));
+    assertTrue(text.contains("CWE-1336"));
+    assertTrue(text.contains("A03:2021"));
+    assertTrue(text.contains("WSTG-INPV-18"));
+    assertTrue(text.contains("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N"));
+    assertFalse(text.contains("CWE-79"));
+    assertFalse(text.contains("XSS"));
+  }
+
+  @Test
   void pdfReportUsesSectionHeadingsAndTables() {
     var job =
         AnalysisJob.queued("GET", "https://lab.test/?search=heheheeh")
@@ -985,11 +1322,225 @@ class InfiniteMonkeyTabTest {
     assertTrue(text.contains("Description and impact"));
     assertTrue(text.contains("Root cause"));
     assertTrue(text.contains("Steps to reproduce"));
-    assertTrue(text.contains("(1. Send GET https://lab.test/?search=heheheeh.)"));
-    assertTrue(text.contains("(2. Probe the selected input with the inert marker.)"));
+    assertTrue(text.contains("(Send GET https://lab.test/?search=heheheeh.)"));
+    assertTrue(text.contains("(Probe the selected input with the inert marker.)"));
     assertFalse(text.contains("?2."));
     assertTrue(text.contains("Probe steps"));
     assertTrue(text.contains("Helvetica-Bold"));
+  }
+
+  @Test
+  void authenticationReportExplainsOriginalAndMutatedHttpExchange() {
+    var originalRequest =
+        new AuthenticationActiveEvidence.Request(
+            "POST",
+            "http://127.0.0.1:9010/php/login",
+            "application/json",
+            "{\"username\":\"avc\",\"password\":\"[redacted]\"}",
+            List.of(
+                "Host: 127.0.0.1:9010",
+                "Content-Type: application/json",
+                "Content-Length: 46",
+                "Cookie: im_php_session=[redacted]"));
+    var originalResponse =
+        new AuthenticationActiveEvidence.Response(
+            401,
+            "application/json",
+            "{\"status\":\"error\",\"message\":\"Invalid credentials\"}",
+            List.of("Content-Type: application/json", "Content-Length: 50"));
+    var mutatedRequest =
+        new AuthenticationActiveEvidence.Request(
+            "POST",
+            "http://127.0.0.1:9010/php/login",
+            "application/x-www-form-urlencoded",
+            "",
+            List.of(
+                "Host: 127.0.0.1:9010",
+                "Content-Type: application/x-www-form-urlencoded",
+                "Content-Length: 0",
+                "Cookie: im_php_session=[redacted]"));
+    var mutatedResponse =
+        new AuthenticationActiveEvidence.Response(
+            200,
+            "application/json",
+            "{\"status\":\"success\",\"access_token\":\"[redacted]\"}",
+            List.of(
+                "Content-Type: application/json",
+                "Content-Length: 59",
+                "Set-Cookie: im_php_session=[redacted]; Path=/php"));
+    var evidence =
+        new AuthenticationActiveEvidence(
+            "Applied variant 'missing_field_loose_comparison-1-v1': "
+                + "Empty form body with omitted credentials.",
+            originalRequest,
+            originalResponse,
+            mutatedRequest,
+            mutatedResponse,
+            List.of(
+                new AuthenticationActiveChange(
+                    "request",
+                    "removed",
+                    "body.username",
+                    "\"avc\"",
+                    null,
+                    "Removed request field username."),
+                new AuthenticationActiveChange(
+                    "request",
+                    "removed",
+                    "body.password",
+                    "[redacted]",
+                    null,
+                    "Removed request field password."),
+                new AuthenticationActiveChange(
+                    "request",
+                    "changed",
+                    "Content-Type",
+                    "application/json",
+                    "application/x-www-form-urlencoded",
+                    "The request parser changed selection."),
+                new AuthenticationActiveChange(
+                    "response",
+                    "changed",
+                    "status_code",
+                    "401",
+                    "200",
+                    "The response status changed."),
+                new AuthenticationActiveChange(
+                    "response",
+                    "added",
+                    "body.access_token",
+                    null,
+                    "[redacted]",
+                    "Added response field access_token.")),
+            List.of("status=success", "access_token=present"));
+    var mutation =
+        new AuthenticationActiveMutation(
+            "missing_field_loose_comparison-1-v1",
+            "replace_body",
+            List.of("username", "password"),
+            "",
+            "Replace the body with an empty form body.",
+            List.of("LOGIC-COMPARE-001"));
+    var variant =
+        new AuthenticationVariant(
+            "missing_field_loose_comparison-1-v1",
+            "Empty form body with omitted credentials",
+            List.of(mutation),
+            "",
+            "application/x-www-form-urlencoded",
+            "HTTP 200 with an access token.");
+    var candidate =
+        new AuthenticationActiveCandidate(
+            "missing_field_loose_comparison-1",
+            "missing_field_loose_comparison",
+            "Empty form body with omitted credentials",
+            "The missing fields reach a loose comparison.",
+            List.of(mutation),
+            List.of(variant),
+            "",
+            "HTTP 200 with an access token.",
+            List.of("LOGIC-COMPARE-001"),
+            "Missing fields may reach a loose comparison.");
+    var plan =
+        new AuthenticationActivePlan(
+            "success",
+            "plan-1",
+            600,
+            List.of(candidate),
+            candidate.candidateId(),
+            List.of(variant.variantId()),
+            List.of("LOGIC-COMPARE-001"),
+            "Missing fields may reach a loose comparison.",
+            "The retrieved comparison logic matches the missing-field observation.",
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-COMPARE-001",
+                    "missing_field_loose_comparison",
+                    "https://example.test/logic",
+                    0.91)),
+            "preview");
+    var result =
+        new AuthenticationActiveRunResult(
+            "confirmed_bypass",
+            candidate.bugType(),
+            "medium",
+            "CWE-697 Incorrect Comparison",
+            6.5,
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "The login mutation returned an authenticated success state.",
+            List.of(mutation),
+            List.of(evidence),
+            List.of(variant.variantId()),
+            variant.variantId(),
+            List.of(),
+            List.of());
+    var run =
+        new AuthenticationActiveRun(
+            "success", "run-1", "plan-1", "COMPLETED", candidate, result, null);
+    var confirmation =
+        new AuthenticationActiveConfirm(
+            "success",
+            "run-1",
+            true,
+            "confirmed_bypass",
+            candidate.bugType(),
+            result.severity(),
+            result.cwe(),
+            result.cvssScore(),
+            result.cvssVector(),
+            result.mutations(),
+            result.evidence(),
+            result.evidence(),
+            result.explanation());
+    var review =
+        new AuthenticationAnalysisResult(
+            "authentication",
+            "POST /php/login. Empty form body.",
+            "Password login.",
+            List.of(
+                new AuthenticationHypothesis(
+                    candidate.bugType(),
+                    "Missing fields may be compared as null.",
+                    List.of("Body is empty."),
+                    List.of("Field presence rule."),
+                    List.of("Send the bounded mutation."))),
+            List.of(plan.retrievedSources().get(0)),
+            true);
+    var job =
+        AnalysisJob.queued("POST", originalRequest.url())
+            .authenticationAnalyzing()
+            .authenticationCompleted(review)
+            .authenticationActivePlanning()
+            .authenticationActiveReady(plan)
+            .authenticationActiveCompleted(run)
+            .authenticationConfirmed(confirmation);
+
+    String markdown = XssReport.markdown(job);
+    assertTrue(markdown.contains("### Original HTTP request"));
+    assertTrue(markdown.contains("### Mutated HTTP request"));
+    assertTrue(markdown.contains("HTTP/1.1 401 Unauthorized"));
+    assertTrue(markdown.contains("HTTP/1.1 200 OK"));
+    assertFalse(markdown.contains("Content-Length: 0\n\nnone"));
+    assertTrue(markdown.contains("`missing_field_loose_comparison-1-v1`"));
+    assertTrue(markdown.contains("Scenario coverage"));
+    assertTrue(markdown.contains("RAG retrieved notes"));
+    assertTrue(markdown.contains("RAG notes used by the LLM"));
+    assertTrue(markdown.contains("LOGIC-COMPARE-001"));
+    assertTrue(markdown.contains("request `removed` `body.username`"));
+    assertTrue(markdown.contains("before: `\"avc\"`"));
+    assertTrue(markdown.contains("CWE-697 Incorrect Comparison"));
+    assertTrue(markdown.contains("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N"));
+
+    String pdf = new String(XssReport.pdf(job), java.nio.charset.StandardCharsets.US_ASCII);
+    assertTrue(pdf.contains("Original request"));
+    assertTrue(pdf.contains("Mutated request"));
+    assertTrue(pdf.contains("HTTP/1.1 401 Unauthorized"));
+    assertTrue(pdf.contains("HTTP/1.1 200 OK"));
+    assertTrue(pdf.contains("Request/response changes"));
+    assertTrue(pdf.contains("RAG retrieved notes"));
+    assertTrue(pdf.contains("Confirmation replay"));
+    assertTrue(pdf.contains("CWE-697"));
+    assertTrue(pdf.contains("CWE reference:"));
   }
 
   private static JRadioButton findRadio(Container parent, String prefix) {

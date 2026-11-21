@@ -24,6 +24,7 @@ from app.observation.technology_summary import (
     summarize_http_metadata,
     summarize_technologies,
 )
+from app.services.ssti_signals import suggest_opened_family, technology_hint
 
 _DOMAINS = {"injection", "authentication", "authorization"}
 _STATUSES = {"supported_now", "triage_only", "planned", "future"}
@@ -295,16 +296,27 @@ class BugBoundaryService:
             fingerprints,
             limit=max(0, MAX_RESPONSE_TECHNOLOGIES - len(metadata)),
         )
-        return TriageResponse(
-            technologies=list(technologies + metadata),
-            family_catalog=[
+        ssti_param = any(item.family == "ssti" for item in hints)
+        hint = technology_hint(transaction.response)
+        suggested_family = suggest_opened_family(
+            hints,
+            xss_enabled=bool(xss_ids),
+            ssti_param=ssti_param,
+            hint=hint,
+        )
+        catalog = {}
+        for rule in self.rules:
+            catalog.setdefault(
+                (rule["domain"], rule["family"]),
                 FamilyCapability(
                     domain=rule["domain"],
                     family=rule["family"],
                     support_status=rule["support_status"],
-                )
-                for rule in self.rules
-            ],
+                ),
+            )
+        return TriageResponse(
+            technologies=list(technologies + metadata),
+            family_catalog=list(catalog.values()),
             bug_boundary=BugBoundary(
                 review_hints=hints,
                 evidence=evidence,
@@ -312,6 +324,7 @@ class BugBoundaryService:
                     run_xss_analysis=run_action,
                     analyze_xss_anyway=override_action,
                 ),
+                suggested_family=suggested_family,
             ),
             backend_capabilities=BackendCapabilities(analyzer_mode=mode),
         )

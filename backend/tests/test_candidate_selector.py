@@ -112,6 +112,21 @@ def test_static_navigation_route_does_not_become_xss_candidate():
     ]
 
 
+def test_blog_route_word_and_short_post_id_are_not_xss_candidates():
+    features = _features(
+        "https://lab.test/post?postId=2",
+        (
+            "<div class='blog-post'></div><form action='/post/comment'>"
+            "<input name='postId' value='2'><p>posts</p><p>2 hours</p>"
+            "<img src='/image/blog/posts/55.jpg'></form>"
+        ),
+    )
+    selection = CandidateSelector().select(features)
+    kept = [features.inputs[item.input_index].input for item in selection.kept]
+
+    assert kept == []
+
+
 def test_path_reflected_in_html_text_is_still_a_candidate():
     features = _features(
         "https://lab.test/users/marker123",

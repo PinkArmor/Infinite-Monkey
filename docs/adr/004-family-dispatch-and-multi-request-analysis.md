@@ -1,6 +1,19 @@
 # ADR 004 — Per-family dispatch and multi-request analysis
 
-Date: 2026-10-18. Version remains v0.0. Author: Đặng Đức Tài.
+Date: 2026-10-18. Amended 2026-11-04. Version remains v0.0. Author: Đặng Đức Tài.
+
+## Amendment 2026-11-18
+
+The Burp dialog now exposes XSS, SSTI, Authentication Logic and Horizontal IDOR
+through separate supported actions and routes. The `?family=` query parameter and
+multi-request `/api/v1/analyze/sequence` endpoint described below remain proposals;
+their absence does not block these four supported flows.
+
+## Ownership (2026-11-04)
+
+The five families in this ADR belong to Đặng Đức Tài (B22DCAT251). SQL injection and NoSQL injection use rules and prompts. They do not take a retriever, even where the class has a `rag_topic` string. MFA, password reset, and vertical access control use RAG with the LLM to raise true positive, on the `FamilyAnalyzer` retriever argument, with their own notes and index. They do not write into `backend/data/knowledge/authentication/`. The people table is in `INFINITE_MONKEY_RULES.md`.
+
+The `?family=` parameter and the sequence endpoint below stay a proposal. This amendment does not implement them. Burp Run Security Test still enables only XSS.
 
 ## Context
 

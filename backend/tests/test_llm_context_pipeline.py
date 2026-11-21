@@ -665,8 +665,8 @@ def test_dom_search_source_is_reported_when_the_body_omits_the_value():
     )
     assert fake.prompts == []
     assert result.analysis_scope.eligible_candidates == 0
-    assert [item.weakness for item in result.findings] == ["DOM URL Input May Reflect"]
-    assert "document.write" in result.findings[0].explanation
+    assert [item.weakness for item in result.findings] == ["DOM Sink search"]
+    assert "document.write" in result.findings[0].evidence[0].description
     assert ".get('search')" in result.findings[0].evidence[0].description
 
 
@@ -685,8 +685,13 @@ def test_store_id_script_is_reported_when_the_request_has_only_an_identifier():
     )
     assert fake.prompts == []
     assert result.analysis_scope.eligible_candidates == 0
-    assert [item.weakness for item in result.findings] == ["DOM URL Input May Reflect"]
-    assert "storeId" in result.findings[0].explanation
+    assert [item.weakness for item in result.findings] == [
+        "Hidden DOM Parameter storeId"
+    ]
+    evidence = result.findings[0].evidence[0].description
+    assert "storeId is not in the request" in evidence
+    assert ".get('storeId')" in evidence
+    assert "document.write" in evidence
 
 
 def test_return_path_script_is_reported_even_though_the_name_is_not_a_catalog_rule():
@@ -703,8 +708,11 @@ def test_return_path_script_is_reported_even_though_the_name_is_not_a_catalog_ru
         transaction(url="https://lab.test/feedback?returnPath=/", body=page)
     )
     assert fake.prompts == []
-    assert [item.weakness for item in result.findings] == ["DOM URL Input May Reflect"]
-    assert "returnPath" in result.findings[0].explanation
+    assert [item.weakness for item in result.findings] == [
+        "Hidden DOM Parameter returnPath"
+    ]
+    assert "returnPath" in result.findings[0].evidence[0].description
+    assert ".get('returnPath')" in result.findings[0].evidence[0].description
 
 
 def test_identifier_page_names_the_response_form_field():

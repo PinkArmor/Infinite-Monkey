@@ -10,7 +10,11 @@ from app.domain.models.http_transaction import HeaderEntry, HttpTransaction
 from app.domain.models.normalized_http_transaction import InputLocation, NormalizedInput
 from app.domain.models.xss_active import BrowserSignalType
 from app.main import create_app
-from app.services.xss_active_service import ActiveHttpSender, XssActiveService, _ProbeResponse
+from app.services.xss_active_service import (
+    ActiveHttpSender,
+    XssActiveService,
+    _ProbeResponse,
+)
 from app.services.xss_browser_verification_service import (
     BrowserPayloadAttemptExecutor,
     BrowserPayloadCandidate,
@@ -169,7 +173,12 @@ def test_active_run_records_the_stored_render_url():
         run_id = started.json()["run_id"]
         for _ in range(100):
             body = client.get(f"/api/v1/xss/active/runs/{run_id}").json()
-            if body["state"] in {"COMPLETED", "FAILED", "CANCELLED", "STOPPED_BY_LIMIT"}:
+            if body["state"] in {
+                "COMPLETED",
+                "FAILED",
+                "CANCELLED",
+                "STOPPED_BY_LIMIT",
+            }:
                 break
             time.sleep(0.02)
         else:

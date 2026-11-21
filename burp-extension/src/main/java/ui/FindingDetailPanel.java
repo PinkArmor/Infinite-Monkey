@@ -23,9 +23,13 @@ public final class FindingDetailPanel extends JPanel {
   }
 
   public void showFinding(FindingTableModel.Row row) {
+    showFinding(row, null, null);
+  }
+
+  public void showFinding(FindingTableModel.Row row, String request, String response) {
     FindingTableModel.requireEdt();
     if (row == null) {
-      ColoredText.show(text, "Select a finding to view evidence and details.");
+      WorkspacePreview.showAnalysis(text);
       return;
     }
     var finding = row.finding();
@@ -46,13 +50,21 @@ public final class FindingDetailPanel extends JPanel {
             .append("\n\nEvidence:\n");
     if (finding.evidence().isEmpty()) detail.append("No evidence provided.\n");
     for (var evidence : finding.evidence()) {
-      detail.append(evidence.location()).append("\n").append(evidence.description()).append("\n\n");
+      detail
+          .append(evidence.location())
+          .append("\n")
+          .append(EvidenceText.present(evidence.description(), response))
+          .append("\n\n");
+    }
+    String script = EvidenceText.searchScript(request, response);
+    if (script != null && !detail.toString().contains(script)) {
+      detail.append("Script source and sink:\n").append(script).append("\n\n");
     }
     detail
         .append("\nExplanation:\n")
-        .append(finding.explanation())
+        .append(EvidenceText.sentences(finding.explanation()))
         .append("\n\nRecommendation:\n")
-        .append(finding.recommendation());
+        .append(EvidenceText.sentences(finding.recommendation()));
     ColoredText.show(text, detail.toString());
   }
 

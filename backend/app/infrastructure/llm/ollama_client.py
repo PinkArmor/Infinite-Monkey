@@ -1,10 +1,16 @@
+import logging
+import re
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
 from app.domain.interfaces.llm_client import ConstrainedLLMClient, LLMClientError
 from app.infrastructure.llm.ollama_config import OllamaConfig
+
+logger = logging.getLogger("uvicorn.error")
+_DONE_REASON = re.compile(r"[A-Za-z0-9_-]{1,32}")
 
 
 class OllamaClientError(LLMClientError):
@@ -35,6 +41,14 @@ class OllamaResponseError(OllamaClientError):
 
 class OllamaOutputLimitError(OllamaResponseError):
     pass
+
+
+@dataclass(frozen=True)
+class GenerationResult:
+    text: str
+    prompt_eval_count: int | None
+    eval_count: int | None
+    done_reason: str | None
 
 
 def generation_options() -> dict[str, int]:
@@ -68,7 +82,36 @@ class OllamaClient(ConstrainedLLMClient):
             raise ValueError("Response schema must be a nonempty object")
         return self._generate(prompt, deepcopy(schema))
 
+    def generate_structured(
+        self, prompt: str, schema: dict[str, Any]
+    ) -> GenerationResult:
+        """One structured call that also reports token counts. Does not log text."""
+        if not isinstance(schema, dict) or not schema:
+            raise ValueError("Response schema must be a nonempty object")
+        envelope = self._envelope(prompt, deepcopy(schema))
+        result = GenerationResult(
+            text=envelope["response"],
+            prompt_eval_count=_count(envelope.get("prompt_eval_count")),
+            eval_count=_count(envelope.get("eval_count")),
+            done_reason=_done_reason(envelope.get("done_reason")),
+        )
+        logger.info(
+            "authentication_generate prompt_eval_count=%s eval_count=%s done_reason=%s",
+            _log_count(result.prompt_eval_count),
+            _log_count(result.eval_count),
+            result.done_reason or "absent",
+        )
+        if envelope.get("done_reason") == "length":
+            raise OllamaOutputLimitError("Ollama output reached its token limit.")
+        return result
+
     def _generate(self, prompt: str, schema: dict[str, Any] | None) -> str:
+        envelope = self._envelope(prompt, schema)
+        if envelope.get("done_reason") == "length":
+            raise OllamaOutputLimitError("Ollama output reached its token limit.")
+        return envelope["response"]
+
+    def _envelope(self, prompt: str, schema: dict[str, Any] | None) -> dict[str, Any]:
         if not isinstance(prompt, str) or not prompt.strip():
             raise ValueError("Prompt must be a nonempty string")
         try:
@@ -113,6 +156,20 @@ class OllamaClient(ConstrainedLLMClient):
             or not envelope["response"].strip()
         ):
             raise OllamaResponseError("Ollama returned no completed text response.")
-        if envelope.get("done_reason") == "length":
-            raise OllamaOutputLimitError("Ollama output reached its token limit.")
-        return envelope["response"]
+        return envelope
+
+
+def _count(value: object) -> int | None:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return None
+
+
+def _done_reason(value: object) -> str | None:
+    if isinstance(value, str) and _DONE_REASON.fullmatch(value):
+        return value
+    return None
+
+
+def _log_count(value: int | None) -> str:
+    return "absent" if value is None else str(value)

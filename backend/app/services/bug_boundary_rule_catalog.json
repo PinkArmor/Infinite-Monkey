@@ -55,11 +55,11 @@
       "rule_id": "boundary.ssti.input",
       "domain": "injection",
       "family": "ssti",
-      "support_status": "triage_only",
+      "support_status": "supported_now",
       "kind": "semantic",
       "confidence": "low",
       "action": "review_hint",
-      "semantic_tags": ["TEMPLATE_LIKE", "PAGE_LIKE"],
+      "semantic_tags": ["SSTI_LIKE"],
       "reason": "An input name may be relevant to template-rendering review; no template evaluation is confirmed."
     },
     {
@@ -76,13 +76,35 @@
     {
       "rule_id": "boundary.authentication.login_path",
       "domain": "authentication",
-      "family": "login_flow",
-      "support_status": "future",
+      "family": "authentication_logic",
+      "support_status": "supported_now",
       "kind": "path",
       "confidence": "low",
       "action": "review_hint",
-      "path_segments": ["login", "signin", "auth"],
-      "reason": "The endpoint path suggests an authentication flow; no authentication issue is confirmed."
+      "path_segments": ["login", "signin", "auth", "verify", "payment", "profile", "change-email", "remember"],
+      "reason": "The request has signs for Authentication Logic Review; no authentication issue is confirmed."
+    },
+    {
+      "rule_id": "boundary.authentication.state_parameter",
+      "domain": "authentication",
+      "family": "authentication_logic",
+      "support_status": "supported_now",
+      "kind": "semantic",
+      "confidence": "medium",
+      "action": "review_hint",
+      "semantic_tags": ["AUTH_STATE_LIKE", "CREDENTIAL_LIKE", "CODE_LIKE", "SESSION_LIKE"],
+      "reason": "Authentication state, credential, verification, or session-shaped input may require Authentication Logic Review."
+    },
+    {
+      "rule_id": "boundary.authorization.horizontal",
+      "domain": "authorization",
+      "family": "authorization_logic",
+      "support_status": "supported_now",
+      "kind": "path",
+      "confidence": "low",
+      "action": "review_hint",
+      "path_segments": ["orders", "documents", "messages", "reports", "receipts", "my-account", "download-transcript"],
+      "reason": "The request has signs for Horizontal IDOR Review; no authorization issue is confirmed."
     },
     {
       "rule_id": "boundary.authorization.object_id",
@@ -93,7 +115,7 @@
       "confidence": "low",
       "action": "review_hint",
       "semantic_tags": ["IDENTIFIER_LIKE"],
-      "input_names": ["user_id", "order_id", "account_id"],
+      "input_names": ["id", "user_id", "userid", "filename", "order_id", "account_id"],
       "reason": "An object identifier may warrant access-control review; no authorization issue is confirmed."
     },
     {

@@ -1,8 +1,12 @@
 # Bug Boundary — trạng thái triển khai
 
+Hiện trạng 2026-11-18: dialog hỗ trợ XSS, SSTI, Authentication Logic và
+Horizontal IDOR ở trạng thái `supported_now`. Bốn lựa chọn dùng các route độc lập;
+triage chỉ đưa ra review hint và không xác nhận lỗ hổng.
+
 `POST /api/v1/triage` là bước phân luồng thụ động trước XSS analysis. Nó nhận `request` và `response` tùy chọn, trả Technology summary, review hints độc lập cho Injection/Authentication/Authorization, evidence ID riêng `b1`, `b2`..., action state và analyzer mode backend. Rule catalog nằm ở `backend/app/services/bug_boundary_rule_catalog.json`; service tính rule ở `bug_boundary_service.py`. Qwen không tham gia triage.
 
-Chỉ Injection/XSS là `supported_now`. SQLi, OS Command Injection, SSTI, SSRF là `triage_only`; Authentication/Authorization (login flow, object access) là `future`. NoSQLi, MFA, Password Reset và Vertical Access Control là `planned`: backend đã có analyzer ở `ANALYZER_MODE=family` nhưng dialog Burp chưa chạy được (xem ADR 004). Tên endpoint/parameter chỉ tạo gợi ý review mức thấp, không xác nhận bug. Tab Bug Boundary hiển thị summary, supported/planned reviews, review hints và evidence. Nút **Run Security Test...** mở dialog **Choose a Security Test**; danh sách lấy từ `family_catalog` backend, hiện chỉ XSS chọn được. Nếu triage gợi ý mạnh XSS, XSS được chọn sẵn và không cần xác nhận thêm. Nếu không gợi ý mạnh hoặc triage lỗi, chạy XSS thủ công cần xác nhận. Không có response thì nút chạy test bị tắt.
+XSS, SSTI, Authentication Logic và Horizontal IDOR là `supported_now` trên dialog Burp. Các họ passive/planned còn lại phụ thuộc `family_catalog` và backend capability. Nhãn `planned`, `future` và `triage_only` nghĩa là nút Run Security Test chưa chạy họ đó. Injection dùng rule/prompt; Authentication và Broken Access Control dùng RAG với LLM. Tên endpoint/parameter chỉ tạo gợi ý review mức thấp, không xác nhận bug. Nút **Run Security Test...** mở dialog **Choose a Security Test** từ `family_catalog`. Không có response thì nút chạy test bị tắt.
 
 Extension giữ cùng một job khi triage, phân tích XSS hoặc retry. Triage lỗi có **Retry Triage**; XSS lỗi giữ triage result và có **Retry XSS**. `Clear`/`Clear History` hủy task của job đã xóa. `/api/v1/analyze` vẫn nhận `HttpTransaction` gồm request + response theo contract v0.0; body, Finding schema và analyzer mode selection không đổi. Mode hiện trong UI là `rule`, `mock`, `llm`, `llm_context` hoặc `unknown`; mode `llm_context` không tự chứng minh tên model cụ thể. Trong `rule` và `mock`, `/analyze` vẫn trả baseline/test findings theo mode cũ; nhãn nút XSS là gate người dùng chọn, không biến các mode này thành detector XSS chuyên biệt.
 

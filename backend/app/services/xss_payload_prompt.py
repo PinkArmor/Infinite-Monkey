@@ -317,10 +317,9 @@ def fallback_template(contexts: list[str] | None = None) -> str:
 def _content_type(response: Any) -> str | None:
     if response is None:
         return None
-    for name, value in (
-        [(item.name, item.value) for item in header_entries(response)]
-        or list(response.headers.items())
-    ):
+    for name, value in [
+        (item.name, item.value) for item in header_entries(response)
+    ] or list(response.headers.items()):
         if name.lower() == "content-type":
             return value
     return None
@@ -347,7 +346,10 @@ def _catalog_shells() -> set[str]:
                 representative.payload_template.replace("{token}", "__TOKEN__")
             )
             variants = (
-                [raw.replace("{closing_tag}", tag) for tag in ("textarea", "title", "script", "style")]
+                [
+                    raw.replace("{closing_tag}", tag)
+                    for tag in ("textarea", "title", "script", "style")
+                ]
                 if "{closing_tag}" in raw
                 else [raw]
             )

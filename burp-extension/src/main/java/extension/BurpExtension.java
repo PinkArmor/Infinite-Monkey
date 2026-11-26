@@ -21,7 +21,7 @@ public final class BurpExtension implements burp.api.montoya.BurpExtension {
     Runnable createTab =
         () -> {
           InfiniteMonkeyTab tab = new InfiniteMonkeyTab();
-          api.userInterface().applyThemeToComponent(tab);
+          tab.followBurpTheme(api.userInterface());
           tabRegistration.set(api.userInterface().registerSuiteTab("Infinite Monkey", tab));
           tabReference.set(tab);
         };

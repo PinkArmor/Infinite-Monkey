@@ -26,6 +26,11 @@ final class SecurityTestDialog {
     if (!isSecurityTestRunnable(job)) return false;
     JOptionPane pane = createOptionPane(job);
     var dialog = pane.createDialog(parent, "Choose a Security Test");
+    if (parent != null && parent.getFont() != null) {
+      UiFonts.applyDisplayFont(dialog, parent.getFont());
+      dialog.pack();
+      dialog.setLocationRelativeTo(parent);
+    }
     dialog.setVisible(true);
     dialog.dispose();
     JPanel panel = (JPanel) pane.getMessage();
@@ -93,7 +98,7 @@ final class SecurityTestDialog {
   }
 
   static JPanel createPanel(AnalysisJob job) {
-    var panel = new JPanel(new BorderLayout(8, 8));
+    var panel = new JPanel(new BorderLayout(10, 10));
     panel.add(
         new JLabel("Select a test based on the current Security Test Planner review."),
         BorderLayout.NORTH);
@@ -152,7 +157,7 @@ final class SecurityTestDialog {
       if (found) list.add(section);
     }
     var scroll = new JScrollPane(list);
-    scroll.setPreferredSize(new Dimension(470, 280));
+    scroll.setPreferredSize(new Dimension(520, 310));
     panel.add(scroll, BorderLayout.CENTER);
     String message =
         !hasResponse

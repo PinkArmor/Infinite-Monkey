@@ -1,20 +1,112 @@
 package ui;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
+import burp.api.montoya.ui.Theme;
+import burp.api.montoya.ui.UserInterface;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Font;
 import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.*;
+import javax.swing.text.StyleConstants;
 import model.*;
 import org.junit.jupiter.api.Test;
 
 class InfiniteMonkeyTabTest {
+  @Test
+  void followsBurpThemeAndKeepsTheSelectedJobAndHttpText() throws Exception {
+    var theme = new AtomicReference<>(Theme.LIGHT);
+    var burpUi = mock(UserInterface.class);
+    when(burpUi.currentTheme()).thenAnswer(ignored -> theme.get());
+    when(burpUi.currentDisplayFont()).thenReturn(new Font(Font.DIALOG, Font.PLAIN, 13));
+    when(burpUi.currentEditorFont()).thenReturn(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+    var switched = new CountDownLatch(1);
+    var host = new JPanel(new BorderLayout());
+    var ref = new AtomicReference<InfiniteMonkeyTab>();
+    var job =
+        AnalysisJob.queued("GET", "https://example.test/")
+            .withCapturedMessages("GET / HTTP/1.1", "HTTP/1.1 200 OK")
+            .triageFailed("Backend <offline>");
+
+    try {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            var tab = new InfiniteMonkeyTab();
+            ref.set(tab);
+            tab.followBurpTheme(burpUi);
+            host.add(tab);
+            host.addNotify();
+            assertTrue(tab.isShowing());
+            var table = find(tab, JTable.class);
+            assertEquals(UiPalette.LIGHT.surface(), table.getBackground());
+            assertEquals(15, table.getFont().getSize());
+            assertTrue(table.getRowHeight() >= 31);
+            var planner = find(find(tab, BugBoundaryPanel.class), JTextPane.class);
+            assertEquals(15, planner.getFont().getSize());
+            assertTrue(planner.getText().contains(UiPalette.hex(UiPalette.LIGHT.surface())));
+            assertTrue(planner.getText().replaceAll("\\s+", " ").contains("Routing preview"));
+            tab.addJob(job);
+            table.setRowSelectionInterval(0, 0);
+            var response = responsePane(tab);
+            response.select(0, 8);
+            assertEquals(UiPalette.LIGHT.success(), firstTextColor(response));
+            tab.addPropertyChangeListener(
+                "background",
+                event -> {
+                  if (UiPalette.DARK.background().equals(event.getNewValue())) switched.countDown();
+                });
+            theme.set(Theme.DARK);
+          });
+      assertTrue(switched.await(3, TimeUnit.SECONDS));
+      SwingUtilities.invokeAndWait(
+          () -> {
+            var tab = ref.get();
+            var table = find(tab, JTable.class);
+            assertEquals(0, table.getSelectedRow());
+            assertEquals(1, table.getRowCount());
+            assertEquals(UiPalette.DARK.surface(), table.getBackground());
+            assertEquals(15, table.getFont().getSize());
+            var response = responsePane(tab);
+            assertEquals("HTTP/1.1", response.getSelectedText());
+            assertEquals(UiPalette.DARK.success(), firstTextColor(response));
+            assertEquals(14, response.getFont().getSize());
+            assertEquals(
+                15,
+                StyleConstants.getFontSize(
+                    response.getStyledDocument().getCharacterElement(0).getAttributes()));
+            var planner = find(find(tab, BugBoundaryPanel.class), JTextPane.class);
+            assertTrue(planner.getText().contains(UiPalette.hex(UiPalette.DARK.danger())));
+            assertTrue(
+                planner.getText().replaceAll("\\s+", " ").contains("Backend &lt;offline&gt;"));
+          });
+    } finally {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            if (ref.get() != null) ref.get().close();
+            if (host.isDisplayable()) host.removeNotify();
+          });
+    }
+  }
+
+  private static JTextPane responsePane(InfiniteMonkeyTab tab) {
+    var tabs = find(tab, JTabbedPane.class);
+    return find((Container) tabs.getComponentAt(tabs.indexOfTab("Response")), JTextPane.class);
+  }
+
+  private static java.awt.Color firstTextColor(JTextPane pane) {
+    return StyleConstants.getForeground(
+        pane.getStyledDocument().getCharacterElement(0).getAttributes());
+  }
+
   @Test
   void authenticationWithZeroHypothesesCanCreatePlanAndHasNoBypassButton() throws Exception {
     AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();

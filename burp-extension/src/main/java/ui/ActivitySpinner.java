@@ -10,14 +10,16 @@ import javax.swing.Timer;
 /** Long bar whose block travels to the end and back while a flow is running. */
 final class ActivitySpinner extends JComponent {
   private static final int BLOCK = 72;
+  private static final int HEIGHT = 18;
   private final Timer timer;
   private int offset;
   private int direction = 1;
   private boolean spinning;
+  private UiPalette palette = UiPalette.LIGHT;
 
   ActivitySpinner() {
-    setPreferredSize(new Dimension(360, 16));
-    setMinimumSize(new Dimension(160, 16));
+    setPreferredSize(new Dimension(380, HEIGHT));
+    setMinimumSize(new Dimension(160, HEIGHT));
     timer =
         new Timer(
             16,
@@ -37,7 +39,7 @@ final class ActivitySpinner extends JComponent {
 
   @Override
   public Dimension getMaximumSize() {
-    return new Dimension(Integer.MAX_VALUE, 16);
+    return new Dimension(Integer.MAX_VALUE, HEIGHT);
   }
 
   void setSpinning(boolean spinning) {
@@ -48,6 +50,11 @@ final class ActivitySpinner extends JComponent {
       timer.stop();
       repaint();
     }
+  }
+
+  void applyPalette(UiPalette palette) {
+    this.palette = palette;
+    repaint();
   }
 
   boolean isSpinning() {
@@ -61,11 +68,11 @@ final class ActivitySpinner extends JComponent {
     canvas.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
     int width = Math.max(0, getWidth() - 1);
     int height = Math.max(8, getHeight() - 1);
-    canvas.setColor(UiPalette.BORDER);
+    canvas.setColor(palette.border());
     canvas.fillRoundRect(0, 0, width, height, height, height);
     if (spinning) {
       int block = Math.min(BLOCK, Math.max(24, width / 4));
-      canvas.setColor(UiPalette.ACCENT);
+      canvas.setColor(palette.accent());
       canvas.fillRoundRect(offset, 2, block, Math.max(4, height - 4), height, height);
     }
     canvas.dispose();

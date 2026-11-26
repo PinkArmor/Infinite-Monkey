@@ -3,21 +3,13 @@ package ui;
 import java.awt.BorderLayout;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextPane;
 
 /** Styled text keeps captured evidence from being interpreted as HTML. */
 public final class FindingDetailPanel extends JPanel {
-  private final JTextPane text =
-      new JTextPane() {
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-          return true;
-        }
-      };
+  private final ThemedTextPane text = new ThemedTextPane();
 
   public FindingDetailPanel() {
     super(new BorderLayout());
-    text.setEditable(false);
     add(new JScrollPane(text), BorderLayout.CENTER);
     showFinding(null);
   }
@@ -29,7 +21,7 @@ public final class FindingDetailPanel extends JPanel {
   public void showFinding(FindingTableModel.Row row, String request, String response) {
     FindingTableModel.requireEdt();
     if (row == null) {
-      WorkspacePreview.showAnalysis(text);
+      WorkspacePreview.show(text, WorkspacePreview::analysis);
       return;
     }
     var finding = row.finding();
@@ -66,6 +58,10 @@ public final class FindingDetailPanel extends JPanel {
         .append("\n\nRecommendation:\n")
         .append(EvidenceText.sentences(finding.recommendation()));
     ColoredText.show(text, detail.toString());
+  }
+
+  void applyAppearance(UiPalette palette, UiFonts fonts) {
+    text.applyAppearance(palette, fonts);
   }
 
   String detailText() {

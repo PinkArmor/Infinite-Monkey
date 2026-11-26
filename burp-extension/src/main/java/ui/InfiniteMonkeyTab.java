@@ -1,7 +1,10 @@
 package ui;
 
+import burp.api.montoya.ui.UserInterface;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.nio.file.Files;
@@ -31,21 +34,20 @@ import model.XssBypassRun;
 
 public final class InfiniteMonkeyTab extends JPanel {
   private final AnalysisTableModel jobs = new AnalysisTableModel();
-  private final JTable table = new EmptyStateTable(jobs);
+  private final EmptyStateTable table = new EmptyStateTable(jobs);
   private final DefaultListModel<String> findingNames = new DefaultListModel<>();
   private final JList<String> findings = new JList<>(findingNames);
   private final FindingDetailPanel details = new FindingDetailPanel();
-  private final JTextPane requestViewer = wrappingViewer();
-  private final JTextPane responseViewer = wrappingViewer();
-  private final JTextPane technologyViewer = wrappingViewer();
-  private final JTextPane activeViewer =
-      new JTextPane() {
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-          return true;
-        }
-      };
+  private final ThemedTextPane requestViewer = new ThemedTextPane();
+  private final ThemedTextPane responseViewer = new ThemedTextPane();
+  private final ThemedTextPane technologyViewer = new ThemedTextPane();
+  private final ThemedTextPane activeViewer = new ThemedTextPane();
   private final JComboBox<Object> activeCandidateChooser = new JComboBox<>();
+  private final JPanel header = new JPanel(new BorderLayout());
+  private final JLabel title = new JLabel("Infinite Monkey");
+  private final JLabel subtitle =
+      new JLabel("RAG-assisted authentication, authorization and injection review");
+  private final JPanel footer = new JPanel(new BorderLayout(8, 0));
   private final ActivitySpinner flowSpinner = new ActivitySpinner();
   private final JLabel flowLabel = new JLabel("Idle");
   private final JButton createActivePlanButton = new JButton("Create Active Plan");
@@ -54,6 +56,7 @@ public final class InfiniteMonkeyTab extends JPanel {
   private final JButton verifyInBrowserButton = new JButton("Confirm Execution");
   private final JButton cancelActiveButton = new JButton("Cancel Active");
   private final BugBoundaryPanel boundaryPanel = new BugBoundaryPanel();
+  private final JTabbedPane detailTabs = new JTabbedPane();
   private final JButton clearHistoryButton = new JButton("Clear History");
   private final JButton exportReportButton = new JButton("Export Report");
   private final JButton clearButton = new JButton("Clear");
@@ -73,6 +76,9 @@ public final class InfiniteMonkeyTab extends JPanel {
   private MockStage mockStage = MockStage.PREVIEW;
   private boolean mockRunCompleted;
   private Timer mockFlowTimer;
+  private Timer themeTimer;
+  private UiPalette palette = UiPalette.LIGHT;
+  private UiFonts fonts = UiFonts.DEFAULT;
 
   private enum MockStage {
     PREVIEW,
@@ -96,29 +102,19 @@ public final class InfiniteMonkeyTab extends JPanel {
   }
 
   InfiniteMonkeyTab(BooleanSupplier confirmHistoryDeletion) {
-    super(new BorderLayout(8, 8));
+    super(new BorderLayout(10, 10));
     FindingTableModel.requireEdt();
     this.confirmHistoryDeletion = confirmHistoryDeletion;
-    setBackground(UiPalette.APP_BG);
-    setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-    var header = new JPanel(new BorderLayout());
-    header.setBackground(UiPalette.APP_BG);
-    header.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+    setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+    header.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
     var brand = new JPanel();
     brand.setOpaque(false);
     brand.setLayout(new BoxLayout(brand, BoxLayout.Y_AXIS));
-    var title = new JLabel("Infinite Monkey");
-    title.setForeground(UiPalette.TEXT);
-    title.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 18));
-    var subtitle = new JLabel("RAG-assisted authentication, authorization and injection review");
-    subtitle.setForeground(UiPalette.MUTED);
-    subtitle.setFont(subtitle.getFont().deriveFont(java.awt.Font.PLAIN, 11f));
     brand.add(title);
     brand.add(subtitle);
     header.add(brand, BorderLayout.WEST);
     var actions = new JPanel();
     actions.setOpaque(false);
-    styleModeBadge(true);
     actions.add(workspaceMode);
     clearButton.setEnabled(false);
     clearButton.addActionListener(ignored -> deleteSelectedJob());
@@ -128,29 +124,11 @@ public final class InfiniteMonkeyTab extends JPanel {
     actions.add(clearHistoryButton);
     header.add(actions, BorderLayout.EAST);
     add(header, BorderLayout.NORTH);
-    requestViewer.setEditable(false);
-    responseViewer.setEditable(false);
-    technologyViewer.setEditable(false);
-    activeViewer.setEditable(false);
-    var textFont = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12);
-    requestViewer.setFont(textFont);
-    responseViewer.setFont(textFont);
-    technologyViewer.setFont(textFont);
-    activeViewer.setFont(textFont);
     table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     table.setAutoCreateRowSorter(true);
     table.setFillsViewportHeight(true);
-    table.setRowHeight(27);
     table.setShowGrid(false);
     table.setIntercellSpacing(new Dimension(0, 1));
-    table.setForeground(UiPalette.TEXT);
-    table.setSelectionBackground(UiPalette.ACCENT_SOFT);
-    table.setSelectionForeground(UiPalette.ACCENT);
-    table.getTableHeader().setBackground(UiPalette.SURFACE_ALT);
-    table.getTableHeader().setForeground(UiPalette.MUTED);
-    table
-        .getTableHeader()
-        .setFont(table.getTableHeader().getFont().deriveFont(java.awt.Font.BOLD, 12f));
     var rowMenu = new JPopupMenu();
     deleteSelectedItem.addActionListener(ignored -> deleteSelectedJob());
     rowMenu.add(deleteSelectedItem);
@@ -173,10 +151,6 @@ public final class InfiniteMonkeyTab extends JPanel {
     var listRenderer = new DefaultListCellRenderer();
     listRenderer.putClientProperty("html.disable", true);
     findings.setCellRenderer(listRenderer);
-    findings.setBackground(UiPalette.SURFACE);
-    findings.setForeground(UiPalette.TEXT);
-    findings.setSelectionBackground(UiPalette.ACCENT_SOFT);
-    findings.setSelectionForeground(UiPalette.ACCENT);
     table.getColumnModel().getColumn(1).setPreferredWidth(450);
     table
         .getSelectionModel()
@@ -208,7 +182,6 @@ public final class InfiniteMonkeyTab extends JPanel {
     var resultPanel =
         new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(findings), details);
     resultPanel.setResizeWeight(0.25);
-    var detailTabs = new JTabbedPane();
     detailTabs.addTab("Request", new JScrollPane(requestViewer));
     detailTabs.addTab("Response", new JScrollPane(responseViewer));
     detailTabs.addTab("Technology", new JScrollPane(technologyViewer));
@@ -222,15 +195,80 @@ public final class InfiniteMonkeyTab extends JPanel {
     add(split, BorderLayout.CENTER);
     exportReportButton.setEnabled(false);
     exportReportButton.addActionListener(ignored -> exportReport());
-    var footer = new JPanel(new BorderLayout(8, 0));
-    footer.setBackground(UiPalette.SURFACE_ALT);
-    footer.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-    status.setForeground(UiPalette.MUTED);
-    status.setFont(status.getFont().deriveFont(java.awt.Font.PLAIN, 12f));
+    footer.setBorder(BorderFactory.createEmptyBorder(7, 12, 7, 12));
     footer.add(status, BorderLayout.CENTER);
     footer.add(exportReportButton, BorderLayout.EAST);
     add(footer, BorderLayout.SOUTH);
+    applyAppearance(palette, fonts);
     showPreviewWorkspace();
+  }
+
+  /** Montoya exposes the current theme, so check it while the suite tab is showing. */
+  public void followBurpTheme(UserInterface ui) {
+    FindingTableModel.requireEdt();
+    ui.applyThemeToComponent(this);
+    applyAppearance(UiPalette.fromTheme(ui.currentTheme()), UiFonts.fromBurp(ui));
+    Runnable refreshTheme =
+        () -> {
+          UiPalette current = UiPalette.fromTheme(ui.currentTheme());
+          UiFonts currentFonts = UiFonts.fromBurp(ui);
+          if (current != palette || !currentFonts.equals(fonts)) {
+            ui.applyThemeToComponent(this);
+            applyAppearance(current, currentFonts);
+          }
+        };
+    themeTimer =
+        new Timer(
+            400,
+            event -> {
+              if (!closed.get() && isShowing()) refreshTheme.run();
+            });
+    addHierarchyListener(
+        event -> {
+          if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) == 0) return;
+          if (isShowing() && !closed.get()) {
+            refreshTheme.run();
+            themeTimer.start();
+          } else {
+            themeTimer.stop();
+          }
+        });
+    if (isShowing()) themeTimer.start();
+  }
+
+  private void applyAppearance(UiPalette palette, UiFonts fonts) {
+    FindingTableModel.requireEdt();
+    this.palette = palette;
+    this.fonts = fonts;
+    Font display = fonts.display();
+    UiFonts.applyDisplayFont(this, display);
+    title.setFont(display.deriveFont(Font.BOLD, display.getSize2D() + 6f));
+    table.getTableHeader().setFont(display.deriveFont(Font.BOLD));
+    int lineHeight = getFontMetrics(display).getHeight();
+    table.setRowHeight(Math.max(31, lineHeight + 12));
+    findings.setFixedCellHeight(Math.max(28, lineHeight + 8));
+    activeCandidateChooser.setPreferredSize(new Dimension(380, Math.max(32, lineHeight + 12)));
+    setBackground(palette.background());
+    header.setBackground(palette.background());
+    title.setForeground(palette.text());
+    subtitle.setForeground(palette.muted());
+    footer.setBackground(palette.alternateSurface());
+    status.setForeground(palette.muted());
+    flowLabel.setForeground(palette.muted());
+    table.applyPalette(palette);
+    findings.setBackground(palette.surface());
+    findings.setForeground(palette.text());
+    findings.setSelectionBackground(palette.selection());
+    findings.setSelectionForeground(palette.text());
+    details.applyAppearance(palette, fonts);
+    boundaryPanel.applyAppearance(palette, fonts);
+    for (var pane : List.of(requestViewer, responseViewer, technologyViewer, activeViewer)) {
+      pane.applyAppearance(palette, fonts);
+    }
+    flowSpinner.applyPalette(palette);
+    styleModeBadge(selected == null);
+    revalidate();
+    repaint();
   }
 
   public void addJob(AnalysisJob job) {
@@ -273,14 +311,15 @@ public final class InfiniteMonkeyTab extends JPanel {
   private void styleModeBadge(boolean preview) {
     workspaceMode.setText(preview ? "MOCKUP PREVIEW" : "LIVE JOB");
     workspaceMode.setOpaque(true);
-    workspaceMode.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-    workspaceMode.setFont(workspaceMode.getFont().deriveFont(java.awt.Font.BOLD, 11f));
+    workspaceMode.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+    var display = fonts.display();
+    workspaceMode.setFont(display.deriveFont(Font.BOLD, display.getSize2D() - 1f));
     if (preview) {
-      workspaceMode.setBackground(UiPalette.SURFACE_RAISED);
-      workspaceMode.setForeground(UiPalette.PREVIEW);
+      workspaceMode.setBackground(palette.raisedSurface());
+      workspaceMode.setForeground(palette.preview());
     } else {
-      workspaceMode.setBackground(UiPalette.ACCENT_SOFT);
-      workspaceMode.setForeground(UiPalette.SUCCESS);
+      workspaceMode.setBackground(palette.selection());
+      workspaceMode.setForeground(palette.success());
     }
   }
 
@@ -380,16 +419,16 @@ public final class InfiniteMonkeyTab extends JPanel {
     activeCandidateChooser.addItem("PREVIEW · missing_field_loose_comparison-1");
     activeCandidateChooser.setSelectedIndex(0);
     switch (mockStage) {
-      case PLANNING -> WorkspacePreview.showActivePlanning(activeViewer);
-      case PLAN_READY -> WorkspacePreview.showActivePlanReady(activeViewer);
-      case BYPASS_READY -> WorkspacePreview.showActiveBypassReady(activeViewer);
-      case RUNNING -> WorkspacePreview.showActiveRunning(activeViewer);
-      case RUN_COMPLETE -> WorkspacePreview.showActiveComplete(activeViewer);
-      case CONFIRMING -> WorkspacePreview.showActiveConfirming(activeViewer);
-      case CONFIRMED -> WorkspacePreview.showActiveConfirmed(activeViewer);
-      case BYPASS_RUNNING -> WorkspacePreview.showActiveRunning(activeViewer);
-      case CANCELLED -> WorkspacePreview.showActiveCancelled(activeViewer);
-      default -> WorkspacePreview.showActive(activeViewer);
+      case PLANNING -> WorkspacePreview.show(activeViewer, WorkspacePreview::activePlanning);
+      case PLAN_READY -> WorkspacePreview.show(activeViewer, WorkspacePreview::activePlanReady);
+      case BYPASS_READY -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeBypassReady);
+      case RUNNING -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeRunning);
+      case RUN_COMPLETE -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeComplete);
+      case CONFIRMING -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeConfirming);
+      case CONFIRMED -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeConfirmed);
+      case BYPASS_RUNNING -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeRunning);
+      case CANCELLED -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeCancelled);
+      default -> WorkspacePreview.show(activeViewer, WorkspacePreview::active);
     }
     boolean busy = mockStage.isActive();
     createActivePlanButton.setEnabled(!busy);
@@ -538,15 +577,6 @@ public final class InfiniteMonkeyTab extends JPanel {
           jobs.update(job);
           if (selected != null && selected.id().equals(job.id())) refreshSelection();
         });
-  }
-
-  private static JTextPane wrappingViewer() {
-    return new JTextPane() {
-      @Override
-      public boolean getScrollableTracksViewportWidth() {
-        return true;
-      }
-    };
   }
 
   private void refreshSelection() {
@@ -1092,7 +1122,6 @@ public final class InfiniteMonkeyTab extends JPanel {
           }
           performJobAction(JobAction.RUN_BYPASS_LOOP);
         });
-    activeCandidateChooser.setPreferredSize(new Dimension(360, 28));
     activeCandidateChooser.setMaximumRowCount(12);
     var buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
     buttons.add(createActivePlanButton);
@@ -1100,7 +1129,6 @@ public final class InfiniteMonkeyTab extends JPanel {
     buttons.add(runBypassLoopButton);
     buttons.add(verifyInBrowserButton);
     buttons.add(cancelActiveButton);
-    flowLabel.setForeground(UiPalette.MUTED);
     var candidateRow = new JPanel(new BorderLayout(8, 0));
     candidateRow.add(flowSpinner, BorderLayout.CENTER);
     candidateRow.add(flowLabel, BorderLayout.EAST);
@@ -2540,9 +2568,9 @@ public final class InfiniteMonkeyTab extends JPanel {
     clearButton.setEnabled(false);
     deleteSelectedItem.setEnabled(false);
     WorkspacePreview.populateFindings(findingNames);
-    WorkspacePreview.showRequest(requestViewer);
-    WorkspacePreview.showResponse(responseViewer);
-    WorkspacePreview.showTechnology(technologyViewer);
+    WorkspacePreview.show(requestViewer, WorkspacePreview::request);
+    WorkspacePreview.show(responseViewer, WorkspacePreview::response);
+    WorkspacePreview.show(technologyViewer, WorkspacePreview::technology);
     details.showFinding(null);
     exportReportButton.setEnabled(false);
     activeCandidateChooser.removeAllItems();
@@ -2592,8 +2620,15 @@ public final class InfiniteMonkeyTab extends JPanel {
   }
 
   public void close() {
-    stopMockFlowTimer();
-    closed.set(true);
+    if (!closed.compareAndSet(false, true)) return;
+    Runnable stopTimers =
+        () -> {
+          stopMockFlowTimer();
+          flowSpinner.setSpinning(false);
+          if (themeTimer != null) themeTimer.stop();
+        };
+    if (SwingUtilities.isEventDispatchThread()) stopTimers.run();
+    else SwingUtilities.invokeLater(stopTimers);
   }
 
   private void onEdt(Runnable action) {

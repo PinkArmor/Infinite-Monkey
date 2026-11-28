@@ -88,9 +88,15 @@ ENUMERATION_TEXT = re.compile(
 FAILURE_TEXT = re.compile(
     r"invalid|expired|error|incorrect|not valid|failed", re.IGNORECASE
 )
+# Only resources the browser fetches on its own leak a Referer: a script, image
+# or iframe src, or a stylesheet link. An anchor the user may never click does not.
 EXTERNAL_RESOURCE = re.compile(
-    r"\b(?:src|href)\s*=\s*[\"']https?://([^/\"':]+)", re.IGNORECASE
+    r"\bsrc\s*=\s*[\"']https?://([^/\"':]+)|"
+    r"<link\b[^>]*?href\s*=\s*[\"']https?://([^/\"':]+)",
+    re.IGNORECASE,
 )
+# A reset link names the flow in its path or carries the token in the query.
+RESET_URL_PART = re.compile(r"reset|forgot|token|verify", re.IGNORECASE)
 STRICT_REFERRER = {
     "no-referrer",
     "same-origin",
@@ -151,6 +157,12 @@ def _host_overrides(context: TransactionContext) -> list[Marker]:
 
 
 def _reflected(body: str, overrides: list[Marker]) -> list[Marker]:
+    """The override host echoed inside a reset URL, not merely somewhere in the page.
+
+    A page can link to a foreign host for its own reasons (a support site, a
+    lab banner). Only a link that carries the reset flow — a reset/forgot path
+    or a token parameter — shows that the mail link was built from the header.
+    """
     markers = []
     for item in overrides:
         # The host part only: dangling-markup payloads follow a ':' after it.
@@ -159,15 +171,21 @@ def _reflected(body: str, overrides: list[Marker]) -> list[Marker]:
             if item.kind == "host-header"
             else item.excerpt
         )
-        index = body.find(needle) if needle else -1
-        if index >= 0:
+        if not needle:
+            continue
+        for match in re.finditer(
+            rf"https?://{re.escape(needle)}(?::\d+)?([^\s\"'<>]*)", body, re.IGNORECASE
+        ):
+            if not RESET_URL_PART.search(match.group(1)):
+                continue
             markers.append(
                 Marker(
                     "response.body",
                     "host-in-link",
-                    excerpt(body, index, index + len(needle)),
+                    excerpt(body, match.start(), match.end()),
                 )
             )
+            break
     return markers
 
 
@@ -229,8 +247,10 @@ def extract_reset_features(context: TransactionContext) -> ResetFeatures:
         external_hosts=sorted(
             {
                 host.lower()
-                for host in EXTERNAL_RESOURCE.findall(body)
-                if host.lower() != (urlsplit(transaction.request.url).hostname or "")
+                for match in EXTERNAL_RESOURCE.findall(body)
+                for host in match
+                if host
+                and host.lower() != (urlsplit(transaction.request.url).hostname or "")
             }
         )
         if stage == "landing"

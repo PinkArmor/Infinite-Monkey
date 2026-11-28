@@ -158,8 +158,10 @@ def extract_mfa_features(context: TransactionContext) -> MfaFeatures:
             for i in inputs
             if MFA_STATE_NAME.search(i.name) and BOOLEAN_VALUE.match(i.value.strip())
         ],
+        # Opening the code page is already part of the code step: that request
+        # is what makes the server mint a code for the account it names.
         account_inputs=[i for i in inputs if ACCOUNT_NAME.match(i.name)]
-        if mfa_endpoint and otp_inputs
+        if mfa_endpoint
         else [],
         code_leaks=leaks if mfa_endpoint or leads_to_mfa else [],
         leads_to_mfa=leads_to_mfa,

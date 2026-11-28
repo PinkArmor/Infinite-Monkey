@@ -190,7 +190,9 @@ def extract_vertical_features(context: TransactionContext) -> VerticalFeatures:
     )
     mass = [i for i in role_inputs if is_update and i.location.startswith("body.")]
     exposed: list[Marker] = []
-    if is_update and not mass and 200 <= response.status_code < 300:
+    # An update that answers 303/302 can still return the updated object in its
+    # body; only 4xx/5xx means the role field was never echoed back.
+    if is_update and not mass and 200 <= response.status_code < 400:
         exposed = [
             Marker("response.body", "role-field", key)
             for key in _json_role_keys(response.body or "")

@@ -51,6 +51,15 @@ SQL_PAYLOAD_PATTERNS: dict[str, re.Pattern[str]] = {
     "error-function": re.compile(
         r"\b(?:extractvalue|updatexml|cast)\s*\(.*\bselect\b", re.IGNORECASE
     ),
+    # Oracle/Postgres concatenation into a subquery: x' || (SELECT ...) || '
+    "concat-subquery": re.compile(
+        r"(?:\|\||\+)\s*\(\s*select\b", re.IGNORECASE | re.DOTALL
+    ),
+    # Conditional error oracle: CASE WHEN (...) THEN TO_CHAR(1/0) ELSE '' END
+    "case-when": re.compile(
+        r"\bcase\s+when\b.{0,80}\bthen\b|\bto_char\s*\(\s*\d+\s*/\s*0\s*\)",
+        re.IGNORECASE | re.DOTALL,
+    ),
     "trailing-quote": re.compile(r"^[^'\"]*['\"]$"),
 }
 
@@ -73,7 +82,10 @@ NOSQL_VALUE_PATTERNS: dict[str, re.Pattern[str]] = {
     ),
     "null-byte": re.compile(r"['\"]\x00"),
     "js-return": re.compile(r";\s*return\s+(?:true|1|this)\b", re.IGNORECASE),
-    "js-this-property": re.compile(r"\bthis\.\w+\s*(?:\.match\(|==|!=|\[)"),
+    # this.password.length == 20 / this.passwordResetToken.match('^a')
+    "js-this-property": re.compile(
+        r"\bthis\.\w+(?:\.\w+)*\s*(?:\.match\(|={2,3}|!=|<|>|\[)"
+    ),
 }
 
 AUTH_PATH = re.compile(
@@ -84,6 +96,17 @@ AUTH_BODY_SUCCESS = re.compile(
     r"\"(?:access_?token|token|jwt|session_?id)\"\s*:\s*\"[^\"]+\"|"
     r"\"(?:success|authenticated|logged_?in)\"\s*:\s*true|"
     r"\bwelcome(?:\s+back)?\b|\blog\s*out\b|\bmy[- ]account\b",
+    re.IGNORECASE,
+)
+# A rejection names itself. Without this check the nav bar's "My account" link
+# reads as a successful login on a page that says the account is locked.
+AUTH_BODY_FAILURE = re.compile(
+    r"\binvalid\s+(?:username|password|credentials|security\s+code|token)|"
+    r"\bincorrect\s+(?:username|password|security\s+code)|"
+    r"\baccount\s+(?:locked|disabled|suspended)|"
+    r"too\s+many\s+incorrect|"
+    r"\"(?:success|authenticated|logged_?in)\"\s*:\s*false|"
+    r"\b(?:login|authentication)\s+failed",
     re.IGNORECASE,
 )
 SESSION_COOKIE = re.compile(r"(?:sess|sid|token|auth|jwt)", re.IGNORECASE)
@@ -102,7 +125,9 @@ SQL_ERROR_PATTERNS: dict[str, re.Pattern[str]] = {
     "PostgreSQL": re.compile(
         r"PostgreSQL.{0,80}ERROR|Warning.{0,40}\Wpg_|PG::SyntaxError|"
         r"org\.postgresql\.util\.PSQLException|psycopg2?\.errors\.|"
-        r"ERROR:\s+syntax error at or near|unterminated quoted string at or near",
+        r"ERROR:\s+syntax error at or near|unterminated quoted string at or near|"
+        r"ERROR:\s+invalid input syntax for (?:type )?\w+|"
+        r"ERROR:\s+(?:column|relation) \"[^\"]+\" does not exist",
         re.IGNORECASE | re.DOTALL,
     ),
     "Microsoft SQL Server": re.compile(
@@ -125,7 +150,10 @@ SQL_ERROR_PATTERNS: dict[str, re.Pattern[str]] = {
     "Generic SQL": re.compile(
         r"SQLSTATE\[[A-Z0-9]+\]|java\.sql\.SQLException|"
         r"ODBC.{0,40}Driver|Hibernate.{0,40}(?:SQLGrammarException|QueryException)|"
-        r"SequelizeDatabaseError|PDOException",
+        r"SequelizeDatabaseError|PDOException|"
+        # Engines that echo the statement: "... at position 52 in SQL SELECT ..."
+        r"(?:Unterminated|Unclosed) (?:string|quoted) literal.{0,60}in SQL\b|"
+        r"\bin SQL (?:SELECT|INSERT|UPDATE|DELETE)\b",
         re.IGNORECASE | re.DOTALL,
     ),
 }
@@ -193,6 +221,8 @@ def _nosql_operator_markers(
 def _auth_success(transaction: HttpTransaction) -> list[str]:
     response = transaction.response
     signals: list[str] = []
+    if AUTH_BODY_FAILURE.search(response.body or ""):
+        return signals
     headers = {k.lower(): v for k, v in response.headers.items()}
     cookie = headers.get("set-cookie", "")
     if cookie and SESSION_COOKIE.search(cookie.split("=", 1)[0]):

@@ -353,8 +353,15 @@ def test_comparison_without_lab_data_fails_without_creating_results(tmp_path):
     from app.evaluation.compare import main as compare
 
     out = tmp_path / "empty-run"
+    empty_cases = tmp_path / "cases"
+    empty_cases.mkdir()
+    # Point at an empty tree: the repository now ships real lab captures, so the
+    # "no lab data" condition has to be constructed instead of assumed.
     with pytest.raises(SystemExit):
-        compare(["--dataset", "lab_capture", "--out-dir", str(out)])
+        compare(
+            ["--dataset", "lab_capture", "--cases-dir", str(empty_cases),
+             "--out-dir", str(out)]
+        )
     assert not out.exists()
 
 

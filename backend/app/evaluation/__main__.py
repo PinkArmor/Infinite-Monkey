@@ -129,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.evaluation")
     parser.add_argument("--cases-dir", type=Path, default=DEFAULT_CASES_DIR)
     parser.add_argument("--family", action="append", help="limit to a family")
-    parser.add_argument("--dataset", choices=("regression", "lab_capture"))
+    parser.add_argument("--dataset", choices=("regression", "lab_capture", "juice_shop"))
     parser.add_argument("--llm", metavar="MODULE:FACTORY", help="LLMClient factory")
     parser.add_argument(
         "--retriever",

@@ -3,6 +3,7 @@
 import base64
 import binascii
 import json
+import re
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, unquote_plus, urlsplit
 
@@ -82,10 +83,26 @@ def _flatten_json(value: object, path: str, out: list[InputValue]) -> None:
         )
 
 
+ROUTE_SEGMENT = re.compile(r"^[A-Za-z0-9._~-]+$")
+
+
 def extract_inputs(transaction: HttpTransaction) -> list[InputValue]:
     """Collect user-controlled values from parameters, query, body and cookies."""
     request = transaction.request
     found: list[InputValue] = []
+    # REST APIs carry values in the path: /rest/track-order/<id>. A payload there
+    # is as injectable as one in the query string, and skipping path segments hid
+    # a confirmed NoSQL injection on OWASP Juice Shop (noSqlOrdersChallenge).
+    segments = [s for s in urlsplit(request.url).path.split("/") if s]
+    for index, segment in enumerate(segments):
+        decoded = unquote_plus(segment)
+        # Keep values, drop route names: "track-order" and "5267-f6b4" are route
+        # and id shapes, "' || 'a'=='a" is not.
+        if decoded == segment and ROUTE_SEGMENT.match(decoded):
+            continue
+        found.append(
+            InputValue(f"path.{index}", segments[index - 1] if index else "path", decoded)
+        )
     for name, value in parse_qsl(urlsplit(request.url).query, keep_blank_values=True):
         found.append(InputValue(f"query.{name}", name, value))
     body = request.body or ""

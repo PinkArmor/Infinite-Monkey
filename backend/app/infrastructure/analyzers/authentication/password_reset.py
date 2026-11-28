@@ -49,9 +49,10 @@ TOKEN_NAME = re.compile(
     re.IGNORECASE,
 )
 NEW_PASSWORD_NAME = re.compile(
+    # Juice Shop dùng `new` + `repeat`; nhiều API khác dùng `password1/2`.
     r"^(?:new[-_]?password(?:[-_]?\d|[-_]?confirm(?:ation)?)?|"
     r"password[-_]?(?:new|confirm(?:ation)?|again|[12])|confirm[-_]?password|"
-    r"new[-_]?pass(?:word)?|newpass)$",
+    r"new[-_]?pass(?:word)?|newpass|new|repeat|repeat[-_]?password)$",
     re.IGNORECASE,
 )
 CURRENT_PASSWORD_NAME = re.compile(
@@ -374,6 +375,42 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
             return []
         findings: list[Finding] = []
         empty = [i for i in features.token_inputs if not i.value.strip()]
+        if not features.token_inputs and not features.response_failed:
+            # Không có trường token nào mà mật khẩu mới vẫn được nhận: luồng
+            # câu-hỏi-bảo-mật của Juice Shop (resetPasswordJimChallenge) là ví dụ.
+            findings.append(
+                Finding(
+                    weakness=RESET_TOKEN_NOT_VALIDATED,
+                    cwe="CWE-640",
+                    severity=Severity.HIGH,
+                    confidence=0.7,
+                    evidence=_input_evidence(
+                        features.new_password_inputs, "New password accepted"
+                    )
+                    + [
+                        Evidence(
+                            location="request",
+                            description="no reset token field in the request",
+                        ),
+                        Evidence(
+                            location="response.status_code",
+                            description=(
+                                f"Reset accepted with status {features.status_code}"
+                            ),
+                        ),
+                    ],
+                    explanation=(
+                        "The new password was accepted although the request carries "
+                        "no reset token at all, so whatever the server checked "
+                        "instead (a security question, an account id) is the only "
+                        "barrier and it travels in the same request."
+                    ),
+                    recommendation=(
+                        "Require a single-use token looked up server-side on submit; "
+                        "a knowledge answer sent next to the new password is not one."
+                    ),
+                )
+            )
         if empty and not features.response_failed:
             findings.append(
                 Finding(
@@ -400,7 +437,10 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
                     ),
                 )
             )
-        if features.account_inputs:
+        # Trigger theo bảng weakness: account nằm **cạnh token** ở bước submit.
+        # Luồng không có token nào đã được luật RESET_TOKEN_NOT_VALIDATED ở trên
+        # báo, nên nổ thêm ở đây chỉ tạo tiếng ồn.
+        if features.account_inputs and features.token_inputs:
             findings.append(
                 Finding(
                     weakness=RESET_CLIENT_ACCOUNT,

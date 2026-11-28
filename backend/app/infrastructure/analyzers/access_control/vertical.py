@@ -89,6 +89,7 @@ class VerticalFeatures:
     url_overrides: list[Marker] = field(default_factory=list)
     admin_path: bool = False
     admin_served: bool = False
+    account_records: int = 0
     # Why the request is known not to carry an admin identity.
     low_privilege: list[str] = field(default_factory=list)
     status_code: int = 0
@@ -128,6 +129,40 @@ def _json_role_keys(body: str) -> list[str]:
 
     walk(data, "")
     return found
+
+
+ACCOUNT_FIELD = re.compile(r"^(?:email|username|user_?name|login|password|role|roleid)$", re.I)
+
+
+def _account_records(body: str) -> int:
+    """How many distinct account records the response lists.
+
+    A customer endpoint returns the caller's own record; a directory of other
+    people's accounts is administrative output whatever the path is called.
+    Juice Shop serves its user list from /api/Users, so a name-based admin-path
+    test never sees it.
+    """
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return 0
+    identities: set[str] = set()
+
+    def walk(value: object) -> None:
+        if isinstance(value, list):
+            for child in value[:200]:
+                walk(child)
+        elif isinstance(value, dict):
+            fields = {key for key in value if ACCOUNT_FIELD.match(str(key))}
+            if len(fields) >= 2:
+                identity = value.get("email") or value.get("username") or value.get("id")
+                if identity not in (None, ""):
+                    identities.add(str(identity))
+            for child in list(value.values())[:50]:
+                walk(child)
+
+    walk(data)
+    return len(identities)
 
 
 def _disclosed_paths(context: TransactionContext) -> list[Marker]:
@@ -215,6 +250,9 @@ def extract_vertical_features(context: TransactionContext) -> VerticalFeatures:
         exposed_roles=exposed,
         disclosed_paths=_disclosed_paths(context),
         url_overrides=overrides,
+        account_records=_account_records(body)
+        if 200 <= response.status_code < 300
+        else 0,
         admin_path=admin_path or bool(overrides),
         admin_served=(admin_path or bool(overrides))
         and 200 <= response.status_code < 300
@@ -368,6 +406,45 @@ class VerticalAccessControlAnalyzer(FamilyAnalyzer[VerticalFeatures]):
                     recommendation=(
                         "Protect admin functions with server-side role checks and "
                         "do not ship admin URLs to non-admin users."
+                    ),
+                )
+            )
+        if features.account_records >= 3 and not features.admin_path:
+            # Đo được trên Juice Shop: /api/Users và /rest/user/authentication-details
+            # trả danh bạ 24 tài khoản cho token của một customer. Tên path không
+            # có chữ "admin" nên luật dựa trên tên path không bao giờ thấy.
+            # Giá phải trả: một administrator tự liệt kê người dùng cũng nhận
+            # đúng response này, nên mức confidence để ở 0,5 và bước xác nhận là
+            # so cùng endpoint giữa hai vai trò (đường sequence).
+            findings.append(
+                Finding(
+                    weakness=VAC_ADMIN_REACHABLE,
+                    cwe="CWE-285",
+                    severity=Severity.HIGH,
+                    confidence=0.5,
+                    evidence=[
+                        Evidence(
+                            location="response.body",
+                            description=(
+                                f"{features.account_records} account records returned "
+                                "(email/username/role fields for several identities)"
+                            ),
+                        ),
+                        Evidence(
+                            location="request.url",
+                            description=f"from a path with no admin marker: {features.status_code}",
+                        ),
+                    ],
+                    explanation=(
+                        "The response lists the identities of several accounts, which "
+                        "is administrative output no matter what the path is called. "
+                        "Confirm by replaying the same request with an ordinary and "
+                        "with an administrative session: if both succeed, the check "
+                        "is missing."
+                    ),
+                    recommendation=(
+                        "Authorise this endpoint by role server-side and return only "
+                        "the caller's own record to non-administrators."
                     ),
                 )
             )

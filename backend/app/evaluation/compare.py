@@ -19,7 +19,7 @@ from app.rag.bm25 import knowledge_base_retrievers
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.evaluation.compare")
     parser.add_argument("--cases-dir", type=Path, default=DEFAULT_CASES_DIR)
-    parser.add_argument("--dataset", choices=("regression", "lab_capture"))
+    parser.add_argument("--dataset", choices=("regression", "lab_capture", "juice_shop"))
     parser.add_argument("--family", action="append", choices=sorted(FAMILY_ANALYZERS))
     parser.add_argument(
         "--modes", nargs="+", choices=("rule", "llm", "rag"), default=["rule"]

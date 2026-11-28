@@ -5,6 +5,7 @@ File layout: ``<cases_dir>/<family>/<id>.json``. See
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -14,6 +15,13 @@ from pydantic import AwareDatetime, BaseModel, Field, model_validator
 from app.domain.models.http_transaction import HttpTransaction
 
 DEFAULT_CASES_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "cases"
+# Independently labelled sets: the label comes from the target's own published
+# documentation, so the reference must point at that documentation.
+INDEPENDENT_SOURCES = {
+    "lab_capture": ("portswigger.net", "/web-security/"),
+    "juice_shop": ("github.com", "/juice-shop/juice-shop/"),
+}
+CHALLENGE_KEY = re.compile(r"\b\w+Challenge\b")
 
 
 class TestCase(BaseModel):
@@ -26,7 +34,7 @@ class TestCase(BaseModel):
     description: str = ""
     transaction: HttpTransaction
     expected: list[str] = Field(default_factory=list)
-    dataset: Literal["regression", "lab_capture"] = "regression"
+    dataset: Literal["regression", "lab_capture", "juice_shop"] = "regression"
     captured_at: AwareDatetime | None = None
     collected_by: str = ""
 
@@ -36,19 +44,29 @@ class TestCase(BaseModel):
             raise ValueError("benign cases must expect no findings")
         if self.label == "vulnerable" and not self.expected:
             raise ValueError("vulnerable cases must expect at least one finding")
-        if self.dataset == "lab_capture":
+        if self.dataset in INDEPENDENT_SOURCES:
+            host, prefix = INDEPENDENT_SOURCES[self.dataset]
             source = urlsplit(self.reference)
             if (
                 source.scheme != "https"
-                or source.hostname != "portswigger.net"
-                or not source.path.startswith("/web-security/")
+                or source.hostname != host
+                or not source.path.startswith(prefix)
                 or self.captured_at is None
                 or not self.collected_by.strip()
                 or not self.description.strip()
             ):
                 raise ValueError(
-                    "lab_capture needs a PortSwigger HTTPS reference, captured_at "
-                    "with timezone, collected_by and description"
+                    f"{self.dataset} needs an HTTPS reference on {host}{prefix}, "
+                    "captured_at with timezone, collected_by and description"
+                )
+            # Juice Shop publishes the label itself: the challenge key ties the
+            # case to the row in challenges.yml that declares its category.
+            if self.dataset == "juice_shop" and not CHALLENGE_KEY.search(
+                self.description
+            ):
+                raise ValueError(
+                    "juice_shop needs the challenge key (e.g. loginAdminChallenge) "
+                    "in the description"
                 )
         return self
 

@@ -96,7 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reference", required=True)
     parser.add_argument("--description", required=True)
     parser.add_argument(
-        "--dataset", choices=("regression", "lab_capture"), default="regression"
+        "--dataset", choices=("regression", "lab_capture", "juice_shop"), default="regression"
     )
     parser.add_argument("--captured-at", help="actual capture time, including timezone")
     parser.add_argument("--collected-by", default="")

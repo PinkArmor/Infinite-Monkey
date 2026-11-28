@@ -123,6 +123,48 @@ trước đã, rồi viết tiếp theo khung trong `docs/khung_bao_cao_chuong_1
 chính còn: tên giảng viên hướng dẫn, bảng nhóm tự đánh giá, chuẩn trích dẫn kèm ngày truy
 cập, danh mục hình và bảng, và chuyển sang Word theo style mẫu.
 
+## Cập nhật 28/11: nhiệm vụ 7 và 8 của Đặng Đức Tài
+
+Điểm chặn 1 đã mở. Nhánh `fix/tai-progress-hardening` merge thêm
+`integration/demo-tai-families` (commit `ff94d70`), nhánh viết 01–04/11 và chưa từng
+được merge vào đâu. Năm họ passive nay có `POST /api/v1/family/{family}/analyze`, và MFA
+cùng vertical access control có thêm `POST /api/v1/sequence/analyze` cho 2–10 capture gắn
+nhãn step hoặc role. Không sửa contract `POST /api/v1/analyze`, nên ADR 004 chuyển sang
+hiện trạng "đã làm theo hướng router riêng" chứ không phải đổi API surface.
+
+Merge xung đột 15 file. Đáng kể nhất là `SecurityTestDialog`: bản trên `main` hardcode bốn
+họ qua client property và trả `boolean`, bản integration data-driven, mỗi radio mang sẵn
+`JobAction`. Bản hợp nhất giữ cơ chế data-driven nhưng giữ nguyên mọi điều kiện và thông
+báo của bản trên `main`, thêm `isRunnable` gác từng họ theo precondition riêng, nên XSS,
+SSTI, Authentication Logic và Horizontal IDOR hành xử y như trước, kể cả điều kiện
+`WAITING_CONFIRMATION`.
+
+Số đo sau merge, cùng máy, cùng `.venv`:
+
+| Hạng mục | Trước merge | Sau merge |
+|---|---|---|
+| pytest backend | 1225 passed, 1 failed, 17 error | **1235 passed, 19 skipped, 0 failed, 0 error** |
+| Build JAR | không build được (máy chỉ có javac 11) | BUILD SUCCESS, 74 test Java xanh |
+| Route của Tài gọi được từ Java | không | 6 test `BackendIntegrationTest` xanh với backend thật |
+
+Hai vết đỏ cũ đã hết. `test_xss_lab_sheet.py` không còn đọc `plan/` vì nhánh integration
+thay test đó bằng `test_sheet_has_the_complete_runtime_catalog` tự chứa. Fixture
+`runtimes()` trong `test_compare_runtimes.py` nay skip khi thiếu cây `.tools`: bộ lab so
+sánh runtime đó gồm binary Windows (`php.exe`, `ruby.exe`, `dotnet.exe`, `taskkill`) nên
+trong WSL không bao giờ chạy được, không phải chỉ thiếu `dotnet`.
+
+Nhiệm vụ 8 đã chạy thật ở mức HTTP: script `backend/scripts/tai_family_e2e.py` tự bật demo
+target và backend, replay một capture cho mỗi họ cộng hai sequence có nhãn, cả bảy route
+trả HTTP 200 kèm đúng một Finding. Hai chi tiết phải xử lý mới ra finding, nên ghi vào
+chương 4: `urlopen` tự đi theo 302 làm capture `POST /login` mất `Set-Cookie`, đúng thứ
+luật MFA cần; và luật vertical access đòi hai request cùng endpoint nhưng credential khác
+nhau. Demo target được thêm ca `/login2?debug=1` cài sẵn code one-time cho đường một
+transaction của MFA. Phần còn thiếu của nhiệm vụ 8 chỉ là ảnh chụp giao diện Burp.
+
+Nhiệm vụ 10: chốt viết theo khung bốn chương `docs/bao_cao_do_an_den_1_1_1.md`; khung này
+cùng `phan_cong_nhiem_vu_nhom.md` đã được commit (`49cb431`), trước đó cả ba file còn nằm
+ngoài repo.
+
 ## Phần của Nguyễn Thanh Sơn
 
 Không có analyzer, prompt, corpus, case, route hay commit nào cho OS Command Injection,

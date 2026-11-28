@@ -3,10 +3,15 @@
 Version: **v0.0**. This is the current implementation guide. The local `plan/`
 directory contains working notes and is intentionally excluded from GitHub.
 
-Current runtime addendum: Burp supports XSS, SSTI, Authentication Logic and
-Horizontal IDOR; the latter two use separate RAG/active routes and their own
-FAISS corpora. `POST /api/v1/analyze` remains the injection/passive route and
-may include optional `analysis_scope` and `technologies`.
+Current runtime addendum: Burp supports XSS, SSTI, Authentication Logic,
+Horizontal IDOR and the five passive families (SQL injection, NoSQL injection,
+MFA, password reset, vertical access control). Authentication Logic and
+Horizontal IDOR use separate RAG/active routes and their own FAISS corpora; each
+passive family runs on `POST /api/v1/family/{family}/analyze`, and MFA plus
+vertical access control also accept a labelled 2-10 capture sequence on
+`POST /api/v1/sequence/analyze`. `POST /api/v1/analyze` remains the
+injection/passive route and may include optional `analysis_scope` and
+`technologies`.
 
 Documentation convention: `docs/` contains shared architecture/contracts, operational
 instructions and the consolidated current state for teammates and their AI agents.

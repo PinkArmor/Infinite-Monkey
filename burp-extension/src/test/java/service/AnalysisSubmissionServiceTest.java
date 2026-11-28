@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import ui.InfiniteMonkeyTab;
 import ui.JobAction;
+import ui.SequenceAnalysisDialog;
 
 class AnalysisSubmissionServiceTest {
   private static JButton findButton(Container parent, String title) {
@@ -632,5 +633,78 @@ class AnalysisSubmissionServiceTest {
     service.submit(List.of(pair));
     verify(logging).logToOutput(contains("0 queued, 1 rejected"));
     verify(extractor, never()).extractForTriage(any(HttpRequestResponse.class));
+  }
+
+  @Test
+  void selectedFamilyRunsOnlyItsDedicatedEndpoint() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(new FamilyCapability("authentication", "mfa", "supported_now")),
+            new BugBoundaryResult(
+                List.of(),
+                List.of(),
+                new BugBoundaryResult.Actions(
+                    new TriageActionState("disabled", "none", "", false, List.of()),
+                    new TriageActionState("enabled", "manual", "", true, List.of()))),
+            new TriageResponse.BackendCapabilities("rule", true));
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triage);
+    when(client.analyzeFamily(eq(transaction), anyString(), eq("mfa")))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    var actions = captureActions(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(id, JobAction.RUN_MFA);
+      verify(client, timeout(3000)).analyzeFamily(eq(transaction), eq(id), eq("mfa"));
+      verify(client, never()).analyze(any(), anyString());
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
+    }
+  }
+
+  @Test
+  void labelledSequenceRunsDedicatedAnalysisWithoutTriageOrReplay() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var low = pair(true);
+    var high = pair(true);
+    var lowTransaction = transaction(true);
+    var highTransaction = transaction(true);
+    when(extractor.extractForTriage(low)).thenReturn(Optional.of(lowTransaction));
+    when(extractor.extractForTriage(high)).thenReturn(Optional.of(highTransaction));
+    when(client.analyzeSequence(any(), anyString()))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submitSequence(
+          List.of(low, high),
+          new SequenceAnalysisDialog.Plan("vertical_access_control", List.of("low", "high")));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      var request = ArgumentCaptor.forClass(SequenceAnalysisRequest.class);
+      verify(client, timeout(3000)).analyzeSequence(request.capture(), eq(added.getValue().id()));
+      assertEquals("vertical_access_control", request.getValue().family());
+      assertEquals(
+          List.of("low", "high"),
+          request.getValue().items().stream().map(SequenceItem::role).toList());
+      verify(client, never()).triage(any(), anyString());
+      verify(client, never()).analyzeFamily(any(), anyString(), anyString());
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
+    }
   }
 }

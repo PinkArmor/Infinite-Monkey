@@ -19,6 +19,15 @@ required và schema Finding/Evidence không thay đổi.
 
 `POST /api/v1/analyze`, `Content-Type: application/json`, một transaction mỗi POST.
 
+Family analyzers dùng endpoint bổ sung
+`POST /api/v1/family/{family}/analyze` với cùng request/response schema. Endpoint này
+chạy đúng một family trong `sql_injection`, `nosql_injection`, `mfa`,
+`password_reset`, `vertical_access_control`; `/api/v1/analyze` giữ nguyên semantics.
+
+Phân tích chuỗi dùng `POST /api/v1/sequence/analyze` với `family` là `mfa` hoặc
+`vertical_access_control` và `items` gồm 2–10 phần tử. Mỗi phần tử chứa một
+`transaction` cùng `step` hoặc role `anonymous`/`low`/`high`.
+
 | Object | Field | Contract |
 |---|---|---|
 | root | request, response | Bắt buộc, không null |

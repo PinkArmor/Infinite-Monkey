@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import java.util.function.Predicate;
+import java.util.function.Function;
 import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import model.AnalysisJob;
@@ -67,7 +67,7 @@ public final class InfiniteMonkeyTab extends JPanel {
   private volatile BiConsumer<String, JobAction> jobActionListener = (id, action) -> {};
   private volatile BiConsumer<String, String> activeRunListener = (id, candidateId) -> {};
   private volatile BooleanSupplier confirmOverride;
-  private volatile Predicate<AnalysisJob> securityTestChooser =
+  private volatile Function<AnalysisJob, JobAction> securityTestChooser =
       job -> SecurityTestDialog.choose(this, job);
   private AnalysisJob selected;
   private MockStage mockStage = MockStage.PREVIEW;
@@ -266,7 +266,7 @@ public final class InfiniteMonkeyTab extends JPanel {
     confirmOverride = confirmation;
   }
 
-  void setSecurityTestChooser(Predicate<AnalysisJob> chooser) {
+  void setSecurityTestChooser(Function<AnalysisJob, JobAction> chooser) {
     securityTestChooser = chooser;
   }
 
@@ -425,7 +425,7 @@ public final class InfiniteMonkeyTab extends JPanel {
     if (job == null) {
       AnalysisJob preview = MockReportFactory.plannerSelectionJob();
       if (!SecurityTestDialog.isSecurityTestRunnable(preview)) return;
-      if (!securityTestChooser.test(preview)) return;
+      if (securityTestChooser.apply(preview) == null) return;
       String choice = SecurityTestDialog.consumeChoice();
       String family =
           choice == null ? "Security Test preview" : SecurityTestDialog.familyLabel(choice);
@@ -434,23 +434,11 @@ public final class InfiniteMonkeyTab extends JPanel {
       return;
     }
     if (!SecurityTestDialog.isSecurityTestRunnable(job)) return;
-    if (!securityTestChooser.test(job)) return;
+    JobAction action = securityTestChooser.apply(job);
+    SecurityTestDialog.consumeChoice();
+    if (action == null) return;
     if (selected == null || !selected.id().equals(job.id())) return;
-    String choice = SecurityTestDialog.consumeChoice();
-    if ("authorization_logic".equals(choice)) {
-      performJobAction(JobAction.RUN_AUTHORIZATION_LOGIC);
-      return;
-    }
-    if ("authentication_logic".equals(choice)) {
-      performJobAction(JobAction.RUN_AUTHENTICATION_LOGIC);
-      return;
-    }
-    if ("ssti".equals(choice)) {
-      performJobAction(JobAction.RUN_SSTI);
-      return;
-    }
-    performJobAction(
-        SecurityTestDialog.isXssSuggested(job) ? JobAction.RUN_XSS : JobAction.ANALYZE_XSS_ANYWAY);
+    performJobAction(action);
   }
 
   private void performJobAction(JobAction action) {

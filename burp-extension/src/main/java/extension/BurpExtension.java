@@ -44,7 +44,8 @@ public final class BurpExtension implements burp.api.montoya.BurpExtension {
             api.http()::sendRequest);
     Registration menuRegistration =
         api.userInterface()
-            .registerContextMenuItemsProvider(new InfiniteMonkeyContextMenu(submissions::submit));
+            .registerContextMenuItemsProvider(
+                new InfiniteMonkeyContextMenu(submissions::submit, submissions::submitSequence));
     api.extension()
         .registerUnloadingHandler(
             () -> {

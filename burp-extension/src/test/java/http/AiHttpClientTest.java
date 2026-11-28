@@ -13,6 +13,8 @@ import java.util.Map;
 import model.HttpRequestData;
 import model.HttpResponseData;
 import model.HttpTransaction;
+import model.SequenceAnalysisRequest;
+import model.SequenceItem;
 import org.junit.jupiter.api.Test;
 
 class AiHttpClientTest {
@@ -79,6 +81,74 @@ class AiHttpClientTest {
       assertTrue(captured.get().contains("\"status_code\":200"));
       assertTrue(captured.get().contains("\"body\":null"));
       assertFalse(captured.get().contains("statusCode"));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void familyAnalysisUsesTheSelectedFamilyEndpoint() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var capturedPath = new java.util.concurrent.atomic.AtomicReference<String>();
+    server.createContext(
+        "/api/v1/family/mfa/analyze",
+        exchange -> {
+          capturedPath.set(exchange.getRequestURI().getPath());
+          exchange.getRequestBody().readAllBytes();
+          byte[] response =
+              "{\"status\":\"success\",\"findings\":[]}".getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      assertTrue(client.analyzeFamily(transaction(), "job", "mfa").findings().isEmpty());
+      assertEquals("/api/v1/family/mfa/analyze", capturedPath.get());
+      assertThrows(
+          IllegalArgumentException.class,
+          () -> client.analyzeFamily(transaction(), "job", "unknown"));
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void sequenceAnalysisUsesDedicatedEndpointAndSerializesLabels() throws Exception {
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var capturedPath = new java.util.concurrent.atomic.AtomicReference<String>();
+    var capturedBody = new java.util.concurrent.atomic.AtomicReference<String>();
+    server.createContext(
+        "/api/v1/sequence/analyze",
+        exchange -> {
+          capturedPath.set(exchange.getRequestURI().getPath());
+          capturedBody.set(
+              new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+          byte[] response =
+              "{\"status\":\"success\",\"findings\":[]}".getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var items =
+          java.util.List.of(
+              new SequenceItem(transaction(), "low", null),
+              new SequenceItem(transaction(), "high", null));
+      assertTrue(
+          client
+              .analyzeSequence(new SequenceAnalysisRequest("vertical_access_control", items), "job")
+              .findings()
+              .isEmpty());
+      assertEquals("/api/v1/sequence/analyze", capturedPath.get());
+      assertTrue(capturedBody.get().contains("\"family\":\"vertical_access_control\""));
+      assertTrue(capturedBody.get().contains("\"role\":\"low\""));
+      assertThrows(
+          IllegalArgumentException.class,
+          () ->
+              client.analyzeSequence(
+                  new SequenceAnalysisRequest("mfa", java.util.List.of()), "job"));
     } finally {
       server.stop(0);
     }

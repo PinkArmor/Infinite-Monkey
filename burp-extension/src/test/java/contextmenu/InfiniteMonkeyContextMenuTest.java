@@ -79,14 +79,35 @@ class InfiniteMonkeyContextMenuTest {
   }
 
   @Test
-  void multiSelectionAndUnrelatedContextsHaveNoAction() {
+  void proxyHistoryMultiSelectionOffersSequenceAnalysis() throws Exception {
     var pair = mock(HttpRequestResponse.class);
+    when(pair.request()).thenReturn(mock(HttpRequest.class));
     var event = mock(ContextMenuEvent.class);
     when(event.toolType()).thenReturn(ToolType.PROXY);
     when(event.invocationType()).thenReturn(InvocationType.PROXY_HISTORY);
     when(event.selectedRequestResponses()).thenReturn(List.of(pair, pair));
-    var menu = new InfiniteMonkeyContextMenu(ignored -> fail());
-    assertTrue(menu.provideMenuItems(event).isEmpty());
+    List<List<HttpRequestResponse>> sequences = new ArrayList<>();
+    var menu = new InfiniteMonkeyContextMenu(ignored -> fail(), sequences::add);
+    SwingUtilities.invokeAndWait(
+        () -> {
+          var items = menu.provideMenuItems(event);
+          assertEquals(1, items.size());
+          JMenuItem item = (JMenuItem) items.getFirst();
+          assertEquals("Analyze selected sequence with Infinite Monkey...", item.getText());
+          item.doClick();
+        });
+    assertEquals(List.of(List.of(pair, pair)), sequences);
+  }
+
+  @Test
+  void unrelatedContextsHaveNoAction() {
+    var pair = mock(HttpRequestResponse.class);
+    when(pair.request()).thenReturn(mock(HttpRequest.class));
+    var event = mock(ContextMenuEvent.class);
+    when(event.toolType()).thenReturn(ToolType.REPEATER);
+    when(event.invocationType()).thenReturn(InvocationType.PROXY_HISTORY);
+    when(event.selectedRequestResponses()).thenReturn(List.of(pair, pair));
+    var menu = new InfiniteMonkeyContextMenu(ignored -> fail(), ignored -> fail());
     when(event.toolType()).thenReturn(ToolType.REPEATER);
     assertTrue(menu.provideMenuItems(event).isEmpty());
     when(event.toolType()).thenReturn(ToolType.PROXY);

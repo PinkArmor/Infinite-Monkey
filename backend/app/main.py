@@ -12,6 +12,8 @@ from app.api.authentication import router as authentication_router
 from app.api.authentication_active import router as authentication_active_router
 from app.api.authorization import router as authorization_router
 from app.api.authorization_active import router as authorization_active_router
+from app.api.family import router as family_router
+from app.api.sequence import router as sequence_router
 from app.api.ssti_active import router as ssti_active_router
 from app.api.triage import router as triage_router
 from app.api.xss_active import router as xss_active_router
@@ -31,7 +33,10 @@ from app.infrastructure.analyzers.llm_context_analyzer import (
     max_calls_from_env,
 )
 from app.infrastructure.analyzers.mock_analyzer import MockAnalyzer
-from app.infrastructure.analyzers.registry import build_family_suite
+from app.infrastructure.analyzers.registry import (
+    build_family_analyzers,
+    build_family_suite,
+)
 from app.infrastructure.analyzers.rule_analyzer import RuleAnalyzer
 from app.infrastructure.llm.family_review import family_review
 from app.infrastructure.llm.ollama_client import OllamaClient
@@ -55,6 +60,7 @@ from app.services.authorization_active_service import AuthorizationActiveService
 from app.services.bug_boundary_service import BugBoundaryService
 from app.services.error_codes import error_code
 from app.services.http_normalizer import HttpNormalizer
+from app.services.sequence_analysis_service import SequenceAnalysisService
 from app.services.ssti_active_service import SstiActiveError, SstiActiveService
 from app.services.xss_active_service import XssActiveError, XssActiveService
 from app.services.xss_analysis_input_builder import XssAnalysisInputBuilder
@@ -83,6 +89,10 @@ def completion_stage(request: Request) -> str:
         return "authentication_active_complete"
     if request.url.path.startswith("/api/v1/authentication/"):
         return "authentication_retrieve_complete"
+    if request.url.path.startswith("/api/v1/family/"):
+        return "family_analysis_complete"
+    if request.url.path == "/api/v1/sequence/analyze":
+        return "sequence_analysis_complete"
     return "analysis_complete"
 
 
@@ -149,7 +159,18 @@ def create_app(
     else:
         configured_mode = "unknown"
     application.state.analysis_service = AnalysisService(analyzer)
+    family_llm, family_retriever = (
+        family_review() if configured_mode == "family" else (None, None)
+    )
+    application.state.family_analysis_services = {
+        name: AnalysisService(family_analyzer)
+        for name, family_analyzer in build_family_analyzers(
+            llm_client=family_llm,
+            retriever=family_retriever,
+        ).items()
+    }
     application.state.triage_service = BugBoundaryService()
+    application.state.sequence_analysis_service = SequenceAnalysisService()
 
     def llm_factory():
         return OllamaClient(OllamaConfig.from_env(), response_schema=None)
@@ -191,6 +212,8 @@ def create_app(
     )
     application.state.analyzer_mode = configured_mode
     application.include_router(router)
+    application.include_router(family_router)
+    application.include_router(sequence_router)
     application.include_router(triage_router)
     application.include_router(xss_active_router)
     application.include_router(xss_bypass_router)
@@ -218,6 +241,8 @@ def create_app(
     async def analysis_trace(request: Request, call_next):
         if (
             request.url.path not in {"/api/v1/analyze", "/api/v1/triage"}
+            and not request.url.path.startswith("/api/v1/family/")
+            and request.url.path != "/api/v1/sequence/analyze"
             and not request.url.path.startswith("/api/v1/xss/active")
             and not request.url.path.startswith("/api/v1/xss/browser-verifications")
             and not request.url.path.startswith("/api/v1/xss/bypass-runs")

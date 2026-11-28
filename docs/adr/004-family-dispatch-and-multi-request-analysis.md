@@ -40,19 +40,17 @@ Three limits of the current runtime remain:
    take longer on local Qwen. Calls happen only for relevant transactions
    (`is_relevant`), but several families may still call the model in sequence.
 
-## Proposed decision
+## Decision
 
-1. **Optional family selector on `/api/v1/analyze`.** Add a query parameter
-   `?family=<registry key>`. Without it the configured analyzer runs exactly as
-   today, so the frozen body, response and Java DTOs are unchanged. With it the
-   backend runs `RuleAnalyzer` plus that one `FamilyAnalyzer` from the registry,
-   whatever `ANALYZER_MODE` says. Unknown keys return 422
-   `INVALID_HTTP_TRANSACTION`-style errors with a new code `UNKNOWN_FAMILY`.
+1. **Dedicated family endpoint.** `POST /api/v1/family/{family}/analyze` accepts the
+   frozen `HttpTransaction` body and returns the existing `AnalyzeResponse`. It runs
+   exactly one registered family. Unknown path keys return the standard validation
+   error without invoking an analyzer. `/api/v1/analyze` remains unchanged.
 2. **Catalog and dialog.** Families implemented in the registry move from
    `planned` to `supported_now` with a new action `run_family_analysis`. The Java
-   dialog enables any `supported_now` family and sends `?family=`; XSS keeps its
+   dialog enables any `supported_now` family and calls its dedicated endpoint; XSS keeps its
    own action and active/bypass flow.
-3. **Sequence analysis as a separate endpoint.** `POST /api/v1/analyze/sequence`
+3. **Sequence analysis as a separate endpoint.** `POST /api/v1/sequence/analyze`
    takes an ordered list of `HttpTransaction` plus a label per item (`role`:
    `low`/`high`/`anonymous`, or `step`: integer). A new port
    `SequenceAnalyzer.analyze(items) -> list[Finding]` is implemented first for
@@ -67,15 +65,15 @@ Three limits of the current runtime remain:
 
 ## Consequences
 
-- No change to the `/api/v1/analyze` body, Finding schema or existing Java DTOs;
-  the query parameter and the sequence endpoint are additions that need OpenAPI
-  snapshot, Java client and test updates in one change.
+- No change to the `/api/v1/analyze` body or Finding schema; the family and
+  sequence endpoints and their Java DTOs are additive.
 - XSS behaviour and `ANALYZER_MODE` semantics stay as they are.
 - Multi-request findings are reported with the same Finding model; evidence
   locations get an item prefix (`item[1].response.status_code`).
 
 ## Status
 
-Proposed — needs team agreement before implementation (changes the API surface
-and the Java dialog). Until then the families run through
-`ANALYZER_MODE=family` and `python -m app.evaluation`.
+Accepted and partially implemented on 2026-11-04. Per-family backend dispatch and
+Burp selection are implemented. Backend sequence analysis supports MFA pre-auth
+session bypass and low/high-role admin comparison; Burp Proxy History supports
+multi-select ordering and role tagging. Additional workflow checks remain future work.

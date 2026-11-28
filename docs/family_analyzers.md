@@ -127,8 +127,8 @@ khi kết hợp LLM trên capture độc lập. Score cosine/RRF không phải c
 
 `SequenceAnalysisService` thuộc phạm vi MFA và Vertical Access Control đã hỗ trợ hai
 trường hợp: session cấp sau bước mật khẩu truy cập trang bảo vệ trước MFA, và so sánh
-response cùng admin endpoint giữa role `low`/`high`. REST endpoint và Burp multi-select
-thuộc phần tích hợp chung nên không nằm trong nhánh riêng của Tài.
+response cùng admin endpoint giữa role `low`/`high`. Nhánh tích hợp chung cung cấp REST
+endpoint `/api/v1/sequence/analyze` và Burp multi-select cho hai luồng này.
 
 MFA sequence chỉ ghép các transaction cùng origin (scheme/host/port), cookie không
 rỗng và khớp cả tên lẫn giá trị. Nếu có POST tới bước MFA nằm giữa hai item thì service

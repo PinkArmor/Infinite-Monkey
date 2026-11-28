@@ -22,38 +22,19 @@ final class SecurityTestDialog {
 
   private static String lastChoice;
 
-  static boolean choose(Component parent, AnalysisJob job) {
-    if (!isSecurityTestRunnable(job)) return false;
+  static JobAction choose(Component parent, AnalysisJob job) {
+    if (!isSecurityTestRunnable(job)) return null;
     JOptionPane pane = createOptionPane(job);
     var dialog = pane.createDialog(parent, "Choose a Security Test");
     dialog.setVisible(true);
     dialog.dispose();
     JPanel panel = (JPanel) pane.getMessage();
-    JRadioButton xss = (JRadioButton) panel.getClientProperty("xssOption");
-    JRadioButton ssti = (JRadioButton) panel.getClientProperty("sstiOption");
-    JRadioButton auth = (JRadioButton) panel.getClientProperty("authOption");
-    JRadioButton idor = (JRadioButton) panel.getClientProperty("idorOption");
-    boolean accepted = pane.getValue() == pane.getOptions()[1];
-    if (!accepted) return false;
-    if (idor != null && idor.isEnabled() && idor.isSelected()) {
-      lastChoice = "authorization_logic";
-      return true;
-    }
-    if (auth != null && auth.isEnabled() && auth.isSelected()) {
-      lastChoice = "authentication_logic";
-      return true;
-    }
-    if (ssti != null && ssti.isEnabled() && ssti.isSelected()) {
-      lastChoice = "ssti";
-      return true;
-    }
-    if (xss != null && xss.isEnabled() && xss.isSelected()) {
-      lastChoice = "xss";
-      return true;
-    }
-    return false;
+    if (pane.getValue() != pane.getOptions()[1]) return null;
+    lastChoice = (String) panel.getClientProperty("selectedFamily");
+    return (JobAction) panel.getClientProperty("selectedAction");
   }
 
+  /** Family key behind the last accepted choice; used for the planner preview label. */
   static String consumeChoice() {
     String value = lastChoice;
     lastChoice = null;
@@ -62,23 +43,19 @@ final class SecurityTestDialog {
 
   static JOptionPane createOptionPane(AnalysisJob job) {
     JPanel panel = createPanel(job);
-    JRadioButton xss = (JRadioButton) panel.getClientProperty("xssOption");
-    JRadioButton ssti = (JRadioButton) panel.getClientProperty("sstiOption");
-    JRadioButton auth = (JRadioButton) panel.getClientProperty("authOption");
-    JRadioButton idor = (JRadioButton) panel.getClientProperty("idorOption");
     var run = new JButton("Run Selected Test");
-    Runnable refresh =
-        () ->
-            run.setEnabled(
-                (xss != null && xss.isEnabled() && xss.isSelected())
-                    || (ssti != null && ssti.isEnabled() && ssti.isSelected())
-                    || (auth != null && auth.isEnabled() && auth.isSelected())
-                    || (idor != null && idor.isEnabled() && idor.isSelected()));
-    refresh.run();
-    if (xss != null) xss.addActionListener(ignored -> refresh.run());
-    if (ssti != null) ssti.addActionListener(ignored -> refresh.run());
-    if (auth != null) auth.addActionListener(ignored -> refresh.run());
-    if (idor != null) idor.addActionListener(ignored -> refresh.run());
+    run.setEnabled(panel.getClientProperty("selectedAction") != null);
+    for (Component component : allComponents(panel)) {
+      if (component instanceof JRadioButton option)
+        option.addActionListener(
+            ignored -> {
+              if (option.isSelected()) {
+                panel.putClientProperty("selectedAction", option.getClientProperty("jobAction"));
+                panel.putClientProperty("selectedFamily", option.getClientProperty("jobFamily"));
+              }
+              run.setEnabled(panel.getClientProperty("selectedAction") != null);
+            });
+    }
     Object[] options = {"Cancel", run};
     var pane =
         new JOptionPane(
@@ -120,18 +97,11 @@ final class SecurityTestDialog {
         if (!domain.equals(family.domain())) continue;
         found = true;
         boolean xssFamily = family.family().equals("xss");
-        boolean sstiFamily = family.family().equals("ssti");
-        boolean authFamily = family.family().equals("authentication_logic");
-        boolean idorFamily = family.family().equals("authorization_logic");
-        boolean runnable =
-            (xssFamily && isXssRunnable(job))
-                || (sstiFamily && isSstiRunnable(job))
-                || (authFamily && isAuthenticationLogicRunnable(job))
-                || (idorFamily && isAuthorizationLogicRunnable(job));
+        boolean runnable = isRunnable(job, family);
         boolean suggested =
             runnable
                 && (family.family().equals(suggestedFamily)
-                    || (suggestedFamily == null && xssFamily && isXssSuggested(job)));
+                    || (suggestedFamily == null && xssFamily && xssSuggested));
         String title =
             familyLabel(family.family())
                 + "  ["
@@ -142,10 +112,26 @@ final class SecurityTestDialog {
         option.setEnabled(runnable);
         option.setSelected(suggested);
         option.putClientProperty("html.disable", true);
+        JobAction action = actionFor(family.family(), xssSuggested);
+        option.putClientProperty("jobAction", action);
+        option.putClientProperty("jobFamily", family.family());
+        option.addActionListener(
+            ignored -> {
+              if (option.isSelected()) {
+                panel.putClientProperty("selectedAction", action);
+                panel.putClientProperty("selectedFamily", family.family());
+              }
+            });
+        if (option.isSelected()) {
+          panel.putClientProperty("selectedAction", action);
+          panel.putClientProperty("selectedFamily", family.family());
+        }
         if (xssFamily) panel.putClientProperty("xssOption", option);
-        if (sstiFamily) panel.putClientProperty("sstiOption", option);
-        if (authFamily) panel.putClientProperty("authOption", option);
-        if (idorFamily) panel.putClientProperty("idorOption", option);
+        if (family.family().equals("ssti")) panel.putClientProperty("sstiOption", option);
+        if (family.family().equals("authentication_logic"))
+          panel.putClientProperty("authOption", option);
+        if (family.family().equals("authorization_logic"))
+          panel.putClientProperty("idorOption", option);
         if (runnable) group.add(option);
         section.add(option);
       }
@@ -167,7 +153,7 @@ final class SecurityTestDialog {
                             ? "SSTI is suggested. Review hints do not confirm a vulnerability."
                             : xssSuggested
                                 ? "XSS is suggested by Security Test Planner. Review hints do not confirm a vulnerability."
-                                : "This test is not strongly suggested. Running it may produce low-confidence or no results.";
+                                : "Choose one analyzer. Review hints do not confirm a vulnerability.";
     panel.add(new JLabel(message), BorderLayout.SOUTH);
     return panel;
   }
@@ -217,10 +203,10 @@ final class SecurityTestDialog {
   }
 
   static boolean isSecurityTestRunnable(AnalysisJob job) {
-    return isXssRunnable(job)
-        || isSstiRunnable(job)
-        || isAuthenticationLogicRunnable(job)
-        || isAuthorizationLogicRunnable(job);
+    if (job == null || job.transaction() == null || job.transaction().response() == null)
+      return false;
+    if (job.triage() == null) return isXssRunnable(job);
+    return job.triage().familyCatalog().stream().anyMatch(family -> isRunnable(job, family));
   }
 
   static boolean isXssRunnable(AnalysisJob job) {
@@ -230,6 +216,48 @@ final class SecurityTestDialog {
     return job.triage().backendCapabilities().xssAnalysisSupported()
         && job.triage().familyCatalog().stream()
             .anyMatch(f -> f.family().equals("xss") && f.supportStatus().equals("supported_now"));
+  }
+
+  /** A family is runnable when the backend reports it ready and its own precondition holds. */
+  private static boolean isRunnable(AnalysisJob job, FamilyCapability family) {
+    if (job == null
+        || job.transaction() == null
+        || job.transaction().response() == null
+        || !"supported_now".equals(family.supportStatus())
+        || actionFor(family.family(), false) == null) return false;
+    return switch (family.family()) {
+      case "xss" -> isXssRunnable(job);
+      case "ssti" -> isSstiRunnable(job);
+      case "authentication_logic" -> isAuthenticationLogicRunnable(job);
+      case "authorization_logic" -> isAuthorizationLogicRunnable(job);
+      default -> true; // The passive family analyzers need only a captured response.
+    };
+  }
+
+  private static JobAction actionFor(String family, boolean xssSuggested) {
+    return switch (family) {
+      case "xss" -> xssSuggested ? JobAction.RUN_XSS : JobAction.ANALYZE_XSS_ANYWAY;
+      case "ssti" -> JobAction.RUN_SSTI;
+      case "authentication_logic" -> JobAction.RUN_AUTHENTICATION_LOGIC;
+      case "authorization_logic" -> JobAction.RUN_AUTHORIZATION_LOGIC;
+      case "sql_injection" -> JobAction.RUN_SQL_INJECTION;
+      case "nosql_injection" -> JobAction.RUN_NOSQL_INJECTION;
+      case "mfa" -> JobAction.RUN_MFA;
+      case "password_reset" -> JobAction.RUN_PASSWORD_RESET;
+      case "vertical_access_control" -> JobAction.RUN_VERTICAL_ACCESS_CONTROL;
+      default -> null;
+    };
+  }
+
+  private static List<Component> allComponents(Component root) {
+    var result = new java.util.ArrayList<Component>();
+    if (root instanceof java.awt.Container container) {
+      for (Component child : container.getComponents()) {
+        result.add(child);
+        result.addAll(allComponents(child));
+      }
+    }
+    return result;
   }
 
   private static String domainLabel(String domain) {
@@ -244,12 +272,17 @@ final class SecurityTestDialog {
   static String familyLabel(String family) {
     return switch (family) {
       case "xss" -> "XSS";
-      case "sqli" -> "SQL Injection";
+      case "sqli", "sql_injection" -> "SQL Injection";
+      case "nosql_injection" -> "NoSQL Injection";
+      case "mfa" -> "MFA / 2FA";
+      case "password_reset" -> "Password Reset";
+      case "vertical_access_control" -> "Vertical Access Control";
       case "os_command_injection" -> "OS Command Injection";
       case "ssti" -> "SSTI";
       case "ssrf" -> "SSRF";
       case "authentication_logic" -> "Authentication Logic Review";
       case "authorization_logic" -> "Horizontal IDOR Review";
+      case "login_flow" -> "Login flow review";
       case "object_access" -> "Object access review";
       default -> family.replace('_', ' ');
     };

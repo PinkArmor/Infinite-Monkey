@@ -41,10 +41,11 @@ class BoundaryActions(BaseModel):
 
 
 class BackendCapabilities(BaseModel):
-    analyzer_mode: Literal["rule", "mock", "llm", "llm_context", "unknown"]
+    analyzer_mode: Literal["rule", "mock", "llm", "llm_context", "family", "unknown"]
     xss_analysis_supported: bool = True
     authentication_analysis_supported: bool = True
     authorization_analysis_supported: bool = True
+    family_analysis_supported: bool = True
 
 
 class FamilyCapability(BaseModel):

@@ -27,6 +27,7 @@ import model.AuthorizationActiveRun;
 import model.AuthorizationAnalysisResult;
 import model.BrowserVerificationResponse;
 import model.HttpTransaction;
+import model.SequenceAnalysisRequest;
 import model.TriageResponse;
 import model.XssActivePlan;
 import model.XssActiveRun;
@@ -50,6 +51,7 @@ public final class AiHttpClient implements AutoCloseable {
   private final URI authorizationAnalyzeEndpoint;
   private final URI authorizationActivePlanEndpoint;
   private final URI authorizationActiveRunsEndpoint;
+  private final URI sequenceEndpoint;
   private final Duration timeout;
   private final Gson gson = new GsonBuilder().serializeNulls().create();
 
@@ -69,6 +71,7 @@ public final class AiHttpClient implements AutoCloseable {
     authorizationActivePlanEndpoint = endpoint.resolve("authorization/active/plan");
     authorizationActiveRunsEndpoint = endpoint.resolve("authorization/active/runs");
     bypassRunsEndpoint = endpoint.resolve("xss/bypass-runs");
+    sequenceEndpoint = endpoint.resolve("sequence/analyze");
     timeout = config.requestTimeout();
     client =
         HttpClient.newBuilder()
@@ -96,13 +99,39 @@ public final class AiHttpClient implements AutoCloseable {
 
   public AnalysisResponse analyze(HttpTransaction transaction, String jobId)
       throws IOException, InterruptedException {
+    return analyzeAt(endpoint, transaction, jobId);
+  }
+
+  public AnalysisResponse analyzeFamily(HttpTransaction transaction, String jobId, String family)
+      throws IOException, InterruptedException {
+    if (!Set.of(
+            "sql_injection", "nosql_injection", "mfa", "password_reset", "vertical_access_control")
+        .contains(family)) throw new IllegalArgumentException("Unknown analyzer family");
+    return analyzeAt(endpoint.resolve("family/" + family + "/analyze"), transaction, jobId);
+  }
+
+  private AnalysisResponse analyzeAt(URI target, HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
+    return analyzePayloadAt(target, transaction, jobId);
+  }
+
+  public AnalysisResponse analyzeSequence(SequenceAnalysisRequest request, String jobId)
+      throws IOException, InterruptedException {
+    if (request == null
+        || !Set.of("mfa", "vertical_access_control").contains(request.family())
+        || request.items() == null
+        || request.items().size() < 2
+        || request.items().size() > 10) throw new IllegalArgumentException("Invalid sequence");
+    return analyzePayloadAt(sequenceEndpoint, request, jobId);
+  }
+
+  private AnalysisResponse analyzePayloadAt(URI target, Object payload, String jobId)
+      throws IOException, InterruptedException {
     HttpRequest.Builder builder =
-        HttpRequest.newBuilder(endpoint)
-            .timeout(timeout)
-            .header("Content-Type", "application/json");
+        HttpRequest.newBuilder(target).timeout(timeout).header("Content-Type", "application/json");
     if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
     HttpRequest request =
-        builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(transaction))).build();
+        builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(payload))).build();
     HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
     if (response.statusCode() != 200) {
       throw backendError(response.body());
@@ -450,7 +479,7 @@ public final class AiHttpClient implements AutoCloseable {
         throw new IllegalArgumentException();
       JsonObject capabilities = root.getAsJsonObject("backend_capabilities");
       if (capabilities == null
-          || !Set.of("rule", "mock", "llm", "llm_context", "unknown")
+          || !Set.of("rule", "mock", "llm", "llm_context", "family", "unknown")
               .contains(requiredString(capabilities, "analyzer_mode")))
         throw new IllegalArgumentException();
       JsonElement supported = capabilities.get("xss_analysis_supported");

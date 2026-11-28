@@ -13,6 +13,7 @@ from app.infrastructure.analyzers.injection.features import (
 )
 
 NOSQLI_ERROR_BASED = "NoSQL Injection (error-based indicator)"
+NOSQLI_SERVER_ERROR = "Possible NoSQL Injection (server error after operator payload)"
 NOSQLI_AUTH_BYPASS = "NoSQL Injection (possible authentication bypass)"
 NOSQLI_OPERATOR_ACCEPTED = "NoSQL operator accepted (unverified)"
 NOSQL_ERROR_DISCLOSURE = "NoSQL database error disclosure"
@@ -46,6 +47,7 @@ class NoSqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
     allowed_cwes = {"CWE-943", "CWE-209"}
     weaknesses = {
         NOSQLI_ERROR_BASED,
+        NOSQLI_SERVER_ERROR,
         NOSQLI_AUTH_BYPASS,
         NOSQLI_OPERATOR_ACCEPTED,
         NOSQL_ERROR_DISCLOSURE,
@@ -91,6 +93,31 @@ class NoSqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
                     recommendation=RECOMMENDATION,
                 )
             ]
+        if injected and features.status_code >= 500:
+            # Same shape as the SQL family's 5xx rule: the payload reached the
+            # query layer, but the response carries no driver signature to name.
+            return [
+                Finding(
+                    weakness=NOSQLI_SERVER_ERROR,
+                    cwe="CWE-943",
+                    severity=Severity.MEDIUM,
+                    confidence=0.4,
+                    evidence=marker_evidence(injected, "Injected input")
+                    + [
+                        Evidence(
+                            location="response.status_code",
+                            description=f"status {features.status_code}",
+                        )
+                    ],
+                    explanation=(
+                        "A query operator or JavaScript payload was followed by a "
+                        "server error without a recognisable database signature. "
+                        "Compare with the same request carrying a literal value to "
+                        "see whether the payload causes the failure."
+                    ),
+                    recommendation=RECOMMENDATION,
+                )
+            ]
         if operators and features.auth_endpoint and features.auth_success:
             return [
                 Finding(
@@ -113,8 +140,11 @@ class NoSqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
                 )
             ]
         accepted = 200 <= features.status_code < 300
+        # An operator and a JavaScript payload in the same request are two
+        # separate observations; reporting only the first hid the other one.
+        findings: list[Finding] = []
         if operators and accepted:
-            return [
+            findings.append(
                 Finding(
                     weakness=NOSQLI_OPERATOR_ACCEPTED,
                     cwe="CWE-943",
@@ -128,9 +158,9 @@ class NoSqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
                     ),
                     recommendation=RECOMMENDATION,
                 )
-            ]
+            )
         if scripts and accepted:
-            return [
+            findings.append(
                 Finding(
                     weakness=NOSQLI_JS_ACCEPTED,
                     cwe="CWE-943",
@@ -145,7 +175,9 @@ class NoSqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
                     ),
                     recommendation=RECOMMENDATION,
                 )
-            ]
+            )
+        if findings:
+            return findings
         if errors:
             return [
                 Finding(

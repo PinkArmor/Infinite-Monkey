@@ -1,0 +1,85 @@
+{
+  "id": "SQLI-L017",
+  "family": "sql_injection",
+  "label": "benign",
+  "reference": "https://portswigger.net/web-security/sql-injection/blind/lab-conditional-responses",
+  "description": "Điều kiện boolean đúng trong cookie TrackingId giữ lại thông điệp Welcome back; oracle chỉ lộ khi so hai response.",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "https://0a0000e804cba0dd81d8757000d300e6.web-security-academy.net/",
+      "headers": {
+        "Host": "0a0000e804cba0dd81d8757000d300e6.web-security-academy.net",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+        "Accept-Encoding": "identity",
+        "Accept": "text/html,application/xhtml+xml",
+        "Connection": "keep-alive",
+        "Cookie": "TrackingId=itmCA7XCoR0GZFxd' AND ('1'='1)--"
+      },
+      "header_entries": [
+        {
+          "name": "Host",
+          "value": "0a0000e804cba0dd81d8757000d300e6.web-security-academy.net"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+        },
+        {
+          "name": "Accept-Encoding",
+          "value": "identity"
+        },
+        {
+          "name": "Accept",
+          "value": "text/html,application/xhtml+xml"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Cookie",
+          "value": "TrackingId=itmCA7XCoR0GZFxd' AND ('1'='1)--"
+        }
+      ],
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Set-Cookie": "session=0REDACTED0REDACTED0REDACTED0REDA; Secure; HttpOnly; SameSite=None",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Connection": "close"
+      },
+      "header_entries": [
+        {
+          "name": "Content-Type",
+          "value": "text/html; charset=utf-8"
+        },
+        {
+          "name": "Set-Cookie",
+          "value": "session=0REDACTED0REDACTED0REDACTED0REDA; Secure; HttpOnly; SameSite=None"
+        },
+        {
+          "name": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "name": "Connection",
+          "value": "close"
+        }
+      ],
+      "body": "<!DOCTYPE html>\n<html>\n<!--LAB_HEAD_START-->\n    <head>\n        <link href=/resources/labheader/css/academyLabHeader.css rel=stylesheet>\n        <link href=/resources/css/labsEcommerce.css rel=stylesheet>\n        <title>Blind SQL injection with conditional responses</title>\n    </head>\n<!--LAB_HEAD_END-->\n    <body>\n        <script src=\"/resources/labheader/js/labHeader.js\"></script>\n        <!--LAB_HEADER_START-->\n        <div id=\"academyLabHeader\">\n            <section class='academyLabBanner'>\n                <div class=container>\n                    <div class=logo></div>\n                        <div class=title-container>\n                            <h2>Blind SQL injection with conditional responses</h2>\n                            <a class=link-back href='https://portswigger.net/web-security/sql-injection/blind/lab-conditional-responses'>\n                                Back&nbsp;to&nbsp;lab&nbsp;description&nbsp;\n                                <svg version=1.1 id=Layer_1 xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' x=0px y=0px viewBox='0 0 28 30' enable-background='new 0 0 28 30' xml:space=preserve title=back-arrow>\n                                    <g>\n                                        <polygon points='1.4,0 0,1.2 12.6,15 0,28.8 1.4,30 15.1,15'></polygon>\n                                        <polygon points='14.3,0 12.9,1.2 25.6,15 12.9,28.8 14.3,30 28,15'></polygon>\n                                    </g>\n                                </svg>\n                            </a>\n                        </div>\n                        <div class='widgetcontainer-lab-status is-notsolved'>\n                            <span>LAB</span>\n                            <p>Not solved</p>\n                            <span class=lab-status-icon></span>\n                        </div>\n                    </div>\n                </div>\n            </section>\n        </div>\n        <!--LAB_HEADER_END-->\n        <div theme=\"ecommerce\">\n            <section class=\"maincontainer\">\n                <div class=\"container\">\n                    <header class=\"navigation-header\">\n                        <section class=\"top-links\">\n                            <a href=/>Home</a><p>|</p>\n                            <a href=\"/my-account\">My account</a><p>|</p>\n                        </section>\n                    </header>\n                    <header class=\"notification-header\">\n                    </header>\n                    <section class=\"ecoms-pageheader\">\n                        <img src=\"/resources/images/shop.svg\">\n                    </section>\n                    <section class=\"search-filters\">\n                        <label>Refine your search:</label>\n                        <a class=\"filter-category selected\" href=\"/\">All</a>\n                        <a class=\"filter-category\" href=\"/filter?category=Accessories\">Accessories</a>\n                        <a class=\"filter-category\" href=\"/filter?category=Clothing%2c+shoes+and+accessories\">Clothing, shoes and accessories</a>\n                        <a class=\"filter-category\" href=\"/filter?category=Corporate+gifts\">Corporate gifts</a>\n                        <a class=\"filter-category\" href=\"/filter?category=Lifestyle\">Lifestyle</a>\n                        <a class=\"filter-category\" href=\"/filter?category=Pets\">Pets</a>\n                    </section>\n                    <section class=\"container-list-tiles\">\n                        <div>\n                            <img src=\"/image/productcatalog/products/30.jpg\">\n                            <h3>Giant Pillow Thing</h3>\n                            <img src=\"/resources/images/rating1.png\">\n                            $18.88\n                            <a class=\"button\" href=\"/product?productId=4\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/45.jpg\">\n                            <h3>ZZZZZZ Bed - Your New Home Office</h3>\n                            <img src=\"/resources/images/rating5.png\">\n                            $37.35\n                            <a class=\"button\" href=\"/product?productId=9\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/38.jpg\">\n                            <h3>Six Pack Beer Belt</h3>\n                            <img src=\"/resources/images/rating1.png\">\n                            $88.65\n                            <a class=\"button\" href=\"/product?productId=14\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/5.jpg\">\n                            <h3>Cheshire Cat Grin</h3>\n                            <img src=\"/resources/images/rating5.png\">\n                            $8.60\n                            <a class=\"button\" href=\"/product?productId=19\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/12.jpg\">\n                            <h3>Hologram Stand In</h3>\n                            <img src=\"/resources/images/rating4.png\">\n                            $33.54\n                            <a class=\"button\" href=\"/product?productId=3\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/27.jpg\">\n                            <h3>The Trolley-ON</h3>\n                            <img src=\"/resources/images/rating4.png\">\n                            $17.32\n                            <a class=\"button\" href=\"/product?productId=8\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/43.jpg\">\n                            <h3>First Impression Costumes</h3>\n                            <img src=\"/resources/images/rating1.png\">\n                            $75.85\n                            <a class=\"button\" href=\"/product?productId=13\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/24.jpg\">\n                            <h3>The Alternative Christmas Tree</h3>\n                            <img src=\"/resources/images/rating2.png\">\n                            $88.26\n                            <a class=\"button\" href=\"/product?productId=18\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/58.jpg\">\n                            <h3>There is No &apos;I&apos; in Team</h3>\n                            <img src=\"/resources/images/rating1.png\">\n                            $19.58\n                            <a class=\"button\" href=\"/product?productId=1\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/8.jpg\">\n                            <h3>Folding Gadgets</h3>\n                            <img src=\"/resources/images/rating5.png\">\n                            $33.25\n                            <a class=\"button\" href=\"/product?productId=6\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/37.jpg\">\n                            <h3>The Giant Enter Key</h3>\n                            <img src=\"/resources/images/rating5.png\">\n                            $83.29\n                            <a class=\"button\" href=\"/product?productId=11\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/6.jpg\">\n                            <h3>Com-Tool</h3>\n                            <img src=\"/resources/images/rating5.png\">\n                            $54.92\n                            <a class=\"button\" href=\"/product?productId=16\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/14.jpg\">\n                            <h3>Mood Enhancer</h3>\n                            <img src=\"/resources/images/rating4.png\">\n                            $69.91\n                            <a class=\"button\" href=\"/product?productId=2\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/71.jpg\">\n                            <h3>There&apos;s No Place Like Gnome</h3>\n                            <img src=\"/resources/images/rating2.png\">\n                            $25.00\n                            <a class=\"button\" href=\"/product?productId=7\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/26.jpg\">\n                            <h3>The Splash</h3>\n                            <img src=\"/resources/images/rating5.png\">\n                            $28.00\n                            <a class=\"button\" href=\"/product?productId=12\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/67.jpg\">\n                            <h3>Your Virtual Journey Starts Here</h3>\n                            <img src=\"/resources/images/rating3.png\">\n                            $11.27\n                            <a class=\"button\" href=\"/product?productId=17\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/15.jpg\">\n                            <h3>Pet Experience Days</h3>\n                            <img src=\"/resources/images/rating3.png\">\n                            $15.79\n                            <a class=\"button\" href=\"/product?productId=5\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/22.jpg\">\n                            <h3>Babbage Web Spray</h3>\n                            <img src=\"/resources/images/rating1.png\">\n                            $14.18\n                            <a class=\"button\" href=\"/product?productId=10\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/42.jpg\">\n                            <h3>Pest Control Umbrella</h3>\n                            <img src=\"/resources/images/rating5.png\">\n                            $94.18\n                            <a class=\"button\" href=\"/product?productId=15\">View details</a>\n                        </div>\n                        <div>\n                            <img src=\"/image/productcatalog/products/25.jpg\">\n                            <h3>The Lazy Dog</h3>\n                            <img src=\"/resources/images/rating1.png\">\n                            $93.36\n                            <a class=\"button\" href=\"/product?productId=20\">View details</a>\n                        </div>\n                    </section>\n                </div>\n            </section>\n            <div class=\"footer-wrapper\">\n            </div>\n        </div>\n    </body>\n</html>\n",
+      "response_time_ms": null,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": null,
+      "response_time_source": null
+    }
+  },
+  "expected": [],
+  "dataset": "lab_capture",
+  "captured_at": "2026-11-28T19:25:54.287601+07:00",
+  "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

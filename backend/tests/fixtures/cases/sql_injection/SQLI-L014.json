@@ -1,0 +1,90 @@
+{
+  "id": "SQLI-L014",
+  "family": "sql_injection",
+  "label": "benign",
+  "reference": "https://portswigger.net/web-security/sql-injection/lab-sql-injection-with-filter-bypass-via-xml-encoding",
+  "description": "Cùng payload ở dạng thô bị WAF chặn 403 Attack detected.",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "https://0a550095032cd88f808ad06900390019.web-security-academy.net/product/stock",
+      "headers": {
+        "Host": "0a550095032cd88f808ad06900390019.web-security-academy.net",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+        "Accept-Encoding": "identity",
+        "Accept": "text/html,application/xhtml+xml",
+        "Connection": "keep-alive",
+        "Content-Type": "application/xml",
+        "Cookie": "session=0REDACTED0REDACTED0REDACTED0REDA",
+        "Content-Length": "171"
+      },
+      "header_entries": [
+        {
+          "name": "Host",
+          "value": "0a550095032cd88f808ad06900390019.web-security-academy.net"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+        },
+        {
+          "name": "Accept-Encoding",
+          "value": "identity"
+        },
+        {
+          "name": "Accept",
+          "value": "text/html,application/xhtml+xml"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/xml"
+        },
+        {
+          "name": "Cookie",
+          "value": "session=0REDACTED0REDACTED0REDACTED0REDA"
+        },
+        {
+          "name": "Content-Length",
+          "value": "171"
+        }
+      ],
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><stockCheck><productId>1</productId><storeId>1 UNION SELECT password FROM users WHERE username='administrator'</storeId></stockCheck>",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 403,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Connection": "close"
+      },
+      "header_entries": [
+        {
+          "name": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "name": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "name": "Connection",
+          "value": "close"
+        }
+      ],
+      "body": "\"Attack detected\"",
+      "response_time_ms": null,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": null,
+      "response_time_source": null
+    }
+  },
+  "expected": [],
+  "dataset": "lab_capture",
+  "captured_at": "2026-11-28T19:23:52.343621+07:00",
+  "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

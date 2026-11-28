@@ -653,8 +653,9 @@ class AnalysisSubmissionServiceTest {
                 List.of(),
                 new BugBoundaryResult.Actions(
                     new TriageActionState("disabled", "none", "", false, List.of()),
-                    new TriageActionState("enabled", "manual", "", true, List.of()))),
-            new TriageResponse.BackendCapabilities("rule", true));
+                    new TriageActionState("enabled", "manual", "", true, List.of())),
+                null),
+            new TriageResponse.BackendCapabilities("rule", true, true, true));
     when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
     when(client.triage(eq(transaction), anyString())).thenReturn(triage);
     when(client.analyzeFamily(eq(transaction), anyString(), eq("mfa")))

@@ -169,7 +169,7 @@ class InfiniteMonkeyTabTest {
             List.of(
                 new FamilyCapability("injection", "xss", "supported_now"),
                 new FamilyCapability("injection", "sqli", "triage_only"),
-                new FamilyCapability("authentication", "authentication_logic", "supported_now")),
+                new FamilyCapability("authentication", "authentication_logic", "supported_now"),
                 new FamilyCapability("authentication", "mfa", "supported_now"),
                 new FamilyCapability("authentication", "login_flow", "future")),
             new BugBoundaryResult(
@@ -425,7 +425,7 @@ class InfiniteMonkeyTabTest {
     tab.setSecurityTestChooser(
         job -> {
           chosenJob.set(job);
-          return true;
+          return JobAction.RUN_XSS;
         });
     SecurityTestDialog.consumeChoice();
     SwingUtilities.invokeAndWait(

@@ -3,6 +3,9 @@ from pydantic import ValidationError
 
 from app.domain.models.sequence_analysis import SequenceAnalysisRequest
 from app.services.sequence_analysis_service import (
+    INJECTION_CONDITION_ORACLE,
+    INJECTION_TIME_ORACLE,
+    VERTICAL_CONTROL_BYPASS_PAIR,
     VERTICAL_LOW_PRIVILEGE_ACCESS,
     SequenceAnalysisService,
 )
@@ -315,3 +318,204 @@ def test_vertical_tracking_cookie_differences_do_not_prove_distinct_sessions():
             "Cookie": f"session=same-user; tracking={index}; csrftoken={index}"
         }
     assert analyze(payload) == []
+
+
+def injected(cookie, status=200, body="", response_time_ms=None):
+    """A GET to one endpoint whose tracking cookie carries the payload."""
+    item = transaction("https://lab.test/", status, {"Cookie": cookie}, body=body)
+    item["response"]["response_time_ms"] = response_time_ms
+    return item
+
+
+def test_condition_oracle_confirms_blind_sqli_from_a_true_false_pair():
+    findings = analyze(
+        {
+            "family": "sql_injection",
+            "items": [
+                {"step": 1, "transaction": injected(
+                    "TrackingId=abc' AND '1'='1", body="<p>Welcome back!</p>")},
+                {"step": 2, "transaction": injected(
+                    "TrackingId=abc' AND '1'='2", body="<p>Home</p>")},
+            ],
+        }
+    )
+    assert [f.weakness for f in findings] == [INJECTION_CONDITION_ORACLE]
+    assert findings[0].cwe == "CWE-89"
+    assert findings[0].confidence == 0.8
+
+
+def test_condition_oracle_reads_percent_encoded_payloads():
+    """A payload on the wire is encoded: %26%26 must still read as &&."""
+    findings = analyze(
+        {
+            "family": "nosql_injection",
+            "items": [
+                {"transaction": transaction(
+                    "https://lab.test/user/lookup?user=carlos%27%20%26%26%20"
+                    "this.password.length%20%3D%3D%208",
+                    body='{"username": "carlos"}')},
+                {"transaction": transaction(
+                    "https://lab.test/user/lookup?user=carlos%27%20%26%26%20"
+                    "this.password.length%20%3D%3D%2099",
+                    body='{"message": "Could not find user"}')},
+            ],
+        }
+    )
+    assert [f.weakness for f in findings] == [INJECTION_CONDITION_ORACLE]
+    assert findings[0].cwe == "CWE-943"
+
+
+def test_wording_only_difference_is_reported_but_not_as_proof():
+    # A real page is mostly identical markup; only the message changes.
+    shell = "<html><head><title>Lab</title></head><body>" + "<div>shop</div>" * 60
+    findings = analyze(
+        {
+            "family": "nosql_injection",
+            "items": [
+                {"transaction": injected(
+                    "body=$where", body=shell + "<p>Account locked</p></body>")},
+                {"transaction": injected(
+                    "body=$ne", body=shell + "<p>Invalid username</p></body>")},
+            ],
+        }
+    )
+    assert [f.weakness for f in findings] == [INJECTION_CONDITION_ORACLE]
+    assert findings[0].confidence == 0.6
+
+
+def test_volatile_tokens_alone_are_not_a_difference():
+    findings = analyze(
+        {
+            "family": "sql_injection",
+            "items": [
+                {"transaction": injected(
+                    "TrackingId=abc' AND '1'='1",
+                    body="<input name=csrf value=9f3c2b17aa41de5099cc1b2e4d7f8a60>")},
+                {"transaction": injected(
+                    "TrackingId=abc' AND '1'='2",
+                    body="<input name=csrf value=11aa22bb33cc44dd55ee66ff77001122>")},
+            ],
+        }
+    )
+    assert findings == []
+
+
+def test_pair_without_a_payload_is_not_an_oracle():
+    findings = analyze(
+        {
+            "family": "sql_injection",
+            "items": [
+                {"transaction": injected("TrackingId=abc", body="<p>Home</p>")},
+                {"transaction": injected("TrackingId=def", body="<p>Welcome back!</p>")},
+            ],
+        }
+    )
+    assert findings == []
+
+
+def test_time_delay_needs_the_measurement_and_a_baseline():
+    items = [
+        {"transaction": injected(
+            "TrackingId=abc'||pg_sleep(10)--", response_time_ms=11213)},
+        {"transaction": injected("TrackingId=abc", response_time_ms=1189)},
+    ]
+    findings = analyze({"family": "sql_injection", "items": items})
+    assert [f.weakness for f in findings] == [INJECTION_TIME_ORACLE]
+    assert "11213 ms" in " ".join(e.description for e in findings[0].evidence)
+
+    without_timing = [
+        {"transaction": injected("TrackingId=abc'||pg_sleep(10)--")},
+        {"transaction": injected("TrackingId=abc")},
+    ]
+    assert analyze({"family": "sql_injection", "items": without_timing}) == []
+
+    small_gap = [
+        {"transaction": injected(
+            "TrackingId=abc'||pg_sleep(10)--", response_time_ms=1400)},
+        {"transaction": injected("TrackingId=abc", response_time_ms=1100)},
+    ]
+    assert analyze({"family": "sql_injection", "items": small_gap}) == []
+
+
+def action(method, url, cookie, status, headers=None, body="", request_headers=None):
+    item = transaction(url, status, {"Cookie": cookie, **(request_headers or {})},
+                       headers or {}, body)
+    item["request"]["method"] = method
+    return {"transaction": item}
+
+
+def test_control_bypass_confirmed_when_the_method_changes():
+    findings = analyze(
+        {
+            "family": "vertical_access_control",
+            "items": [
+                action("POST", "https://lab.test/admin-roles", "session=wiener1", 401,
+                       body="Unauthorized"),
+                action("GET", "https://lab.test/admin-roles?username=wiener&action=upgrade",
+                       "session=wiener1", 302, {"Location": "/admin"}),
+            ],
+        }
+    )
+    assert [f.weakness for f in findings] == [VERTICAL_CONTROL_BYPASS_PAIR]
+    assert "method" in " ".join(e.description for e in findings[0].evidence)
+
+
+def test_control_bypass_confirmed_when_a_referer_is_added():
+    findings = analyze(
+        {
+            "family": "vertical_access_control",
+            "items": [
+                action("GET", "https://lab.test/admin-roles?username=wiener",
+                       "session=wiener1", 401, body="Unauthorized"),
+                action("GET", "https://lab.test/admin-roles?username=wiener",
+                       "session=wiener1", 302, {"Location": "/admin"},
+                       request_headers={"Referer": "https://lab.test/admin"}),
+            ],
+        }
+    )
+    assert [f.weakness for f in findings] == [VERTICAL_CONTROL_BYPASS_PAIR]
+    assert "Referer" in " ".join(e.description for e in findings[0].evidence)
+
+
+def test_control_bypass_confirmed_when_a_step_parameter_is_added():
+    findings = analyze(
+        {
+            "family": "vertical_access_control",
+            "items": [
+                action("POST", "https://lab.test/admin-roles", "session=wiener1", 401,
+                       body="Unauthorized"),
+                action("POST", "https://lab.test/admin-roles?confirmed=true",
+                       "session=wiener1", 302, {"Location": "/admin"}),
+            ],
+        }
+    )
+    assert [f.weakness for f in findings] == [VERTICAL_CONTROL_BYPASS_PAIR]
+    assert "confirmed" in " ".join(e.description for e in findings[0].evidence)
+
+
+def test_control_bypass_needs_the_same_session_and_a_real_refusal():
+    other_session = analyze(
+        {
+            "family": "vertical_access_control",
+            "items": [
+                action("POST", "https://lab.test/admin-roles", "session=wiener1", 401,
+                       body="Unauthorized"),
+                action("GET", "https://lab.test/admin-roles", "session=admin9", 302,
+                       {"Location": "/admin"}),
+            ],
+        }
+    )
+    assert other_session == []
+
+    both_accepted = analyze(
+        {
+            "family": "vertical_access_control",
+            "items": [
+                action("GET", "https://lab.test/admin", "session=admin9", 200,
+                       body="<h1>Admin panel</h1>"),
+                action("POST", "https://lab.test/admin", "session=admin9", 302,
+                       {"Location": "/admin"}),
+            ],
+        }
+    )
+    assert both_accepted == []

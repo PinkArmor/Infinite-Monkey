@@ -12,5 +12,12 @@ class SequenceItem(BaseModel):
 
 
 class SequenceAnalysisRequest(BaseModel):
-    family: Literal["mfa", "vertical_access_control"]
+    family: Literal[
+        "mfa",
+        "vertical_access_control",
+        # Added 2026-11-28: the injection families need a pair to confirm a
+        # boolean or timing oracle, which one transaction cannot show.
+        "sql_injection",
+        "nosql_injection",
+    ]
     items: list[SequenceItem] = Field(min_length=2, max_length=10)

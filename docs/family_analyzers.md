@@ -30,10 +30,11 @@ Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `e
 
 | Mức | Ý nghĩa | Hệ quả |
 |---|---|---|
-| ≥ 0.7 | Bằng chứng xác định trong chính transaction (code lộ, lỗi DB sau payload, trang admin trả cho giá trị role đặc quyền) | LLM không được xóa; tính là phát hiện |
+| ≥ 0.7 | Bằng chứng xác định trong chính transaction (code lộ, lỗi DB sau payload, trang admin trả cho giá trị role đặc quyền) | Tính là phát hiện |
 | 0.5 – 0.69 | Dấu hiệu mạnh, cần đúng một bước kiểm chứng nêu ở cột "Xác nhận" | Báo cáo kèm bước kiểm chứng |
 | ≤ 0.4 | Giả thuyết/ứng viên: điều kiện cần nhưng chưa đủ | Chỉ là gợi ý kiểm thử |
 
+- **Tầng LLM không được xóa finding của luật, ở mọi mức confidence** (`KEEP_RULE_CONFIDENCE = 0.0`). Trước 28/11/2026 ngưỡng là 0.7, tức mô hình được phép bỏ im lặng mọi finding dưới mức đó. Đo trên bộ lab độc lập ngày 28/11: chỉ 5 trong 24 finding luật nằm ở mức ≥ 0.7, và với `qwen3.5:2b` tầng review đã xóa cả true positive (`sql_injection` F1 0,29 → 0,00) mà không bỏ được một false positive nào. Mô hình chỉ được thêm finding hoặc viết lại diễn giải; muốn trả lại quyền xóa thì phải chứng minh precision tăng trên bộ lab đó.
 - `severity`: tác động nếu được xác nhận (info/low/medium/high/critical).
 - Finding chẩn đoán (`cwe=null`, không phải lỗ hổng): `Analysis incomplete (<analyzer>)`
   khi analyzer lỗi, `LLM review rejected (<analyzer>)` khi output LLM không qua kiểm tra.
@@ -64,6 +65,7 @@ Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `e
 | Weakness | CWE | Severity | Conf. | Kích hoạt | Xác nhận |
 |---|---|---|---|---|---|
 | `NoSQL Injection (error-based indicator)` | CWE-943 | high | 0.7–0.8 | operator/JS/ký tự phá cú pháp + lỗi MongoDB/`JSInterpreterFailure` | Lỗi chỉ xuất hiện khi có payload |
+| `Possible NoSQL Injection (server error after operator payload)` | CWE-943 | medium | 0.4 | operator/JS + status 5xx, không có chữ ký driver | So sánh với request mang giá trị chuỗi thường |
 | `NoSQL Injection (possible authentication bypass)` | CWE-943 | high | 0.6 | operator trên endpoint đăng nhập + dấu hiệu đăng nhập thành công | Cùng request với mật khẩu sai dạng chuỗi thì thất bại |
 | `NoSQL operator accepted (unverified)` | CWE-943 | low | 0.3 | operator trên tham số không phải query-builder, response 2xx | Response khác nhau giữa `$ne` và giá trị thường |
 | `NoSQL JavaScript injection payload accepted (unverified)` | CWE-943 | low | 0.3 | payload `'\|\|1\|\|'`, `this.x==`... được chấp nhận | Biến thể luôn-sai (`'&&0&&'`) cho response khác |

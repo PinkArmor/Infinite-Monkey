@@ -15,10 +15,16 @@ from app.infrastructure.analyzers.composite_analyzer import (
     run_isolated,
 )
 
-# Rule findings at or above this confidence rest on deterministic evidence (a
-# leaked code, a DBMS error after a payload); the model may re-word or add to
-# them but cannot silently drop them.
-KEEP_RULE_CONFIDENCE = 0.7
+# Rule findings rest on deterministic evidence (a leaked code, a DBMS error
+# after a payload, a role value the client chose); the model may re-word them or
+# add its own, but may not silently drop them.
+#
+# This used to be 0.7, which let the review stage delete anything below that.
+# On the independent lab set of 2026-11-28 only 5 of 24 rule findings sat at or
+# above 0.7, and at qwen3.5:2b the review dropped true positives (sql_injection
+# fell from F1 0.29 to 0.00) without removing a single false positive. Until a
+# model is shown to improve precision on that set, deletion is not granted.
+KEEP_RULE_CONFIDENCE = 0.0
 
 
 def marker_evidence(markers: list[Marker], prefix: str) -> list[Evidence]:

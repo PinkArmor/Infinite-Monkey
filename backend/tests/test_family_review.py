@@ -124,9 +124,15 @@ def test_model_cannot_drop_high_confidence_rule_findings():
     assert [f.weakness for f in findings] == ["NoSQL Injection (error-based indicator)"]
 
 
-def test_low_confidence_rule_findings_can_be_dropped_by_the_model():
+def test_rule_findings_survive_an_empty_model_answer():
+    """The review may add or re-word, never silently delete a rule finding.
+
+    Measured on the independent lab set of 2026-11-28: with qwen3.5:2b the review
+    stage deleted true positives (sql_injection F1 0.29 -> 0.00) and removed no
+    false positive, so the old 0.7 deletion threshold cost recall for nothing.
+    """
     findings = NoSqlInjectionAnalyzer(Fake('{"findings": []}')).analyze(LOGIN)
-    assert findings == []
+    assert [f.weakness for f in findings] == [NOSQLI_AUTH_BYPASS]
 
 
 def test_prompt_lists_the_allowed_weakness_names():

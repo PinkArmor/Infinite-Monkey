@@ -1,0 +1,97 @@
+{
+  "id": "MFA-L001",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "https://portswigger.net/web-security/authentication/multi-factor/lab-2fa-simple-bypass",
+  "description": "Đăng nhập đúng mật khẩu của carlos trả 302 sang /login2 và cấp cookie session ngay trước bước mã 2FA, nên phiên tồn tại trước khi yếu tố thứ hai được xác minh.",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "https://0a680036044b6d9a804e3a7c003700ff.web-security-academy.net/login",
+      "headers": {
+        "Host": "0a680036044b6d9a804e3a7c003700ff.web-security-academy.net",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+        "Accept-Encoding": "identity",
+        "Accept": "text/html,application/xhtml+xml",
+        "Connection": "keep-alive",
+        "Cookie": "session=fN7bmAlWzLGC07DNsAjcbdVXOOcko9Uz",
+        "Content-Length": "32",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "header_entries": [
+        {
+          "name": "Host",
+          "value": "0a680036044b6d9a804e3a7c003700ff.web-security-academy.net"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+        },
+        {
+          "name": "Accept-Encoding",
+          "value": "identity"
+        },
+        {
+          "name": "Accept",
+          "value": "text/html,application/xhtml+xml"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Cookie",
+          "value": "session=fN7bmAlWzLGC07DNsAjcbdVXOOcko9Uz"
+        },
+        {
+          "name": "Content-Length",
+          "value": "32"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/x-www-form-urlencoded"
+        }
+      ],
+      "body": "username=carlos&password=montoya",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 302,
+      "headers": {
+        "Location": "/login2",
+        "Set-Cookie": "session=0000SESSION0000CARLOS0000PREAUTH; Secure; HttpOnly; SameSite=None",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Connection": "close"
+      },
+      "header_entries": [
+        {
+          "name": "Location",
+          "value": "/login2"
+        },
+        {
+          "name": "Set-Cookie",
+          "value": "session=0000SESSION0000CARLOS0000PREAUTH; Secure; HttpOnly; SameSite=None"
+        },
+        {
+          "name": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "name": "Connection",
+          "value": "close"
+        }
+      ],
+      "body": null,
+      "response_time_ms": null,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": null,
+      "response_time_source": null
+    }
+  },
+  "expected": [
+    "Session issued before second factor (verify enforcement)"
+  ],
+  "dataset": "lab_capture",
+  "captured_at": "2026-11-28T16:36:17+07:00",
+  "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

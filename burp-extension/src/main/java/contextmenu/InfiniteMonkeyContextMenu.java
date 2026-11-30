@@ -20,13 +20,14 @@ public final class InfiniteMonkeyContextMenu implements ContextMenuItemsProvider
 
   @Override
   public List<Component> provideMenuItems(ContextMenuEvent event) {
-    if (event.toolType() != ToolType.PROXY) return List.of();
+    ToolType tool = event.toolType();
+    if (tool != ToolType.PROXY && tool != ToolType.REPEATER) return List.of();
     List<HttpRequestResponse> selected = event.selectedRequestResponses();
     if (selected.size() > 1) return List.of();
     InvocationType type = event.invocationType();
     HttpRequestResponse pair;
     if (type == InvocationType.PROXY_HISTORY) {
-      if (selected.size() != 1) return List.of();
+      if (tool != ToolType.PROXY || selected.size() != 1) return List.of();
       pair = selected.getFirst();
     } else if (type == InvocationType.MESSAGE_VIEWER_REQUEST
         || type == InvocationType.MESSAGE_VIEWER_RESPONSE

@@ -10,6 +10,8 @@ import model.AuthenticationActivePlan;
 import model.AuthenticationActiveRunResult;
 import model.AuthorizationEvidence;
 import model.BrowserVerificationSignal;
+import model.CommandInjectionDecisionTrace;
+import model.CommandInjectionExchange;
 import model.Finding;
 
 /** Markdown and plain-text PDF export of one analysis job. */
@@ -17,6 +19,8 @@ final class XssReport {
   private XssReport() {}
 
   static String markdown(AnalysisJob job) {
+    if (xxe(job)) return xxeMarkdown(job);
+    if (commandInjection(job)) return commandInjectionMarkdown(job);
     if (authorization(job)) return authorizationMarkdown(job);
     if (authentication(job)) return authenticationMarkdown(job);
     if (ssti(job)) return sstiMarkdown(job);
@@ -119,6 +123,8 @@ final class XssReport {
   }
 
   static byte[] pdf(AnalysisJob job) {
+    if (xxe(job)) return xxePdf(job);
+    if (commandInjection(job)) return commandInjectionPdf(job);
     if (authorization(job)) return authorizationPdf(job);
     if (authentication(job)) return authenticationPdf(job);
     if (ssti(job)) return sstiPdf(job);
@@ -156,6 +162,293 @@ final class XssReport {
     doc.heading("References");
     doc.note("CWE-79: Improper Neutralization of Input During Web Page Generation");
     doc.note("OWASP Cross Site Scripting Prevention Cheat Sheet");
+    return doc.bytes();
+  }
+
+  private static boolean commandInjection(AnalysisJob job) {
+    return job != null && "os_command_injection".equals(job.selectionSource());
+  }
+
+  private static boolean xxe(AnalysisJob job) {
+    return job != null && "xxe".equals(job.selectionSource());
+  }
+
+  private static Finding xxeFinding(AnalysisJob job) {
+    if (job.result() == null
+        || job.result().findings() == null
+        || job.result().findings().isEmpty()) return null;
+    return job.result().findings().get(0);
+  }
+
+  private static String xxeMarkdown(AnalysisJob job) {
+    Finding finding = xxeFinding(job);
+    StringBuilder out = new StringBuilder();
+    out.append("# XML External Entity (XXE) active test\n\n")
+        .append("Report `XXE-")
+        .append(shortId(job))
+        .append("`\n\n")
+        .append("## Summary\n\n")
+        .append("- Target: `")
+        .append(text(job.method()))
+        .append(" ")
+        .append(text(job.url()))
+        .append("`\n")
+        .append("- Result: `")
+        .append(finding == null ? "not run" : text(finding.weakness()))
+        .append("`\n")
+        .append("- CWE: ")
+        .append(finding == null ? "CWE-611" : text(finding.cwe()))
+        .append("\n")
+        .append("- Severity: ")
+        .append(finding == null ? "not available" : text(finding.severity()))
+        .append("\n")
+        .append("- Confidence: ")
+        .append(finding == null ? "not available" : finding.confidence())
+        .append("\n\n## Interpretation\n\n")
+        .append(
+            finding == null
+                ? "No XXE active-test result was recorded."
+                : text(finding.explanation()))
+        .append("\n\n## Request and response evidence\n\n");
+    if (finding == null || finding.evidence() == null || finding.evidence().isEmpty()) {
+      out.append("No exchange evidence was recorded.\n");
+    } else {
+      for (var evidence : finding.evidence())
+        out.append("- ")
+            .append(text(evidence.location()))
+            .append(": ")
+            .append(text(evidence.description()))
+            .append("\n");
+    }
+    if (finding != null)
+      out.append("\n## Recommendation\n\n").append(text(finding.recommendation())).append("\n");
+    out.append(
+        "\nThe check is restricted to loopback targets and does not perform local-file reads, arbitrary URL fetches, or command execution. Missing callbacks do not prove that the parser is safe.\n");
+    return out.toString();
+  }
+
+  private static byte[] xxePdf(AnalysisJob job) {
+    Finding finding = xxeFinding(job);
+    var doc = new PdfDoc();
+    doc.title("XML External Entity (XXE) active test");
+    doc.note("Report XXE-" + shortId(job));
+    doc.heading("Summary");
+    doc.table(
+        new String[] {"Field", "Value"},
+        List.of(
+            new String[] {"Target", text(job.method()) + " " + text(job.url())},
+            new String[] {"Result", finding == null ? "not run" : text(finding.weakness())},
+            new String[] {"CWE", finding == null ? "CWE-611" : text(finding.cwe())},
+            new String[] {"Severity", finding == null ? "not available" : text(finding.severity())},
+            new String[] {
+              "Confidence",
+              finding == null ? "not available" : Double.toString(finding.confidence())
+            }));
+    doc.heading("Interpretation");
+    doc.paragraph(
+        finding == null ? "No XXE active-test result was recorded." : text(finding.explanation()));
+    doc.heading("Request and response evidence");
+    if (finding != null && finding.evidence() != null)
+      for (var evidence : finding.evidence())
+        doc.paragraph(text(evidence.location()) + ": " + text(evidence.description()));
+    doc.heading("Recommendation");
+    doc.paragraph(
+        finding == null ? "Review the XML parser configuration." : text(finding.recommendation()));
+    doc.heading("Limitations");
+    doc.paragraph(
+        "The check is restricted to loopback targets and does not perform local-file reads, arbitrary URL fetches, or command execution. Missing callbacks do not prove that the parser is safe.");
+    return doc.bytes();
+  }
+
+  private static String commandInjectionMarkdown(AnalysisJob job) {
+    var active = job.commandInjectionActive();
+    var plan = active == null ? null : active.plan();
+    var run = active == null ? null : active.run();
+    String candidate =
+        run != null && run.selectedCandidate() != null
+            ? run.selectedCandidate().label()
+            : "not selected";
+    String verdict = run == null || run.result() == null ? "not run" : run.result().verdict();
+    StringBuilder out = new StringBuilder();
+    out.append("# Command Injection active test — ")
+        .append(verdict)
+        .append("\n\n")
+        .append("Report `CMDI-")
+        .append(shortId(job))
+        .append("`\n\n")
+        .append("## Target and method\n\n")
+        .append("- Target: `")
+        .append(text(job.method()))
+        .append(" ")
+        .append(text(job.url()))
+        .append("`\n")
+        .append("- Tested input: ")
+        .append(candidate)
+        .append("\n")
+        .append("- Result: `")
+        .append(verdict)
+        .append("`\n");
+    if (run != null && run.result() != null) {
+      out.append("- Confidence: ")
+          .append(run.result().confidence())
+          .append("\n")
+          .append("- Explanation: ")
+          .append(text(run.result().explanation()))
+          .append("\n")
+          .append("- Evidence summary: ")
+          .append(text(run.result().evidenceSummary()))
+          .append("\n");
+      if (run.result().limitations() != null)
+        for (String limitation : run.result().limitations())
+          out.append("- Limitation: ").append(text(limitation)).append("\n");
+    }
+    out.append("\n## Planner\n\n");
+    if (plan == null) out.append("No active plan was created.\n");
+    else {
+      out.append("- Source: ")
+          .append(text(plan.plannerSource()))
+          .append("\n")
+          .append("- Reason: ")
+          .append(text(plan.plannerReason()))
+          .append("\n")
+          .append("- Recommended probes: ")
+          .append(
+              plan.recommendedProbeIds() == null
+                  ? "none"
+                  : String.join(", ", plan.recommendedProbeIds()))
+          .append("\n");
+    }
+    out.append("\n## Decision trace\n\n");
+    if (run == null || run.decisionTrace() == null || run.decisionTrace().isEmpty())
+      out.append("No planner or policy decisions were recorded.\n");
+    else {
+      for (CommandInjectionDecisionTrace decision : run.decisionTrace())
+        out.append("- ")
+            .append(text(decision.source()))
+            .append(" / ")
+            .append(text(decision.stage()))
+            .append(": ")
+            .append(text(decision.reason()))
+            .append("\n");
+    }
+    out.append("\n## Request and response evidence\n\n");
+    if (run == null || run.exchanges() == null || run.exchanges().isEmpty())
+      out.append("No active exchanges were recorded.\n\n");
+    else {
+      for (CommandInjectionExchange exchange : run.exchanges()) {
+        out.append("### Request #")
+            .append(exchange.requestNumber())
+            .append(" — ")
+            .append(exchange.kind())
+            .append("\n\n")
+            .append("- Probe: `")
+            .append(text(exchange.probeId()))
+            .append("`\n")
+            .append("- Request: `")
+            .append(text(exchange.method()))
+            .append(" ")
+            .append(text(exchange.url()))
+            .append("`\n")
+            .append("- Mutated value: `")
+            .append(text(exchange.mutatedInputValue()))
+            .append("`\n")
+            .append("- Status: ")
+            .append(exchange.responseStatusCode())
+            .append("; marker observed: ")
+            .append(exchange.markerObserved())
+            .append("; new vs baseline: ")
+            .append(exchange.markerIsNewVsBaseline())
+            .append("; elapsed ms: ")
+            .append(exchange.elapsedMs())
+            .append("\n\nResponse excerpt:\n\n````text\n")
+            .append(text(exchange.responseBodyExcerpt()))
+            .append("\n````\n\n");
+      }
+    }
+    out.append("## Interpretation\n\n")
+        .append(
+            "Two independent output markers absent from baseline confirm output-based command evaluation. If output checks do not confirm the issue, three interleaved timing/control pairs are measured; a time-based result requires consistent paired deltas and bounded median absolute deviation.\n");
+    return out.toString();
+  }
+
+  private static byte[] commandInjectionPdf(AnalysisJob job) {
+    var active = job.commandInjectionActive();
+    var plan = active == null ? null : active.plan();
+    var run = active == null ? null : active.run();
+    var doc = new PdfDoc();
+    doc.title(
+        "Command Injection active test — "
+            + (run == null || run.result() == null ? "not run" : run.result().verdict()));
+    doc.note("Report CMDI-" + shortId(job));
+    doc.heading("Summary");
+    doc.table(
+        new String[] {"Field", "Value"},
+        List.of(
+            new String[] {"Target", text(job.method()) + " " + text(job.url())},
+            new String[] {
+              "Input",
+              run == null || run.selectedCandidate() == null
+                  ? "not selected"
+                  : run.selectedCandidate().label()
+            },
+            new String[] {
+              "Verdict", run == null || run.result() == null ? "not run" : run.result().verdict()
+            },
+            new String[] {
+              "Confidence",
+              run == null || run.result() == null
+                  ? "not available"
+                  : Double.toString(run.result().confidence())
+            },
+            new String[] {"Planner", plan == null ? "not run" : plan.plannerSource()}));
+    doc.heading("Interpretation");
+    doc.paragraph(
+        run == null || run.result() == null
+            ? "No active Command Injection run was recorded."
+            : run.result().explanation() + " " + run.result().evidenceSummary());
+    doc.heading("Decision trace");
+    if (run == null || run.decisionTrace() == null || run.decisionTrace().isEmpty()) {
+      doc.paragraph("No planner or policy decisions were recorded.");
+    } else {
+      for (CommandInjectionDecisionTrace decision : run.decisionTrace())
+        doc.paragraph(
+            text(decision.source())
+                + " / "
+                + text(decision.stage())
+                + ": "
+                + text(decision.reason()));
+    }
+    doc.heading("Request and response evidence");
+    if (run != null && run.exchanges() != null) {
+      for (CommandInjectionExchange exchange : run.exchanges()) {
+        doc.note(
+            "Request #"
+                + exchange.requestNumber()
+                + " "
+                + exchange.kind()
+                + " | "
+                + exchange.method()
+                + " "
+                + exchange.url());
+        doc.paragraph(
+            "Probe: "
+                + text(exchange.probeId())
+                + "; mutated value: "
+                + text(exchange.mutatedInputValue())
+                + "; status: "
+                + exchange.responseStatusCode()
+                + "; marker observed: "
+                + exchange.markerObserved()
+                + "; new vs baseline: "
+                + exchange.markerIsNewVsBaseline()
+                + "; elapsed ms: "
+                + exchange.elapsedMs());
+        doc.paragraph("Response excerpt: " + text(exchange.responseBodyExcerpt()));
+      }
+    }
+    doc.heading("Limitations");
+    doc.paragraph(
+        "This run sends one baseline and two benign output probes. If the output checks do not confirm the issue, it follows with three interleaved timing/control pairs with a fixed 1-second delay.");
     return doc.bytes();
   }
 

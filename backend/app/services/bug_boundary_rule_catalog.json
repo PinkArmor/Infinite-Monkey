@@ -44,12 +44,12 @@
       "rule_id": "boundary.os_command.input",
       "domain": "injection",
       "family": "os_command_injection",
-      "support_status": "triage_only",
+      "support_status": "supported_now",
       "kind": "semantic",
       "confidence": "low",
       "action": "review_hint",
       "semantic_tags": ["COMMAND_LIKE", "HOST_LIKE"],
-      "reason": "An input name may be relevant to command-execution review; no command execution is confirmed."
+      "reason": "A command-shaped input can be checked with bounded active output probes; this hint does not confirm command execution."
     },
     {
       "rule_id": "boundary.ssti.input",
@@ -61,6 +61,16 @@
       "action": "review_hint",
       "semantic_tags": ["SSTI_LIKE"],
       "reason": "An input name may be relevant to template-rendering review; no template evaluation is confirmed."
+    },
+    {
+      "rule_id": "boundary.xxe.xml_body",
+      "domain": "injection",
+      "family": "xxe",
+      "support_status": "supported_now",
+      "kind": "body_signature",
+      "confidence": "low",
+      "action": "review_hint",
+      "reason": "An XML request body can be checked with bounded external-entity callbacks; this hint does not confirm entity resolution."
     },
     {
       "rule_id": "boundary.ssrf.input",

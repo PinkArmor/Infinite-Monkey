@@ -19,7 +19,13 @@ def _opened_families(result) -> list[str]:
     for hint in boundary.review_hints:
         if (
             hint.support_status == "supported_now"
-            and hint.family in {"ssti", "authentication_logic", "authorization_logic"}
+            and hint.family in {
+                "ssti",
+                "os_command_injection",
+                "xxe",
+                "authentication_logic",
+                "authorization_logic",
+            }
             and hint.family not in opened
         ):
             opened.append(hint.family)
@@ -44,6 +50,8 @@ def triage(
     mode = request.app.state.analyzer_mode
     factory = getattr(request.app.state, "llm_client_factory", None)
     opened = _opened_families(result)
+    if result.bug_boundary.suggested_family is None and "xxe" in opened:
+        result.bug_boundary.suggested_family = "xxe"
     # Qwen chooses only among the families the rules opened for this request.
     if len(opened) > 1 and mode in {"llm", "llm_context"} and factory is not None:
         try:
@@ -63,6 +71,8 @@ def triage(
                 "report, or receipt.\n"
                 "Choose authentication_logic only for credentials or session state.\n"
                 "Choose ssti when a template engine is visible.\n"
+                "Choose os_command_injection when command execution is suggested by the request and a command test is relevant.\n"
+                "Choose xxe when this request contains XML and an external-entity test is relevant.\n"
                 "Choose xss when input is reflected and no other family fits.\n"
             )
             chosen = choose_family_with_model(client, prompt, tuple(opened))

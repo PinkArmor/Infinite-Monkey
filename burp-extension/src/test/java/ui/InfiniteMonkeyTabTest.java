@@ -48,10 +48,10 @@ class InfiniteMonkeyTabTest {
             assertTrue(tab.isShowing());
             var table = find(tab, JTable.class);
             assertEquals(UiPalette.LIGHT.surface(), table.getBackground());
-            assertEquals(15, table.getFont().getSize());
-            assertTrue(table.getRowHeight() >= 31);
+            assertEquals(14, table.getFont().getSize());
+            assertTrue(table.getRowHeight() >= 30);
             var planner = find(find(tab, BugBoundaryPanel.class), JTextPane.class);
-            assertEquals(15, planner.getFont().getSize());
+            assertEquals(14, planner.getFont().getSize());
             assertTrue(planner.getText().contains(UiPalette.hex(UiPalette.LIGHT.surface())));
             assertTrue(planner.getText().replaceAll("\\s+", " ").contains("Routing preview"));
             tab.addJob(job);
@@ -74,13 +74,13 @@ class InfiniteMonkeyTabTest {
             assertEquals(0, table.getSelectedRow());
             assertEquals(1, table.getRowCount());
             assertEquals(UiPalette.DARK.surface(), table.getBackground());
-            assertEquals(15, table.getFont().getSize());
+            assertEquals(14, table.getFont().getSize());
             var response = responsePane(tab);
             assertEquals("HTTP/1.1", response.getSelectedText());
             assertEquals(UiPalette.DARK.success(), firstTextColor(response));
-            assertEquals(14, response.getFont().getSize());
+            assertEquals(13, response.getFont().getSize());
             assertEquals(
-                15,
+                14,
                 StyleConstants.getFontSize(
                     response.getStyledDocument().getCharacterElement(0).getAttributes()));
             var planner = find(find(tab, BugBoundaryPanel.class), JTextPane.class);
@@ -94,6 +94,34 @@ class InfiniteMonkeyTabTest {
             if (ref.get() != null) ref.get().close();
             if (host.isDisplayable()) host.removeNotify();
           });
+    }
+  }
+
+  @Test
+  void runningXxeJobEnablesBackendCancellation() throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    var request =
+        new HttpRequestData(
+            "POST",
+            "http://127.0.0.1:9006/vulnerable/xml",
+            Map.of("Content-Type", "application/xml"),
+            "<message><text>hello</text></message>",
+            Map.of());
+    var job =
+        AnalysisJob.queued("POST", request.url())
+            .withTransaction(new HttpTransaction(request, null))
+            .xxeAnalyzing();
+    try {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            tab.addJob(job);
+            find(tab, JTable.class).setRowSelectionInterval(0, 0);
+            assertTrue(findButton(tab, "Cancel Active").isEnabled());
+          });
+    } finally {
+      SwingUtilities.invokeAndWait(tab::close);
     }
   }
 

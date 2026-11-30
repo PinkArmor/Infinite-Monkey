@@ -58,6 +58,32 @@ class AiHttpClientTest {
   }
 
   @Test
+  void cancelsXxeRunUsingTheJobId() throws Exception {
+    String runId = "4fc83d64-857a-496e-9dd6-a784735d24b3";
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var capturedPath = new java.util.concurrent.atomic.AtomicReference<String>();
+    server.createContext(
+        "/api/v1/xxe/active/runs/" + runId + "/cancel",
+        exchange -> {
+          capturedPath.set(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+          exchange.getRequestBody().readAllBytes();
+          byte[] response =
+              ("{\"run_id\":\"" + runId + "\",\"cancellation_requested\":true}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      client.cancelXxeActiveRun(runId);
+      assertEquals("POST /api/v1/xxe/active/runs/" + runId + "/cancel", capturedPath.get());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
   void serializesSnakeCaseAndAcceptsEmptyFindings() throws Exception {
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     java.util.concurrent.atomic.AtomicReference<String> captured =

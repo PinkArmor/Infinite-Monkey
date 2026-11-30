@@ -278,11 +278,37 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         publish(job.triageFailed("Queue full or extension unloaded; retry later."));
       return;
     }
+    if (action == JobAction.SELECT_XXE) {
+      if (job.transaction() == null
+          || job.transaction().request() == null
+          || job.status() != AnalysisStatus.WAITING_CONFIRMATION
+              && job.status() != AnalysisStatus.TRIAGE_FAILED) return;
+      publish(job.xxeSelected());
+      return;
+    }
+    if (action == JobAction.CREATE_XXE_ACTIVE_PLAN) {
+      if (!"xxe".equals(job.selectionSource())
+          || job.transaction() == null
+          || job.transaction().request() == null
+          || job.status() == AnalysisStatus.ACTIVE_RUNNING
+          || job.status() == AnalysisStatus.ACTIVE_PLANNING) return;
+      publish(job.xxePlanning());
+      if (!enqueue(id, () -> createXxeActivePlan(id)))
+        publish(job.xxePlanFailed("Queue full or extension unloaded; retry later."));
+      return;
+    }
     if (action == JobAction.CREATE_SSTI_ACTIVE_PLAN) {
       if (job.transaction() == null) return;
       publish(job.activePlanning());
       if (!enqueue(id, () -> createSstiActivePlan(id)))
         publish(job.activeFailed("Queue full or extension unloaded; retry later."));
+      return;
+    }
+    if (action == JobAction.CREATE_COMMAND_INJECTION_ACTIVE_PLAN) {
+      if (job.transaction() == null || job.transaction().request() == null) return;
+      publish(job.commandInjectionPlanning());
+      if (!enqueue(id, () -> createCommandInjectionActivePlan(id)))
+        publish(job.commandInjectionActiveFailed("Queue full or extension unloaded; retry later."));
       return;
     }
     if (action == JobAction.CREATE_ACTIVE_PLAN) {
@@ -293,6 +319,14 @@ public final class AnalysisSubmissionService implements AutoCloseable {
       return;
     }
     if (action == JobAction.CANCEL_ACTIVE) {
+      if ("os_command_injection".equals(job.selectionSource())) {
+        cancelCommandInjectionRun(job);
+        return;
+      }
+      if ("xxe".equals(job.selectionSource())) {
+        cancelXxeRun(job);
+        return;
+      }
       cancelActiveRun(job);
       publish(job.activeFailed("Active run cancellation requested."));
       return;
@@ -389,9 +423,86 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     }
   }
 
+  private void createCommandInjectionActivePlan(String id) {
+    AnalysisJob job = states.get(id);
+    if (job == null || job.transaction() == null) return;
+    try {
+      String technologyHint = commandInjectionTechnologyHint(job);
+      var plan = client.createCommandInjectionActivePlan(job.transaction(), technologyHint, id);
+      publish(job.commandInjectionPlanReady(plan));
+      logging.logToOutput(
+          "[Infinite Monkey] Command Injection plan created; job_id="
+              + id
+              + " candidates="
+              + plan.candidates().size()
+              + " planner="
+              + plan.plannerSource());
+    } catch (InterruptedException e) {
+      job = states.get(id);
+      if (job != null)
+        publish(job.commandInjectionActiveFailed("Command Injection plan creation interrupted."));
+      Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      job = states.get(id);
+      if (job != null) publish(job.commandInjectionActiveFailed(e.userMessage()));
+      report("Command Injection plan failed; job_id=" + id + " error_code=" + e.code());
+    } catch (IOException e) {
+      job = states.get(id);
+      if (job != null)
+        publish(
+            job.commandInjectionActiveFailed(
+                "Backend unavailable or returned an invalid Command Injection plan."));
+      report(
+          "Command Injection plan failed; job_id="
+              + id
+              + " error_type="
+              + e.getClass().getSimpleName());
+    } catch (RuntimeException e) {
+      job = states.get(id);
+      if (job != null)
+        publish(
+            job.commandInjectionActiveFailed(
+                "Command Injection plan failed: " + e.getClass().getSimpleName()));
+      report(
+          "Command Injection plan failed; job_id="
+              + id
+              + " error_type="
+              + e.getClass().getSimpleName());
+    }
+  }
+
+  private String commandInjectionTechnologyHint(AnalysisJob job) {
+    if (job.triage() == null || job.triage().technologies() == null) return "";
+    // HTTP metadata descriptions are not technology fingerprints and can exceed the API limit.
+    List<String> technologies =
+        job.triage().technologies().stream()
+            .filter(item -> item.category() != null && !item.category().startsWith("HTTP_"))
+            .map(item -> item.technology())
+            .filter(java.util.Objects::nonNull)
+            .map(String::trim)
+            .filter(value -> !value.isEmpty())
+            .distinct()
+            .limit(2)
+            .toList();
+    return String.join(", ", technologies);
+  }
+
   private void runActiveAgent(String id, String candidateId) {
     AnalysisJob job = states.get(id);
     if (job == null || candidateId == null) return;
+    if ("os_command_injection".equals(job.selectionSource())) {
+      if (job.commandInjectionActive() == null || job.commandInjectionActive().plan() == null)
+        return;
+      if (!enqueue(id, () -> runCommandInjectionActive(id, candidateId)))
+        publish(job.commandInjectionActiveFailed("Queue full or extension unloaded; retry later."));
+      return;
+    }
+    if ("xxe".equals(job.selectionSource())) {
+      if (job.xxeActive() == null || job.xxeActive().plan() == null) return;
+      if (!enqueue(id, () -> runXxeActive(id, candidateId)))
+        publish(job.xxePlanFailed("Queue full or extension unloaded; retry later."));
+      return;
+    }
     if ("authentication_logic".equals(job.selectionSource())) {
       if (!enqueueRag(id, () -> runAuthenticationActive(id, candidateId)))
         publish(job.authenticationActiveFailed("Queue full or extension unloaded; retry later."));
@@ -405,6 +516,74 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     if (job.activePlan() == null) return;
     if (!enqueue(id, () -> runActive(id, candidateId)))
       publish(job.activeFailed("Queue full or extension unloaded; retry later."));
+  }
+
+  private void runCommandInjectionActive(String id, String candidateId) {
+    AnalysisJob job = states.get(id);
+    if (job == null
+        || job.commandInjectionActive() == null
+        || job.commandInjectionActive().plan() == null) return;
+    try {
+      var run =
+          client.startCommandInjectionActiveRun(
+              job.commandInjectionActive().plan().planId(), candidateId, id);
+      publish(job.commandInjectionRunUpdated(run));
+      while (!run.terminal()) {
+        Thread.sleep(250);
+        if (!states.containsKey(id)) {
+          cancelCommandInjectionRunId(run.runId());
+          return;
+        }
+        run = client.getCommandInjectionActiveRun(run.runId());
+        job = states.get(id);
+        if (job == null) return;
+        publish(job.commandInjectionRunUpdated(run));
+      }
+      job = states.get(id);
+      if (job != null) publish(job.commandInjectionRunUpdated(run));
+      logging.logToOutput(
+          "[Infinite Monkey] Command Injection run finished; job_id="
+              + id
+              + " verdict="
+              + (run.result() == null ? "unknown" : run.result().verdict())
+              + " state="
+              + run.state());
+    } catch (InterruptedException e) {
+      job = states.get(id);
+      if (job != null
+          && job.commandInjectionActive() != null
+          && job.commandInjectionActive().run() != null)
+        cancelCommandInjectionRunId(job.commandInjectionActive().run().runId());
+      if (job != null)
+        publish(job.commandInjectionActiveFailed("Command Injection run interrupted."));
+      Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      job = states.get(id);
+      if (job != null) publish(job.commandInjectionActiveFailed(e.userMessage()));
+      report("Command Injection run failed; job_id=" + id + " error_code=" + e.code());
+    } catch (IOException e) {
+      job = states.get(id);
+      if (job != null)
+        publish(
+            job.commandInjectionActiveFailed(
+                "Backend unavailable or returned an invalid Command Injection run."));
+      report(
+          "Command Injection run failed; job_id="
+              + id
+              + " error_type="
+              + e.getClass().getSimpleName());
+    } catch (RuntimeException e) {
+      job = states.get(id);
+      if (job != null)
+        publish(
+            job.commandInjectionActiveFailed(
+                "Command Injection run failed: " + e.getClass().getSimpleName()));
+      report(
+          "Command Injection run failed; job_id="
+              + id
+              + " error_type="
+              + e.getClass().getSimpleName());
+    }
   }
 
   private void createAuthenticationActivePlan(String id) {
@@ -1177,6 +1356,80 @@ public final class AnalysisSubmissionService implements AutoCloseable {
       publish(job.failed("Queue full or extension unloaded; retry later."));
   }
 
+  private void createXxeActivePlan(String id) {
+    AnalysisJob job = states.get(id);
+    if (job == null) return;
+    try {
+      var plan = client.createXxeActivePlan(job.transaction(), id);
+      publish(job.xxePlanReady(plan));
+      logging.logToOutput(
+          "[Infinite Monkey] XXE plan created; job_id="
+              + id
+              + " candidates="
+              + plan.candidates().size()
+              + " planner="
+              + plan.plannerSource());
+    } catch (InterruptedException e) {
+      job = states.get(id);
+      if (job != null) publish(job.xxePlanFailed("XXE plan creation interrupted."));
+      Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      job = states.get(id);
+      if (job != null) publish(job.xxePlanFailed(e.userMessage()));
+      report("XXE plan failed; job_id=" + id + " error_code=" + e.code());
+    } catch (IOException | RuntimeException e) {
+      job = states.get(id);
+      if (job != null)
+        publish(job.xxePlanFailed("XXE plan failed: " + e.getClass().getSimpleName()));
+      report("XXE plan failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
+    }
+  }
+
+  private void runXxeActive(String id, String candidateId) {
+    AnalysisJob job = states.get(id);
+    if (job == null
+        || job.xxeActive() == null
+        || job.xxeActive().plan() == null
+        || candidateId == null) return;
+    publish(job.xxeAnalyzing(candidateId));
+    try {
+      var result = client.runXxeActivePlan(job.xxeActive().plan().planId(), candidateId, id);
+      boolean cancelled =
+          result.findings() != null
+              && !result.findings().isEmpty()
+              && result.findings().get(0).weakness() != null
+              && result.findings().get(0).weakness().equals("XXE active check cancelled");
+      publish(cancelled ? job.xxeCancelled(result) : job.completed(result));
+      logging.logToOutput(
+          "[Infinite Monkey] XXE active check completed; job_id="
+              + id
+              + " findings="
+              + result.findings().size());
+    } catch (InterruptedException e) {
+      job = states.get(id);
+      if (job != null) publish(job.xxePlanFailed("XXE active check interrupted."));
+      Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      job = states.get(id);
+      if (job != null) publish(job.xxePlanFailed(e.userMessage()));
+      report("XXE active check failed; job_id=" + id + " error_code=" + e.code());
+    } catch (IOException e) {
+      job = states.get(id);
+      if (job != null)
+        publish(
+            job.xxePlanFailed(
+                "Backend unavailable, timed out, or returned an invalid XXE response."));
+      report(
+          "XXE active check failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
+    } catch (RuntimeException e) {
+      job = states.get(id);
+      if (job != null)
+        publish(job.xxePlanFailed("XXE active check failed: " + e.getClass().getSimpleName()));
+      report(
+          "XXE active check failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
+    }
+  }
+
   private void analyzeSsti(String id) {
     AnalysisJob job = states.get(id);
     if (job == null) return;
@@ -1263,8 +1516,56 @@ public final class AnalysisSubmissionService implements AutoCloseable {
   }
 
   private void cancelActiveRun(AnalysisJob job) {
+    if ("os_command_injection".equals(job.selectionSource())) {
+      cancelCommandInjectionRun(job);
+      return;
+    }
+    if ("xxe".equals(job.selectionSource())) {
+      cancelXxeRun(job);
+      return;
+    }
     if (job.activeRun() == null || job.activeRun().terminal()) return;
     cancelRunId(job.activeRun().runId(), sstiJob(job));
+  }
+
+  private void cancelXxeRun(AnalysisJob job) {
+    Thread thread =
+        new Thread(
+            () -> {
+              try {
+                client.cancelXxeActiveRun(job.id());
+              } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+              } catch (IOException | RuntimeException ignored) {
+                // Best-effort cancellation; the worker request remains bounded by its timeout.
+              }
+            },
+            "infinite-monkey-xxe-cancel");
+    thread.setDaemon(true);
+    thread.start();
+  }
+
+  private void cancelCommandInjectionRun(AnalysisJob job) {
+    var active = job.commandInjectionActive();
+    if (active == null || active.run() == null || active.run().terminal()) return;
+    cancelCommandInjectionRunId(active.run().runId());
+  }
+
+  private void cancelCommandInjectionRunId(String runId) {
+    Thread thread =
+        new Thread(
+            () -> {
+              try {
+                client.cancelCommandInjectionActiveRun(runId);
+              } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+              } catch (IOException | RuntimeException ignored) {
+                // Best-effort cancellation; the UI row may already be gone.
+              }
+            },
+            "infinite-monkey-command-injection-cancel");
+    thread.setDaemon(true);
+    thread.start();
   }
 
   private void cancelRunId(String runId, boolean ssti) {

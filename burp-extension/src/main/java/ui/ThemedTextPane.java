@@ -16,7 +16,7 @@ final class ThemedTextPane extends JTextPane {
 
   ThemedTextPane() {
     setEditable(false);
-    setMargin(new Insets(12, 14, 12, 14));
+    setMargin(new Insets(11, 13, 11, 13));
     putClientProperty(JEditorPane.HONOR_DISPLAY_PROPERTIES, true);
     applyAppearance(palette, fonts);
   }

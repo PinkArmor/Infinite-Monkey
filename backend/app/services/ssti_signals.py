@@ -125,6 +125,10 @@ def suggest_opened_family(
     families = {item.family for item in hints}
     if "ssti" in families or (hint and ssti_param):
         opened.append("ssti")
+    if "os_command_injection" in families:
+        opened.append("os_command_injection")
+    if "xxe" in families:
+        opened.append("xxe")
     if "authentication_logic" in families:
         opened.append("authentication_logic")
     if "authorization_logic" in families:
@@ -139,7 +143,9 @@ def suggest_opened_family(
     for family in (
         "authorization_logic",
         "authentication_logic",
+        "xxe",
         "ssti",
+        "os_command_injection",
         "xss",
     ):
         if family in opened:

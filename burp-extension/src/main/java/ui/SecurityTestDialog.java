@@ -35,11 +35,21 @@ final class SecurityTestDialog {
     dialog.dispose();
     JPanel panel = (JPanel) pane.getMessage();
     JRadioButton xss = (JRadioButton) panel.getClientProperty("xssOption");
+    JRadioButton command = (JRadioButton) panel.getClientProperty("commandOption");
+    JRadioButton xxe = (JRadioButton) panel.getClientProperty("xxeOption");
     JRadioButton ssti = (JRadioButton) panel.getClientProperty("sstiOption");
     JRadioButton auth = (JRadioButton) panel.getClientProperty("authOption");
     JRadioButton idor = (JRadioButton) panel.getClientProperty("idorOption");
     boolean accepted = pane.getValue() == pane.getOptions()[1];
     if (!accepted) return false;
+    if (command != null && command.isEnabled() && command.isSelected()) {
+      lastChoice = "os_command_injection";
+      return true;
+    }
+    if (xxe != null && xxe.isEnabled() && xxe.isSelected()) {
+      lastChoice = "xxe";
+      return true;
+    }
     if (idor != null && idor.isEnabled() && idor.isSelected()) {
       lastChoice = "authorization_logic";
       return true;
@@ -68,22 +78,31 @@ final class SecurityTestDialog {
   static JOptionPane createOptionPane(AnalysisJob job) {
     JPanel panel = createPanel(job);
     JRadioButton xss = (JRadioButton) panel.getClientProperty("xssOption");
+    JRadioButton command = (JRadioButton) panel.getClientProperty("commandOption");
+    JRadioButton xxe = (JRadioButton) panel.getClientProperty("xxeOption");
     JRadioButton ssti = (JRadioButton) panel.getClientProperty("sstiOption");
     JRadioButton auth = (JRadioButton) panel.getClientProperty("authOption");
     JRadioButton idor = (JRadioButton) panel.getClientProperty("idorOption");
     var run = new JButton("Run Selected Test");
     Runnable refresh =
-        () ->
-            run.setEnabled(
-                (xss != null && xss.isEnabled() && xss.isSelected())
-                    || (ssti != null && ssti.isEnabled() && ssti.isSelected())
-                    || (auth != null && auth.isEnabled() && auth.isSelected())
-                    || (idor != null && idor.isEnabled() && idor.isSelected()));
+        () -> {
+          boolean selectedXxe = xxe != null && xxe.isEnabled() && xxe.isSelected();
+          boolean selectedOther =
+              (xss != null && xss.isEnabled() && xss.isSelected())
+                  || (ssti != null && ssti.isEnabled() && ssti.isSelected())
+                  || (auth != null && auth.isEnabled() && auth.isSelected())
+                  || (idor != null && idor.isEnabled() && idor.isSelected())
+                  || (command != null && command.isEnabled() && command.isSelected());
+          run.setText(selectedXxe ? "Continue to Plan" : "Run Selected Test");
+          run.setEnabled(selectedXxe || selectedOther);
+        };
+    if (xxe != null) xxe.addActionListener(ignored -> refresh.run());
     refresh.run();
     if (xss != null) xss.addActionListener(ignored -> refresh.run());
     if (ssti != null) ssti.addActionListener(ignored -> refresh.run());
     if (auth != null) auth.addActionListener(ignored -> refresh.run());
     if (idor != null) idor.addActionListener(ignored -> refresh.run());
+    if (command != null) command.addActionListener(ignored -> refresh.run());
     Object[] options = {"Cancel", run};
     var pane =
         new JOptionPane(
@@ -98,7 +117,7 @@ final class SecurityTestDialog {
   }
 
   static JPanel createPanel(AnalysisJob job) {
-    var panel = new JPanel(new BorderLayout(10, 10));
+    var panel = new JPanel(new BorderLayout(9, 9));
     panel.add(
         new JLabel("Select a test based on the current Security Test Planner review."),
         BorderLayout.NORTH);
@@ -106,7 +125,10 @@ final class SecurityTestDialog {
     list.setLayout(new BoxLayout(list, BoxLayout.Y_AXIS));
     List<FamilyCapability> families =
         job.triage() == null
-            ? List.of(new FamilyCapability("injection", "xss", "supported_now"))
+            ? List.of(
+                new FamilyCapability("injection", "xss", "supported_now"),
+                new FamilyCapability("injection", "os_command_injection", "supported_now"),
+                new FamilyCapability("injection", "xxe", "supported_now"))
             : job.triage().familyCatalog();
     boolean hasResponse = job.transaction() != null && job.transaction().response() != null;
     boolean xssSuggested = isXssSuggested(job);
@@ -118,19 +140,23 @@ final class SecurityTestDialog {
             : job.triage().bugBoundary().suggestedFamily();
     var group = new ButtonGroup();
     for (String domain : List.of("injection", "authentication", "authorization")) {
-      var section = new JPanel(new GridLayout(0, 1, 0, 3));
+      var section = new JPanel(new GridLayout(0, 1, 0, 2));
       section.setBorder(javax.swing.BorderFactory.createTitledBorder(domainLabel(domain)));
       boolean found = false;
       for (var family : families) {
         if (!domain.equals(family.domain())) continue;
         found = true;
         boolean xssFamily = family.family().equals("xss");
+        boolean commandFamily = family.family().equals("os_command_injection");
+        boolean xxeFamily = family.family().equals("xxe");
         boolean sstiFamily = family.family().equals("ssti");
         boolean authFamily = family.family().equals("authentication_logic");
         boolean idorFamily = family.family().equals("authorization_logic");
         boolean runnable =
             (xssFamily && isXssRunnable(job))
                 || (sstiFamily && isSstiRunnable(job))
+                || (commandFamily && isCommandInjectionRunnable(job))
+                || (xxeFamily && isXxeRunnable(job))
                 || (authFamily && isAuthenticationLogicRunnable(job))
                 || (idorFamily && isAuthorizationLogicRunnable(job));
         boolean suggested =
@@ -148,6 +174,8 @@ final class SecurityTestDialog {
         option.setSelected(suggested);
         option.putClientProperty("html.disable", true);
         if (xssFamily) panel.putClientProperty("xssOption", option);
+        if (commandFamily) panel.putClientProperty("commandOption", option);
+        if (xxeFamily) panel.putClientProperty("xxeOption", option);
         if (sstiFamily) panel.putClientProperty("sstiOption", option);
         if (authFamily) panel.putClientProperty("authOption", option);
         if (idorFamily) panel.putClientProperty("idorOption", option);
@@ -157,22 +185,24 @@ final class SecurityTestDialog {
       if (found) list.add(section);
     }
     var scroll = new JScrollPane(list);
-    scroll.setPreferredSize(new Dimension(520, 310));
+    scroll.setPreferredSize(new Dimension(519, 309));
     panel.add(scroll, BorderLayout.CENTER);
     String message =
-        !hasResponse
+        !hasResponse && !isCommandInjectionRunnable(job) && !isXxeRunnable(job)
             ? "Capture a response before running a security test."
             : "authorization_logic".equals(suggestedFamily)
                 ? "Horizontal IDOR Review is suggested for this request. Review hints do not confirm a vulnerability."
                 : "authentication_logic".equals(suggestedFamily)
                     ? "Authentication Logic Review is suggested. Review hints do not confirm a vulnerability."
-                    : !supported
-                        ? "XSS analysis is not supported by this backend."
-                        : "ssti".equals(suggestedFamily)
-                            ? "SSTI is suggested. Review hints do not confirm a vulnerability."
-                            : xssSuggested
-                                ? "XSS is suggested by Security Test Planner. Review hints do not confirm a vulnerability."
-                                : "This test is not strongly suggested. Running it may produce low-confidence or no results.";
+                    : "xxe".equals(suggestedFamily)
+                        ? "XXE is suggested for this XML request. Create a plan to review XML locations; a confirmed run sends at most four requests to a loopback target."
+                        : !supported
+                            ? "XSS analysis is not supported by this backend."
+                            : "ssti".equals(suggestedFamily)
+                                ? "SSTI is suggested. Review hints do not confirm a vulnerability."
+                                : xssSuggested
+                                    ? "XSS is suggested by Security Test Planner. Review hints do not confirm a vulnerability."
+                                    : "This test is not strongly suggested. Running it may produce low-confidence or no results.";
     panel.add(new JLabel(message), BorderLayout.SOUTH);
     return panel;
   }
@@ -189,6 +219,61 @@ final class SecurityTestDialog {
     if (job.triage() == null) return false;
     return job.triage().familyCatalog().stream()
         .anyMatch(f -> f.family().equals("ssti") && f.supportStatus().equals("supported_now"));
+  }
+
+  static boolean isCommandInjectionRunnable(AnalysisJob job) {
+    if (job == null
+        || job.transaction() == null
+        || job.transaction().request() == null
+        || job.status() != model.AnalysisStatus.WAITING_CONFIRMATION
+            && job.status() != model.AnalysisStatus.TRIAGE_FAILED) return false;
+    if (job.triage() == null) return true;
+    return job.triage().familyCatalog().stream()
+        .anyMatch(
+            family ->
+                family.family().equals("os_command_injection")
+                    && family.supportStatus().equals("supported_now"));
+  }
+
+  static boolean isXxeRunnable(AnalysisJob job) {
+    if (job == null
+        || job.transaction() == null
+        || job.transaction().request() == null
+        || job.status() != model.AnalysisStatus.WAITING_CONFIRMATION
+            && job.status() != model.AnalysisStatus.TRIAGE_FAILED) return false;
+    var request = job.transaction().request();
+    String method = request.method() == null ? "" : request.method().toUpperCase();
+    if (!List.of("POST", "PUT", "PATCH").contains(method)) return false;
+    String body = request.body();
+    if (body == null || body.isBlank()) return false;
+    boolean xmlBody =
+        body.matches(
+            "(?is)^\\s*(?:<\\?xml\\b[^?]*\\?>\\s*)?<(?!html(?:\\s|>))[A-Za-z_][\\w.:-]*(?:\\s|>).*");
+    boolean xmlType = false;
+    if (request.headerEntries() != null) {
+      xmlType =
+          request.headerEntries().stream()
+              .anyMatch(
+                  header ->
+                      header.name().equalsIgnoreCase("Content-Type")
+                          && (header.value().toLowerCase().contains("+xml")
+                              || List.of("application/xml", "text/xml")
+                                  .contains(header.value().split(";", 2)[0].trim().toLowerCase())));
+    } else if (request.headers() != null) {
+      xmlType =
+          request.headers().entrySet().stream()
+              .anyMatch(
+                  entry ->
+                      entry.getKey().equalsIgnoreCase("Content-Type")
+                          && (entry.getValue().toLowerCase().contains("+xml")
+                              || List.of("application/xml", "text/xml")
+                                  .contains(
+                                      entry.getValue().split(";", 2)[0].trim().toLowerCase())));
+    }
+    if (!xmlBody && !xmlType) return false;
+    if (job.triage() == null) return true;
+    return job.triage().familyCatalog().stream()
+        .anyMatch(f -> f.family().equals("xxe") && f.supportStatus().equals("supported_now"));
   }
 
   static boolean isAuthenticationLogicRunnable(AnalysisJob job) {
@@ -224,6 +309,8 @@ final class SecurityTestDialog {
   static boolean isSecurityTestRunnable(AnalysisJob job) {
     return isXssRunnable(job)
         || isSstiRunnable(job)
+        || isCommandInjectionRunnable(job)
+        || isXxeRunnable(job)
         || isAuthenticationLogicRunnable(job)
         || isAuthorizationLogicRunnable(job);
   }
@@ -251,6 +338,7 @@ final class SecurityTestDialog {
       case "xss" -> "XSS";
       case "sqli" -> "SQL Injection";
       case "os_command_injection" -> "OS Command Injection";
+      case "xxe" -> "XML External Entity (XXE)";
       case "ssti" -> "SSTI";
       case "ssrf" -> "SSRF";
       case "authentication_logic" -> "Authentication Logic Review";

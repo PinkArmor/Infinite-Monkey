@@ -8,7 +8,7 @@ import java.awt.Font;
 /** Extension font sizes relative to Burp's display and HTTP editor preferences. */
 record UiFonts(Font display, Font editor) {
   static final UiFonts DEFAULT =
-      new UiFonts(new Font(Font.DIALOG, Font.PLAIN, 14), new Font(Font.MONOSPACED, Font.PLAIN, 14));
+      new UiFonts(new Font(Font.DIALOG, Font.PLAIN, 13), new Font(Font.MONOSPACED, Font.PLAIN, 13));
 
   static UiFonts fromBurp(UserInterface ui) {
     return new UiFonts(
@@ -17,7 +17,7 @@ record UiFonts(Font display, Font editor) {
   }
 
   private static Font enlarged(Font base, Font fallback) {
-    return base == null ? fallback : base.deriveFont(base.getSize2D() + 2f);
+    return base == null ? fallback : base.deriveFont(base.getSize2D() + 1f);
   }
 
   static void applyDisplayFont(Component component, Font display) {

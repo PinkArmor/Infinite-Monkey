@@ -24,7 +24,7 @@ public final class BugBoundaryPanel extends JPanel {
   private String summary = "";
 
   public BugBoundaryPanel() {
-    super(new BorderLayout(10, 10));
+    super(new BorderLayout(9, 9));
     add(new JScrollPane(content), BorderLayout.CENTER);
     var actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
     for (var button : List.of(retryTriage, chooseTest, retryXss, retryAuthentication))
@@ -229,7 +229,7 @@ public final class BugBoundaryPanel extends JPanel {
           case "authorization" -> palette.evidence();
           default -> palette.accent();
         };
-    return "<table cellpadding='8' cellspacing='0' width='100%' bgcolor='"
+    return "<table cellpadding='7' cellspacing='0' width='100%' bgcolor='"
         + UiPalette.hex(palette.tint(ink))
         + "'><tr><td>"
         + bold(ink, title);

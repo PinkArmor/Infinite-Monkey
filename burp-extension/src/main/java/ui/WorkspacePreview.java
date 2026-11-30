@@ -291,7 +291,7 @@ final class WorkspacePreview {
         + UiPalette.hex(palette.surface())
         + "' text='"
         + UiPalette.hex(palette.text())
-        + "'><font size='6' color='"
+        + "'><font size='5' color='"
         + UiPalette.hex(palette.accent())
         + "'><b>"
         + escape(title)
@@ -299,13 +299,13 @@ final class WorkspacePreview {
         + UiPalette.hex(palette.muted())
         + "'>"
         + escape(subtitle)
-        + "</font><br><br>"
+        + "</font><br>"
         + body
         + "</body></html>";
   }
 
   private String banner(String label, String detail) {
-    return "<table width='100%' cellpadding='9' cellspacing='0' bgcolor='"
+    return "<table width='100%' cellpadding='8' cellspacing='0' bgcolor='"
         + UiPalette.hex(palette.alternateSurface())
         + "'><tr><td><font color='"
         + UiPalette.hex(palette.preview())
@@ -313,13 +313,13 @@ final class WorkspacePreview {
         + escape(label)
         + "</b></font><font color='"
         + UiPalette.hex(palette.muted())
-        + "'>&nbsp;&nbsp;"
+        + "'>&nbsp;"
         + escape(detail)
         + "</font></td></tr></table><br>";
   }
 
   private String note(String title, String body) {
-    return "<table width='100%' cellpadding='10' cellspacing='0' bgcolor='"
+    return "<table width='100%' cellpadding='9' cellspacing='0' bgcolor='"
         + UiPalette.hex(palette.alternateSurface())
         + "'><tr><td><font color='"
         + UiPalette.hex(palette.accent())
@@ -334,7 +334,7 @@ final class WorkspacePreview {
 
   private String code(String value) {
     String shown = escape(value).replace(" ", "&nbsp;").replace("\n", "<br>");
-    return "<table width='100%' cellpadding='10' cellspacing='0' bgcolor='"
+    return "<table width='100%' cellpadding='9' cellspacing='0' bgcolor='"
         + UiPalette.hex(palette.background())
         + "'><tr><td><font face='Consolas' color='"
         + UiPalette.hex(palette.text())
@@ -345,7 +345,7 @@ final class WorkspacePreview {
 
   private String table(String[] headings, String[][] rows) {
     StringBuilder out =
-        new StringBuilder("<table width='100%' cellpadding='9' cellspacing='0' bgcolor='")
+        new StringBuilder("<table width='100%' cellpadding='8' cellspacing='0' bgcolor='")
             .append(UiPalette.hex(palette.alternateSurface()))
             .append("'><tr>");
     for (String heading : headings) {

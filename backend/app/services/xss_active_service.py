@@ -38,6 +38,10 @@ from app.domain.models.xss_active import (
     XssProbeStep,
 )
 from app.services.http_normalizer import HttpNormalizer, header_entries, media_type
+from app.services.active_http_transport import (
+    active_http_client,
+    copy_request_headers,
+)
 from app.services.response_form_inputs import (
     ResponseFormProbe,
     form_probe,
@@ -67,6 +71,10 @@ class XssActiveError(RuntimeError):
     def __init__(self, code: str, message: str):
         self.code = code
         super().__init__(message)
+
+
+class _XssJsonObjectPairs(list):
+    """Keep duplicate JSON object keys so an active probe changes one occurrence."""
 
 
 @dataclass(frozen=True)
@@ -171,6 +179,7 @@ PAYLOAD_BY_ID = {item.payload_id: item for item in PAYLOADS}
 COPY_HEADERS = {
     "accept",
     "accept-language",
+    "authorization",
     "content-type",
     "cookie",
     "referer",
@@ -270,27 +279,20 @@ class ActiveHttpSender:
                     "Form active probing is only enabled for POST requests.",
                 )
             body = self._mutate_pairs(body, target, payload)
+        elif target.location == InputLocation.JSON:
+            body = self._mutate_json(body, target, payload)
         else:
             raise XssActiveError(
                 "ACTIVE_INPUT_NOT_MUTABLE",
-                "Only query and form-urlencoded inputs are mutable for active XSS "
+                "Only query, form-urlencoded, and JSON inputs are mutable for active XSS "
                 "testing.",
             )
 
-        headers = {
-            item.name: item.value
-            for item in header_entries(transaction.request)
-            if item.name.lower() in COPY_HEADERS
-        }
+        headers = dict(copy_request_headers(transaction.request, COPY_HEADERS))
         if form is not None and method != "GET":
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         try:
-            with httpx.Client(
-                timeout=self.timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-                transport=self.transport,
-            ) as client:
+            with active_http_client(self.timeout_seconds, self.transport) as client:
                 response = client.request(method, url, headers=headers, content=body)
                 response, hops = self._follow_stored_redirects(
                     client, response, url, method, body, headers
@@ -488,6 +490,74 @@ class ActiveHttpSender:
                 )
         return urlencode(updated, doseq=True)
 
+    def _mutate_json(self, raw: str, target: NormalizedInput, payload: str) -> str:
+        try:
+            root = json.loads(raw, object_pairs_hook=_XssJsonObjectPairs)
+        except (ValueError, RecursionError):
+            raise XssActiveError("ACTIVE_JSON_INVALID", "JSON request body is invalid.") from None
+        counter: dict[str, int] = {}
+        root, changed = self._replace_json_value(
+            root, target, payload, counter, path="$", name="$", depth=0
+        )
+        if not changed:
+            raise XssActiveError(
+                "ACTIVE_INPUT_NOT_FOUND", "Selected JSON input was not found."
+            )
+        return self._dump_json_value(root)
+
+    def _replace_json_value(
+        self, value, target, payload, counter, *, path: str, name: str, depth: int
+    ):
+        if depth > 64:
+            return value, False
+        if isinstance(value, _XssJsonObjectPairs):
+            for index, (key, child) in enumerate(value):
+                updated, changed = self._replace_json_value(
+                    child,
+                    target,
+                    payload,
+                    counter,
+                    path=f"{path}[{json.dumps(key, ensure_ascii=False)}]",
+                    name=str(key),
+                    depth=depth + 1,
+                )
+                if changed:
+                    value[index] = (key, updated)
+                    return value, True
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                updated, changed = self._replace_json_value(
+                    child,
+                    target,
+                    payload,
+                    counter,
+                    path=f"{path}[{index}]",
+                    name=str(index),
+                    depth=depth + 1,
+                )
+                if changed:
+                    value[index] = updated
+                    return value, True
+        else:
+            counter[name] = counter.get(name, 0) + 1
+            if (
+                name == target.name
+                and counter[name] == target.occurrence
+                and path == (target.path or "$")
+            ):
+                return payload, True
+        return value, False
+
+    def _dump_json_value(self, value) -> str:
+        if isinstance(value, _XssJsonObjectPairs):
+            return "{" + ",".join(
+                json.dumps(key, ensure_ascii=False) + ":" + self._dump_json_value(child)
+                for key, child in value
+            ) + "}"
+        if isinstance(value, list):
+            return "[" + ",".join(self._dump_json_value(child) for child in value) + "]"
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
 
 class XssActiveService:
     def __init__(
@@ -525,7 +595,7 @@ class XssActiveService:
         request_inputs = [
             item
             for item in normalized.inputs
-            if item.location in {InputLocation.QUERY, InputLocation.FORM}
+            if item.location in {InputLocation.QUERY, InputLocation.FORM, InputLocation.JSON}
         ]
         form_probes: dict[str, ResponseFormProbe] = {}
         probe_inputs: list[NormalizedInput] = []

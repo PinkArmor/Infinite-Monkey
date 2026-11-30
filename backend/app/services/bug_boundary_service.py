@@ -1,6 +1,7 @@
 """Passive, deterministic routing hints; never a vulnerability verdict."""
 
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -24,6 +25,7 @@ from app.observation.technology_summary import (
     summarize_http_metadata,
     summarize_technologies,
 )
+from app.services.http_normalizer import header_entries
 from app.services.ssti_signals import suggest_opened_family, technology_hint
 
 _DOMAINS = {"injection", "authentication", "authorization"}
@@ -46,7 +48,12 @@ def _catalog(path: Path) -> tuple[dict, ...]:
             or rule_id in ids
             or rule.get("domain") not in _DOMAINS
             or rule.get("support_status") not in _STATUSES
-            or rule.get("kind") not in {"correlation", "semantic", "path"}
+            or rule.get("kind") not in {
+                "correlation",
+                "semantic",
+                "path",
+                "body_signature",
+            }
             or rule.get("confidence") not in {"low", "medium", "high"}
             or rule.get("action") not in {"run_xss_analysis", "review_hint"}
             or not isinstance(rule.get("family"), str)
@@ -200,6 +207,44 @@ class BugBoundaryService:
                             evidence_ids=xss_ids,
                         )
                     )
+                continue
+            if rule["kind"] == "body_signature":
+                body = transaction.request.body or ""
+                content_types = {
+                    item.value.split(";", 1)[0].strip().lower()
+                    for item in header_entries(transaction.request)
+                    if item.name.lower() == "content-type"
+                }
+                xml_media_type = len(content_types) == 1 and (
+                    next(iter(content_types)) in {"application/xml", "text/xml"}
+                    or next(iter(content_types)).endswith("+xml")
+                )
+                xml_body = bool(
+                    re.match(
+                        r"\s*(?:<\?xml\b[^?]*\?>\s*)?<([A-Za-z_][\w.:-]*)(?:\s|>)",
+                        body,
+                    )
+                    and not re.match(
+                        r"\s*(?:<\?xml\b[^?]*\?>\s*)?<html(?:\s|>)", body, re.I
+                    )
+                )
+                if not body.strip() or not (xml_media_type or xml_body):
+                    continue
+                identifier = add_evidence(
+                    "request.body",
+                    "The request body has an XML media type or XML document signature; external entity resolution is not established.",
+                )
+                hints.append(
+                    ReviewHint(
+                        rule_id=rule["rule_id"],
+                        domain=rule["domain"],
+                        family=rule["family"],
+                        confidence=rule["confidence"],
+                        support_status=rule["support_status"],
+                        reason=rule["reason"],
+                        evidence_ids=[identifier] if identifier else [],
+                    )
+                )
                 continue
             if rule["kind"] == "path":
                 matched = sorted(segments.intersection(rule["path_segments"]))

@@ -12,10 +12,12 @@ from app.api.authentication import router as authentication_router
 from app.api.authentication_active import router as authentication_active_router
 from app.api.authorization import router as authorization_router
 from app.api.authorization_active import router as authorization_active_router
+from app.api.command_injection_active import router as command_injection_active_router
 from app.api.ssti_active import router as ssti_active_router
 from app.api.triage import router as triage_router
 from app.api.xss_active import router as xss_active_router
 from app.api.xss_bypass import router as xss_bypass_router
+from app.api.xxe_active import router as xxe_active_router
 from app.domain.errors import AnalysisError
 from app.domain.interfaces.analyzer import Analyzer
 from app.domain.interfaces.llm_client import LLMClientError
@@ -53,6 +55,10 @@ from app.services.authentication_active_service import (
 )
 from app.services.authorization_active_service import AuthorizationActiveService
 from app.services.bug_boundary_service import BugBoundaryService
+from app.services.command_injection_active_service import (
+    CommandInjectionActiveError,
+    CommandInjectionActiveService,
+)
 from app.services.error_codes import error_code
 from app.services.http_normalizer import HttpNormalizer
 from app.services.ssti_active_service import SstiActiveError, SstiActiveService
@@ -64,6 +70,7 @@ from app.services.xss_browser_verification_service import (
 )
 from app.services.xss_bypass_service import XssBypassError, XssBypassService
 from app.services.xss_finding_mapper import XssFindingMapper
+from app.services.xxe_active_service import XxeActiveError, XxeActiveService
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -79,6 +86,10 @@ def completion_stage(request: Request) -> str:
         return "xss_bypass_complete"
     if request.url.path.startswith("/api/v1/ssti/active"):
         return "ssti_active_complete"
+    if request.url.path.startswith("/api/v1/command-injection/active"):
+        return "command_injection_active_complete"
+    if request.url.path.startswith("/api/v1/xxe/active"):
+        return "xxe_active_complete"
     if request.url.path.startswith("/api/v1/authentication/active"):
         return "authentication_active_complete"
     if request.url.path.startswith("/api/v1/authentication/"):
@@ -172,6 +183,15 @@ def create_app(
         application.state.xss_bypass_service
     )
     application.state.llm_client_factory = llm_factory
+    command_planner = os.getenv("COMMAND_INJECTION_PLANNER", "qwen").strip().lower()
+    if command_planner not in {"qwen", "rule"}:
+        raise ValueError("COMMAND_INJECTION_PLANNER must be qwen or rule")
+    application.state.command_injection_active_service = CommandInjectionActiveService(
+        llm_client_factory=llm_factory if command_planner == "qwen" else None,
+    )
+    application.state.xxe_active_service = XxeActiveService(
+        llm_client_factory=llm_factory if command_planner == "qwen" else None,
+    )
     application.state.ssti_active_service = ssti_active_service or SstiActiveService(
         llm_client_factory=llm_factory,
     )
@@ -194,6 +214,8 @@ def create_app(
     application.include_router(xss_active_router)
     application.include_router(xss_bypass_router)
     application.include_router(ssti_active_router)
+    application.include_router(command_injection_active_router)
+    application.include_router(xxe_active_router)
     application.state.authorization_retrieval = (
         authorization_retrieval_service or AuthorizationRetrievalService()
     )
@@ -215,12 +237,16 @@ def create_app(
 
     @application.middleware("http")
     async def analysis_trace(request: Request, call_next):
+        if request.url.path.startswith("/api/v1/xxe/active/callback/"):
+            return await call_next(request)
         if (
             request.url.path not in {"/api/v1/analyze", "/api/v1/triage"}
             and not request.url.path.startswith("/api/v1/xss/active")
             and not request.url.path.startswith("/api/v1/xss/browser-verifications")
             and not request.url.path.startswith("/api/v1/xss/bypass-runs")
             and not request.url.path.startswith("/api/v1/ssti/")
+            and not request.url.path.startswith("/api/v1/command-injection/")
+            and not request.url.path.startswith("/api/v1/xxe/active/")
             and not request.url.path.startswith("/api/v1/authentication/")
             and not request.url.path.startswith("/api/v1/authorization/")
         ):
@@ -297,6 +323,38 @@ def create_app(
             },
         )
 
+    @application.exception_handler(CommandInjectionActiveError)
+    async def command_injection_active_failed(
+        request: Request, exc: CommandInjectionActiveError
+    ) -> JSONResponse:
+        logger.error("command_injection_active_failed error_code=%s", exc.code)
+        stage_event(
+            completion_stage(request),
+            "failed",
+            request.state.analysis_started,
+            error_code=exc.code,
+        )
+        return JSONResponse(
+            status_code=422,
+            content={
+                "status": "error",
+                "error": {"code": exc.code, "message": str(exc)},
+            },
+        )
+
+    @application.exception_handler(XxeActiveError)
+    async def xxe_active_failed(request: Request, exc: XxeActiveError) -> JSONResponse:
+        logger.error("xxe_active_failed error_code=%s", exc.code)
+        stage_event(
+            completion_stage(request),
+            "failed",
+            request.state.analysis_started,
+            error_code=exc.code,
+        )
+        return JSONResponse(
+            status_code=422,
+            content={"status": "error", "error": {"code": exc.code, "message": str(exc)}},
+        )
     @application.exception_handler(AuthenticationActiveError)
     async def authentication_active_failed(
         request: Request, exc: AuthenticationActiveError

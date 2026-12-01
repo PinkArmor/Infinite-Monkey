@@ -112,7 +112,7 @@ class InfiniteMonkeyTabTest {
     var job =
         AnalysisJob.queued("POST", request.url())
             .withTransaction(new HttpTransaction(request, null))
-            .xxeAnalyzing();
+            .xxeAnalyzing("cand-1");
     try {
       SwingUtilities.invokeAndWait(
           () -> {
@@ -1661,6 +1661,172 @@ class InfiniteMonkeyTabTest {
     assertTrue(pdf.contains("Confirmation replay"));
     assertTrue(pdf.contains("CWE-697"));
     assertTrue(pdf.contains("CWE reference:"));
+  }
+
+  @Test
+  void jwtOauthDialogOptionAndReportFormattingWorkEndToEnd() {
+    var tx =
+        new HttpTransaction(
+            new HttpRequestData(
+                "GET",
+                "http://127.0.0.1:9007/vulnerable/jwt/alg-none/admin",
+                Map.of("authorization", "Bearer tok"),
+                "",
+                Map.of()),
+            new HttpResponseData(403, Map.of(), "{\"error\":\"admin required\"}"));
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(
+                new FamilyCapability("authentication", "jwt_oauth", "supported_now"),
+                new FamilyCapability("injection", "xss", "supported_now")),
+            new BugBoundaryResult(
+                List.of(),
+                List.of(),
+                new BugBoundaryResult.Actions(
+                    new TriageActionState("disabled", "weak_correlation", "", false, List.of()),
+                    new TriageActionState("enabled", "manual_override_available", "", true, List.of())),
+                "jwt_oauth"),
+            new TriageResponse.BackendCapabilities("llm_context", true, true, true));
+    var job = AnalysisJob.queued("GET", tx.request().url()).withTransaction(tx).waiting(triage);
+    assertTrue(SecurityTestDialog.isJwtOauthRunnable(job));
+    JPanel panel = SecurityTestDialog.createPanel(job);
+    JRadioButton radio = findRadio(panel, "JWT & OAuth Review");
+    assertNotNull(radio);
+    assertTrue(radio.isEnabled());
+    assertTrue(radio.isSelected());
+
+    var candidate =
+        new AuthenticationActiveCandidate(
+            "jwt_alg_none-1",
+            "jwt_alg_none",
+            "JWT alg=none",
+            "Unsigned JWT",
+            List.of(),
+            "Bearer none",
+            "200 OK");
+    var plan =
+        new AuthenticationActivePlan(
+            "success",
+            "jwt-plan-ui",
+            600,
+            List.of(candidate),
+            "jwt_alg_none-1",
+            "Selected alg=none",
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-JWT-001", "jwt_alg_none", "https://portswigger.net/web-security/jwt", 0.9)),
+            "preview");
+    var confirm =
+        new AuthenticationActiveConfirm(
+            "success",
+            "jwt-run-ui",
+            true,
+            "confirmed_bypass",
+            "jwt_alg_none",
+            "high",
+            "CWE-347",
+            8.1,
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+            List.of(),
+            List.of(),
+            "Replay confirmed.");
+    var completed =
+        job.jwtOauthAnalyzing()
+            .authenticationActivePlanning()
+            .authenticationActiveReady(plan)
+            .authenticationConfirmed(confirm);
+    String md = XssReport.markdown(completed);
+    assertTrue(md.contains("# JWT & OAuth Review — jwt_alg_none"));
+    assertTrue(md.contains("Report `JWTOAUTH-"));
+    String pdf = new String(XssReport.pdf(completed), java.nio.charset.StandardCharsets.US_ASCII);
+    assertTrue(pdf.contains("JWT & OAuth Review"));
+  }
+
+  @Test
+  void contextAccessDialogOptionAndReportFormattingWorkEndToEnd() {
+    var tx =
+        new HttpTransaction(
+            new HttpRequestData(
+                "POST",
+                "http://127.0.0.1:9008/vulnerable/context/checkout/confirm",
+                Map.of("content-type", "application/json"),
+                "{\"step\":1}",
+                Map.of()),
+            new HttpResponseData(403, Map.of(), "{\"error\":\"verification required\"}"));
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(
+                new FamilyCapability("authorization", "context_access_control", "supported_now"),
+                new FamilyCapability("injection", "xss", "supported_now")),
+            new BugBoundaryResult(
+                List.of(),
+                List.of(),
+                new BugBoundaryResult.Actions(
+                    new TriageActionState("disabled", "weak_correlation", "", false, List.of()),
+                    new TriageActionState(
+                        "enabled", "manual_override_available", "", true, List.of())),
+                "context_access_control"),
+            new TriageResponse.BackendCapabilities("llm_context", true, true, true));
+    var job = AnalysisJob.queued("POST", tx.request().url()).withTransaction(tx).waiting(triage);
+    assertTrue(SecurityTestDialog.isContextAccessRunnable(job));
+    JPanel panel = SecurityTestDialog.createPanel(job);
+    JRadioButton radio = findRadio(panel, "Context-Dependent Access Control");
+    assertNotNull(radio);
+    assertTrue(radio.isEnabled());
+    assertTrue(radio.isSelected());
+
+    var candidate =
+        new AuthenticationActiveCandidate(
+            "context_workflow_step_skip-1",
+            "context_workflow_step_skip",
+            "Multi-step skip",
+            "Step skip",
+            List.of(),
+            "step=3",
+            "200 OK");
+    var plan =
+        new AuthenticationActivePlan(
+            "success",
+            "ctx-plan-ui",
+            600,
+            List.of(candidate),
+            "context_workflow_step_skip-1",
+            "Selected step=3",
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-CTX-001",
+                    "context_workflow_step_skip",
+                    "https://portswigger.net/web-security/access-control#multi-step-processes",
+                    0.91)),
+            "preview");
+    var confirm =
+        new AuthenticationActiveConfirm(
+            "success",
+            "ctx-run-ui",
+            true,
+            "confirmed_bypass",
+            "context_workflow_step_skip",
+            "high",
+            "CWE-841",
+            7.5,
+            "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+            List.of(),
+            List.of(),
+            "Replay confirmed.");
+    var completed =
+        job.contextAccessAnalyzing()
+            .authenticationActivePlanning()
+            .authenticationActiveReady(plan)
+            .authenticationConfirmed(confirm);
+    String md = XssReport.markdown(completed);
+    assertTrue(md.contains("# Context-Dependent Access Control — context_workflow_step_skip"));
+    assertTrue(md.contains("Report `CTXAC-"));
+    String pdf = new String(XssReport.pdf(completed), java.nio.charset.StandardCharsets.US_ASCII);
+    assertTrue(pdf.contains("Context-Dependent Access Control"));
   }
 
   private static JRadioButton findRadio(Container parent, String prefix) {

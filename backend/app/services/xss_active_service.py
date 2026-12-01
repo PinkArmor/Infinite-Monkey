@@ -37,11 +37,11 @@ from app.domain.models.xss_active import (
     XssPayloadOption,
     XssProbeStep,
 )
-from app.services.http_normalizer import HttpNormalizer, header_entries, media_type
 from app.services.active_http_transport import (
     active_http_client,
     copy_request_headers,
 )
+from app.services.http_normalizer import HttpNormalizer, header_entries, media_type
 from app.services.response_form_inputs import (
     ResponseFormProbe,
     form_probe,
@@ -494,7 +494,9 @@ class ActiveHttpSender:
         try:
             root = json.loads(raw, object_pairs_hook=_XssJsonObjectPairs)
         except (ValueError, RecursionError):
-            raise XssActiveError("ACTIVE_JSON_INVALID", "JSON request body is invalid.") from None
+            raise XssActiveError(
+                "ACTIVE_JSON_INVALID", "JSON request body is invalid."
+            ) from None
         counter: dict[str, int] = {}
         root, changed = self._replace_json_value(
             root, target, payload, counter, path="$", name="$", depth=0
@@ -550,10 +552,16 @@ class ActiveHttpSender:
 
     def _dump_json_value(self, value) -> str:
         if isinstance(value, _XssJsonObjectPairs):
-            return "{" + ",".join(
-                json.dumps(key, ensure_ascii=False) + ":" + self._dump_json_value(child)
-                for key, child in value
-            ) + "}"
+            return (
+                "{"
+                + ",".join(
+                    json.dumps(key, ensure_ascii=False)
+                    + ":"
+                    + self._dump_json_value(child)
+                    for key, child in value
+                )
+                + "}"
+            )
         if isinstance(value, list):
             return "[" + ",".join(self._dump_json_value(child) for child in value) + "]"
         return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
@@ -595,7 +603,8 @@ class XssActiveService:
         request_inputs = [
             item
             for item in normalized.inputs
-            if item.location in {InputLocation.QUERY, InputLocation.FORM, InputLocation.JSON}
+            if item.location
+            in {InputLocation.QUERY, InputLocation.FORM, InputLocation.JSON}
         ]
         form_probes: dict[str, ResponseFormProbe] = {}
         probe_inputs: list[NormalizedInput] = []

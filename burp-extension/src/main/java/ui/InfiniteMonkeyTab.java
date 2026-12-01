@@ -487,6 +487,14 @@ public final class InfiniteMonkeyTab extends JPanel {
       performJobAction(JobAction.RUN_AUTHENTICATION_LOGIC);
       return;
     }
+    if ("jwt_oauth".equals(choice)) {
+      performJobAction(JobAction.RUN_JWT_OAUTH);
+      return;
+    }
+    if ("context_access_control".equals(choice)) {
+      performJobAction(JobAction.RUN_CONTEXT_ACCESS);
+      return;
+    }
     if ("ssti".equals(choice)) {
       performJobAction(JobAction.RUN_SSTI);
       return;
@@ -566,7 +574,11 @@ public final class InfiniteMonkeyTab extends JPanel {
             : String.join(", ", active.plan().selectedVariantIds());
     return JOptionPane.showConfirmDialog(
             this,
-            "Run the RAG-selected Authentication scenarios?\n\n"
+            ("context_access_control".equals(job.selectionSource())
+                    ? "Run the RAG-selected Context-Dependent Access Control scenarios?\n\n"
+                    : "jwt_oauth".equals(job.selectionSource())
+                        ? "Run the RAG-selected JWT & OAuth scenarios?\n\n"
+                        : "Run the RAG-selected Authentication scenarios?\n\n")
                 + "Target: "
                 + job.url()
                 + "\nScenario: "
@@ -576,7 +588,11 @@ public final class InfiniteMonkeyTab extends JPanel {
                 + "\nRequest budget: 10 total\n\n"
                 + "The backend resets the loopback lab before each variant, stops on the "
                 + "first confirmed bypass, and never sends an LLM-authored arbitrary body.",
-            "Confirm Authentication active run",
+            "context_access_control".equals(job.selectionSource())
+                ? "Confirm Context-Dependent Access Control active run"
+                : "jwt_oauth".equals(job.selectionSource())
+                    ? "Confirm JWT & OAuth active run"
+                    : "Confirm Authentication active run",
             JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE)
         == JOptionPane.OK_OPTION;
@@ -1097,9 +1113,13 @@ public final class InfiniteMonkeyTab extends JPanel {
                       ? JobAction.CREATE_AUTHORIZATION_ACTIVE_PLAN
                       : "authentication_logic".equals(selected.selectionSource())
                           ? JobAction.CREATE_AUTHENTICATION_ACTIVE_PLAN
-                          : isSstiJob(selected)
-                              ? JobAction.CREATE_SSTI_ACTIVE_PLAN
-                              : JobAction.CREATE_ACTIVE_PLAN);
+                          : "jwt_oauth".equals(selected.selectionSource())
+                              ? JobAction.CREATE_JWT_OAUTH_ACTIVE_PLAN
+                              : "context_access_control".equals(selected.selectionSource())
+                                  ? JobAction.CREATE_CONTEXT_ACCESS_ACTIVE_PLAN
+                                  : isSstiJob(selected)
+                                      ? JobAction.CREATE_SSTI_ACTIVE_PLAN
+                                      : JobAction.CREATE_ACTIVE_PLAN);
         });
     runActiveAgentButton.addActionListener(
         ignored -> {
@@ -1114,7 +1134,9 @@ public final class InfiniteMonkeyTab extends JPanel {
               && !confirmAuthorizationActiveRun(selected)) return;
           if ("os_command_injection".equals(selected.selectionSource())
               && !confirmCommandInjectionActiveRun(selected)) return;
-          if ("authentication_logic".equals(selected.selectionSource())
+          if (("authentication_logic".equals(selected.selectionSource())
+                  || "jwt_oauth".equals(selected.selectionSource())
+                  || "context_access_control".equals(selected.selectionSource()))
               && !confirmAuthenticationActiveRun(selected)) return;
           if ("xxe".equals(selected.selectionSource()) && !confirmXxeActiveTest(selected)) return;
           activeRunListener.accept(selected.id(), candidateId);
@@ -1138,7 +1160,11 @@ public final class InfiniteMonkeyTab extends JPanel {
                   ? JobAction.CONFIRM_AUTHORIZATION_ACTIVE
                   : "authentication_logic".equals(selected.selectionSource())
                       ? JobAction.CONFIRM_AUTHENTICATION_ACTIVE
-                      : JobAction.VERIFY_IN_BROWSER);
+                      : "jwt_oauth".equals(selected.selectionSource())
+                          ? JobAction.CONFIRM_JWT_OAUTH_ACTIVE
+                          : "context_access_control".equals(selected.selectionSource())
+                              ? JobAction.CONFIRM_CONTEXT_ACCESS_ACTIVE
+                              : JobAction.VERIFY_IN_BROWSER);
         });
     runBypassLoopButton.addActionListener(
         ignored -> {
@@ -1176,7 +1202,11 @@ public final class InfiniteMonkeyTab extends JPanel {
     boolean ssti = isSstiJob(job);
     boolean commandInjection = isCommandInjectionJob(job);
     boolean xxe = job != null && "xxe".equals(job.selectionSource());
-    boolean authentication = job != null && "authentication_logic".equals(job.selectionSource());
+    boolean authentication =
+        job != null
+            && ("authentication_logic".equals(job.selectionSource())
+                || "jwt_oauth".equals(job.selectionSource())
+                || "context_access_control".equals(job.selectionSource()));
     boolean authorization = job != null && "authorization_logic".equals(job.selectionSource());
     runBypassLoopButton.setVisible(!authentication && !authorization && !commandInjection && !xxe);
     boolean xxeNeedsPlan = xxe && (job.xxeActive() == null || job.xxeActive().plan() == null);
@@ -2370,7 +2400,10 @@ public final class InfiniteMonkeyTab extends JPanel {
           && run.result() != null
           && "confirmed_horizontal_idor".equals(run.result().finalClassification());
     }
-    if (job != null && "authentication_logic".equals(job.selectionSource())) {
+    if (job != null
+        && ("authentication_logic".equals(job.selectionSource())
+            || "jwt_oauth".equals(job.selectionSource())
+            || "context_access_control".equals(job.selectionSource()))) {
       var active = job.authenticationActive();
       return !isActiveBusy(job)
           && active != null
@@ -2834,6 +2867,8 @@ public final class InfiniteMonkeyTab extends JPanel {
     boolean ssti = "ssti".equals(reportJob.selectionSource());
     boolean xxe = "xxe".equals(reportJob.selectionSource());
     boolean authentication = "authentication_logic".equals(reportJob.selectionSource());
+    boolean jwtOauth = "jwt_oauth".equals(reportJob.selectionSource());
+    boolean ctxAccess = "context_access_control".equals(reportJob.selectionSource());
     boolean authorization = "authorization_logic".equals(reportJob.selectionSource());
     var chooser = new JFileChooser();
     chooser.setDialogTitle(
@@ -2841,28 +2876,36 @@ public final class InfiniteMonkeyTab extends JPanel {
             ? "Export mockup Authentication report"
             : authorization
                 ? "Export Horizontal IDOR report"
-                : authentication
-                    ? "Export Authentication report"
-                    : commandInjection
-                        ? "Export Command Injection report"
-                        : xxe
-                            ? "Export XXE report"
-                            : ssti ? "Export SSTI report" : "Export XSS report");
+                : ctxAccess
+                    ? "Export Context-Dependent Access Control report"
+                    : jwtOauth
+                        ? "Export JWT & OAuth report"
+                        : authentication
+                            ? "Export Authentication report"
+                            : commandInjection
+                                ? "Export Command Injection report"
+                                : xxe
+                                    ? "Export XXE report"
+                                    : ssti ? "Export SSTI report" : "Export XSS report");
     chooser.setSelectedFile(
         new java.io.File(
             mock
                 ? "infinite-monkey-mockup-authentication-report.pdf"
                 : authorization
                     ? "infinite-monkey-horizontal-idor-report.pdf"
-                    : authentication
-                        ? "infinite-monkey-authentication-report.pdf"
-                        : ssti
-                            ? "infinite-monkey-ssti-report.pdf"
-                            : commandInjection
-                                ? "infinite-monkey-command-injection-report.pdf"
-                                : xxe
-                                    ? "infinite-monkey-xxe-report.pdf"
-                                    : "infinite-monkey-xss-report.pdf"));
+                    : ctxAccess
+                        ? "infinite-monkey-context-access-report.pdf"
+                        : jwtOauth
+                            ? "infinite-monkey-jwt-oauth-report.pdf"
+                            : authentication
+                                ? "infinite-monkey-authentication-report.pdf"
+                                : ssti
+                                    ? "infinite-monkey-ssti-report.pdf"
+                                    : commandInjection
+                                        ? "infinite-monkey-command-injection-report.pdf"
+                                        : xxe
+                                            ? "infinite-monkey-xxe-report.pdf"
+                                            : "infinite-monkey-xss-report.pdf"));
     var markdown = new FileNameExtensionFilter("Markdown report (*.md)", "md");
     var pdf = new FileNameExtensionFilter("PDF report (*.pdf)", "pdf");
     chooser.addChoosableFileFilter(pdf);

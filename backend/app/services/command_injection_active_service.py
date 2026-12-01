@@ -10,7 +10,6 @@ import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from http.cookies import SimpleCookie
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
@@ -18,8 +17,8 @@ import httpx
 
 from app.domain.interfaces.llm_client import ConstrainedLLMClient
 from app.domain.models.command_injection_active import (
-    CommandInjectionCandidate,
     CommandInjectionCancelResponse,
+    CommandInjectionCandidate,
     CommandInjectionDecisionTrace,
     CommandInjectionExchange,
     CommandInjectionPlanRequest,
@@ -32,7 +31,6 @@ from app.domain.models.command_injection_active import (
     CommandInjectionVerdict,
 )
 from app.domain.models.http_transaction import (
-    HeaderEntry,
     HttpResponseData,
     HttpTransaction,
 )
@@ -40,10 +38,13 @@ from app.domain.models.normalized_http_transaction import InputLocation, Normali
 from app.services.active_http_transport import (
     active_http_client,
     copy_request_headers,
+    session_headers,
 )
 from app.services.http_normalizer import HttpNormalizer, header_entries
 
 PLAN_TTL_SECONDS = 600
+MAX_TRACKED_PLANS = 256
+MAX_TRACKED_RUNS = 256
 OUTPUT_REQUEST_BUDGET = 3  # fresh baseline + two independent output probes
 TIMING_PAIR_COUNT = 3
 TIMING_REQUEST_BUDGET = TIMING_PAIR_COUNT * 2
@@ -55,7 +56,9 @@ MAX_TIMING_MAD_MS = 350
 MAX_RESPONSE_CHARS = 64 * 1024
 MAX_EVIDENCE_CHARS = 4096
 MAX_REQUEST_BODY_CHARS = 16 * 1024
-SENSITIVE_NAME = re.compile(r"pass|secret|token|auth|session|cookie|credential|api.?key", re.I)
+SENSITIVE_NAME = re.compile(
+    r"pass|secret|token|auth|session|cookie|credential|api.?key", re.I
+)
 
 PROBES: dict[str, tuple[str, str, str]] = {
     "posix_semicolon_printf": (
@@ -163,7 +166,8 @@ class CommandInjectionActiveService:
         mutable = [
             item
             for item in normalized.inputs
-            if item.location in {InputLocation.QUERY, InputLocation.FORM, InputLocation.JSON}
+            if item.location
+            in {InputLocation.QUERY, InputLocation.FORM, InputLocation.JSON}
         ]
         if not mutable:
             raise CommandInjectionActiveError(
@@ -175,9 +179,12 @@ class CommandInjectionActiveService:
             candidates, request.technology_hint
         )
         platform = PROBES[probe_ids[0]][0]
-        timing_probe_id, timing_probe_payload, timing_control_id, timing_control_payload = (
-            TIMING_CATALOG[platform]
-        )
+        (
+            timing_probe_id,
+            timing_probe_payload,
+            timing_control_id,
+            timing_control_payload,
+        ) = TIMING_CATALOG[platform]
         plan_id = str(uuid4())
         now = time.time()
         plan = _Plan(
@@ -195,7 +202,14 @@ class CommandInjectionActiveService:
             expires_at=now + self.plan_ttl_seconds,
         )
         with self._lock:
+            self._expire_plans_locked(now)
             self._plans[plan_id] = plan
+            if len(self._plans) > MAX_TRACKED_PLANS:
+                oldest = sorted(
+                    self._plans.items(), key=lambda item: item[1].created_at
+                )[: len(self._plans) - MAX_TRACKED_PLANS]
+                for expired_id, _ in oldest:
+                    self._plans.pop(expired_id, None)
         return CommandInjectionPlanResponse(
             plan_id=plan_id,
             expires_in_seconds=self.plan_ttl_seconds,
@@ -223,7 +237,8 @@ class CommandInjectionActiveService:
             )
         plan = self._plan(plan_id)
         selected = next(
-            (item for item in plan.candidates if item.candidate_id == candidate_id), None
+            (item for item in plan.candidates if item.candidate_id == candidate_id),
+            None,
         )
         if selected is None:
             raise CommandInjectionActiveError(
@@ -256,6 +271,7 @@ class CommandInjectionActiveService:
         )
         with self._lock:
             self._runs[run_id] = run
+            self._bound_runs_locked()
         self._executor.submit(self._execute, run_id)
         return self.get_run(run_id)
 
@@ -276,7 +292,10 @@ class CommandInjectionActiveService:
                     "COMMAND_INJECTION_RUN_NOT_FOUND", "Active run not found."
                 )
             self._cancelled.add(run_id)
-            if run.state in {CommandInjectionState.QUEUED, CommandInjectionState.RUNNING}:
+            if run.state in {
+                CommandInjectionState.QUEUED,
+                CommandInjectionState.RUNNING,
+            }:
                 run.state = CommandInjectionState.CANCELLED
                 run.stage = CommandInjectionStage.CANCELLED
                 run.error = "Cancelled by user."
@@ -289,16 +308,21 @@ class CommandInjectionActiveService:
         self._request_context.client = client
         self._request_context.cookies_initialized = False
         try:
-            self._set_state(run_id, CommandInjectionState.RUNNING, CommandInjectionStage.BASELINE)
+            self._set_state(
+                run_id, CommandInjectionState.RUNNING, CommandInjectionStage.BASELINE
+            )
             run = self.get_run(run_id)
             plan = self._plan(run.plan_id)
             candidate = next(
-                item for item in plan.candidates
+                item
+                for item in plan.candidates
                 if item.candidate_id == run.selected_candidate.candidate_id
             )
             source = next(
-                item for item in plan.normalized_inputs
-                if item.location in {
+                item
+                for item in plan.normalized_inputs
+                if item.location
+                in {
                     InputLocation.QUERY,
                     InputLocation.FORM,
                     InputLocation.JSON,
@@ -311,23 +335,48 @@ class CommandInjectionActiveService:
             self._set_budget_used(run_id, 1)
             baseline_started = time.perf_counter()
             try:
-                baseline = self._send(baseline_request.method, baseline_request.url,
-                                      baseline_request.body, baseline_request)
+                baseline = self._send(
+                    baseline_request.method,
+                    baseline_request.url,
+                    baseline_request.body,
+                    baseline_request,
+                )
             except CommandInjectionActiveError as exc:
-                self._append_exchange(run_id, self._exchange(
-                    plan, baseline_request.method, baseline_request.url,
-                    baseline_request.body, None,
-                    request_number=1, kind="baseline", probe_id=None,
-                    marker=None, error_code=exc.code,
-                    elapsed_ms=round((time.perf_counter() - baseline_started) * 1000),
-                ))
+                self._append_exchange(
+                    run_id,
+                    self._exchange(
+                        plan,
+                        baseline_request.method,
+                        baseline_request.url,
+                        baseline_request.body,
+                        None,
+                        request_number=1,
+                        kind="baseline",
+                        probe_id=None,
+                        marker=None,
+                        error_code=exc.code,
+                        elapsed_ms=round(
+                            (time.perf_counter() - baseline_started) * 1000
+                        ),
+                    ),
+                )
                 raise
-            self._append_exchange(run_id, self._exchange(
-                plan, baseline_request.method, baseline_request.url, baseline_request.body,
-                baseline, request_number=1, kind="baseline", probe_id=None,
-                marker=None, error_code=None,
-                elapsed_ms=round((time.perf_counter() - baseline_started) * 1000),
-            ))
+            self._append_exchange(
+                run_id,
+                self._exchange(
+                    plan,
+                    baseline_request.method,
+                    baseline_request.url,
+                    baseline_request.body,
+                    baseline,
+                    request_number=1,
+                    kind="baseline",
+                    probe_id=None,
+                    marker=None,
+                    error_code=None,
+                    elapsed_ms=round((time.perf_counter() - baseline_started) * 1000),
+                ),
+            )
             if self._is_auth_failure(baseline):
                 self._finish(
                     run_id,
@@ -362,41 +411,60 @@ class CommandInjectionActiveService:
                 try:
                     response = self._send(method, url, body, plan.transaction.request)
                     session_lost = self._is_auth_failure(response)
-                    observed = (
-                        not session_lost
-                        and self._marker_observed(response.text, marker, platform)
+                    observed = not session_lost and self._marker_observed(
+                        response.text, marker, platform
                     )
                     new_signal = observed and not self._marker_observed(
                         baseline_body, marker, platform
                     )
                     positives += int(new_signal)
                     errors += int(session_lost)
-                    self._append_exchange(run_id, self._exchange(
-                        plan, method, url, body, response,
-                        request_number=index,
-                        kind="probe" if index == 2 else "verification",
-                        probe_id=probe_id,
-                        marker=marker,
-                        marker_observed=observed,
-                        marker_is_new_vs_baseline=new_signal,
-                        error_code=(
-                            "COMMAND_INJECTION_SESSION_EXPIRED" if session_lost else None
+                    self._append_exchange(
+                        run_id,
+                        self._exchange(
+                            plan,
+                            method,
+                            url,
+                            body,
+                            response,
+                            request_number=index,
+                            kind="probe" if index == 2 else "verification",
+                            probe_id=probe_id,
+                            marker=marker,
+                            marker_observed=observed,
+                            marker_is_new_vs_baseline=new_signal,
+                            error_code=(
+                                "COMMAND_INJECTION_SESSION_EXPIRED"
+                                if session_lost
+                                else None
+                            ),
+                            elapsed_ms=round(
+                                (time.perf_counter() - probe_started) * 1000
+                            ),
                         ),
-                        elapsed_ms=round((time.perf_counter() - probe_started) * 1000),
-                    ))
+                    )
                     if session_lost:
                         break
                 except CommandInjectionActiveError as exc:
                     errors += 1
-                    self._append_exchange(run_id, self._exchange(
-                        plan, method, url, body, None,
-                        request_number=index,
-                        kind="probe" if index == 2 else "verification",
-                        probe_id=probe_id,
-                        marker=marker,
-                        error_code=exc.code,
-                        elapsed_ms=round((time.perf_counter() - probe_started) * 1000),
-                    ))
+                    self._append_exchange(
+                        run_id,
+                        self._exchange(
+                            plan,
+                            method,
+                            url,
+                            body,
+                            None,
+                            request_number=index,
+                            kind="probe" if index == 2 else "verification",
+                            probe_id=probe_id,
+                            marker=marker,
+                            error_code=exc.code,
+                            elapsed_ms=round(
+                                (time.perf_counter() - probe_started) * 1000
+                            ),
+                        ),
+                    )
 
             if self._is_cancelled(run_id):
                 return
@@ -460,7 +528,9 @@ class CommandInjectionActiveService:
         try:
             client = self.llm_client_factory()
             if not isinstance(client, ConstrainedLLMClient):
-                raise TypeError("The planner client does not support constrained output.")
+                raise TypeError(
+                    "The planner client does not support constrained output."
+                )
             run = self.get_run(run_id)
             output_evidence = [
                 {
@@ -503,7 +573,7 @@ class CommandInjectionActiveService:
                     stage="next_step",
                     reason=(
                         f"Qwen selected the bounded timing follow-up after {output_positives}/2 "
-                        "output markers were confirmed; the backend will send three "
+                        "output markers were observed; the backend will send three "
                         "interleaved one-second control/probe pairs."
                         if action == "run_timing"
                         else f"Qwen selected stop after {output_positives}/2 output markers; "
@@ -554,7 +624,9 @@ class CommandInjectionActiveService:
                     else CommandInjectionStage.TIMING
                 )
                 self._set_state(run_id, CommandInjectionState.RUNNING, stage)
-                method, url, body = self._mutate_request(plan.transaction, source, payload)
+                method, url, body = self._mutate_request(
+                    plan.transaction, source, payload
+                )
                 self._set_budget_used(run_id, request_number)
                 started = time.perf_counter()
                 response = None
@@ -649,24 +721,25 @@ class CommandInjectionActiveService:
 
     def _send(self, method: str, url: str, body: str | None, request) -> httpx.Response:
         self._validate_target(url)
-        headers = copy_request_headers(request)
         try:
             client = getattr(self._request_context, "client", None)
             if client is not None:
                 if not getattr(self._request_context, "cookies_initialized", False):
-                    cookie_header = next(
-                        (value for name, value in headers if name.lower() == "cookie"),
-                        "",
-                    )
-                    parsed_cookies = SimpleCookie()
-                    parsed_cookies.load(cookie_header)
-                    hostname = urlsplit(url).hostname
-                    for name, morsel in parsed_cookies.items():
-                        client.cookies.set(name, morsel.value, domain=hostname)
+                    headers = session_headers(client, request)
                     self._request_context.cookies_initialized = True
-                headers = [(name, value) for name, value in headers if name.lower() != "cookie"]
-                return client.request(method.upper(), url, headers=headers, content=body or "")
-            with active_http_client(self.timeout_seconds, self.transport) as temporary_client:
+                else:
+                    headers = [
+                        (name, value)
+                        for name, value in copy_request_headers(request)
+                        if name.lower() != "cookie"
+                    ]
+                return client.request(
+                    method.upper(), url, headers=headers, content=body or ""
+                )
+            headers = copy_request_headers(request)
+            with active_http_client(
+                self.timeout_seconds, self.transport
+            ) as temporary_client:
                 return temporary_client.request(
                     method.upper(), url, headers=headers, content=body or ""
                 )
@@ -689,38 +762,54 @@ class CommandInjectionActiveService:
             replaced = self._replace_pair(pairs, target, payload)
             if not replaced:
                 raise CommandInjectionActiveError(
-                    "COMMAND_INJECTION_INPUT_NOT_FOUND", "Selected query input was not found."
+                    "COMMAND_INJECTION_INPUT_NOT_FOUND",
+                    "Selected query input was not found.",
                 )
-            url = urlunsplit((split.scheme, split.netloc, split.path,
-                              urlencode(pairs, doseq=True), split.fragment))
+            url = urlunsplit(
+                (
+                    split.scheme,
+                    split.netloc,
+                    split.path,
+                    urlencode(pairs, doseq=True),
+                    split.fragment,
+                )
+            )
         elif target.location == InputLocation.FORM:
             pairs = parse_qsl(body, keep_blank_values=True)
             if not self._replace_pair(pairs, target, payload):
                 raise CommandInjectionActiveError(
-                    "COMMAND_INJECTION_INPUT_NOT_FOUND", "Selected form input was not found."
+                    "COMMAND_INJECTION_INPUT_NOT_FOUND",
+                    "Selected form input was not found.",
                 )
             body = urlencode(pairs, doseq=True)
         elif target.location == InputLocation.JSON:
             try:
-                root = json.loads(request.body or "", object_pairs_hook=_JsonObjectPairs)
+                root = json.loads(
+                    request.body or "", object_pairs_hook=_JsonObjectPairs
+                )
             except (ValueError, RecursionError):
                 raise CommandInjectionActiveError(
-                    "COMMAND_INJECTION_JSON_INVALID", "JSON request body could not be parsed."
+                    "COMMAND_INJECTION_JSON_INVALID",
+                    "JSON request body could not be parsed.",
                 ) from None
             counter = Counter()
             root, replaced = self._replace_json_leaf(root, target, payload, counter)
             if not replaced:
                 raise CommandInjectionActiveError(
-                    "COMMAND_INJECTION_INPUT_NOT_FOUND", "Selected JSON input was not found."
+                    "COMMAND_INJECTION_INPUT_NOT_FOUND",
+                    "Selected JSON input was not found.",
                 )
             body = _dump_json(root)
         else:
             raise CommandInjectionActiveError(
-                "COMMAND_INJECTION_INPUT_NOT_MUTABLE", "Selected input location is not supported."
+                "COMMAND_INJECTION_INPUT_NOT_MUTABLE",
+                "Selected input location is not supported.",
             )
         return request.method, url, body
 
-    def _replace_json_leaf(self, value, target, payload, counter, path="$", name="$", depth=0):
+    def _replace_json_leaf(
+        self, value, target, payload, counter, path="$", name="$", depth=0
+    ):
         if depth > 64:
             return value, False
         if isinstance(value, _JsonObjectPairs):
@@ -736,7 +825,13 @@ class CommandInjectionActiveService:
         elif isinstance(value, list):
             for index, child in enumerate(value):
                 updated, replaced = self._replace_json_leaf(
-                    child, target, payload, counter, f"{path}[{index}]", str(index), depth + 1
+                    child,
+                    target,
+                    payload,
+                    counter,
+                    f"{path}[{index}]",
+                    str(index),
+                    depth + 1,
                 )
                 if replaced:
                     value[index] = updated
@@ -766,8 +861,11 @@ class CommandInjectionActiveService:
             path=item.path,
             masked_value_preview=preview,
             original_value_hash=hashlib.sha256(value.encode()).hexdigest(),
-            priority=("high" if re.search(r"cmd|command|exec|shell|ping|process", item.name, re.I)
-                      else "normal"),
+            priority=(
+                "high"
+                if re.search(r"cmd|command|exec|shell|ping|process", item.name, re.I)
+                else "normal"
+            ),
         )
 
     def _plan_with_qwen(self, candidates, technology_hint):
@@ -789,7 +887,10 @@ class CommandInjectionActiveService:
             if default_platform == "windows"
             else ("posix_semicolon_printf", "posix_pipe_printf")
         )
-        ordered = sorted(candidates, key=lambda item: (item.priority != "high", item.source, item.name))
+        ordered = sorted(
+            candidates,
+            key=lambda item: (item.priority != "high", item.source, item.name),
+        )
         reason = "Rule fallback prioritizes command-like names; generic input values remain eligible."
         if self.llm_client_factory is None:
             return ordered, fallback_probes, "rule", reason
@@ -824,7 +925,9 @@ class CommandInjectionActiveService:
                 "properties": {
                     "candidate_order": {"type": "array", "items": {"type": "string"}},
                     "probe_ids": {
-                        "type": "array", "minItems": 2, "maxItems": 2,
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 2,
                         "items": {"type": "string"},
                     },
                     "reason": {"type": "string"},
@@ -869,9 +972,22 @@ class CommandInjectionActiveService:
             return ordered, fallback_probes, "rule", reason
 
     def _exchange(
-        self, plan, method, url, body, response, *, request_number, kind, probe_id,
-        marker, marker_observed=False, marker_is_new_vs_baseline=False, error_code=None,
-        elapsed_ms=None, mutated_input_value=None,
+        self,
+        plan,
+        method,
+        url,
+        body,
+        response,
+        *,
+        request_number,
+        kind,
+        probe_id,
+        marker,
+        marker_observed=False,
+        marker_is_new_vs_baseline=False,
+        error_code=None,
+        elapsed_ms=None,
+        mutated_input_value=None,
     ):
         status = response.status_code if response is not None else None
         text = response.text[:MAX_RESPONSE_CHARS] if response is not None else ""
@@ -891,8 +1007,11 @@ class CommandInjectionActiveService:
             ),
             method=method,
             url=self._redact_url(url),
-            request_body=self._redact_body(body, plan.transaction.request)[:MAX_REQUEST_BODY_CHARS]
-            if body else None,
+            request_body=self._redact_body(body, plan.transaction.request)[
+                :MAX_REQUEST_BODY_CHARS
+            ]
+            if body
+            else None,
             response_status_code=status,
             elapsed_ms=elapsed_ms,
             response_body_excerpt=excerpt,
@@ -920,17 +1039,39 @@ class CommandInjectionActiveService:
         return text[start:end]
 
     def _plan(self, plan_id: str) -> _Plan:
+        now = time.time()
         with self._lock:
             plan = self._plans.get(plan_id)
+            if plan is not None and plan.expires_at < now:
+                self._plans.pop(plan_id, None)
+                raise CommandInjectionActiveError(
+                    "COMMAND_INJECTION_PLAN_EXPIRED", "Active plan expired."
+                )
         if plan is None:
             raise CommandInjectionActiveError(
                 "COMMAND_INJECTION_PLAN_NOT_FOUND", "Active plan not found."
             )
-        if plan.expires_at < time.time():
-            raise CommandInjectionActiveError(
-                "COMMAND_INJECTION_PLAN_EXPIRED", "Active plan expired."
-            )
         return plan
+
+    def _expire_plans_locked(self, now: float) -> None:
+        self._plans = {
+            plan_id: plan
+            for plan_id, plan in self._plans.items()
+            if plan.expires_at >= now
+        }
+
+    def _bound_runs_locked(self) -> None:
+        if len(self._runs) <= MAX_TRACKED_RUNS:
+            return
+        terminal_ids = [
+            run_id
+            for run_id, run in self._runs.items()
+            if run.state
+            not in {CommandInjectionState.QUEUED, CommandInjectionState.RUNNING}
+        ]
+        for run_id in terminal_ids[: len(self._runs) - MAX_TRACKED_RUNS]:
+            self._runs.pop(run_id, None)
+            self._cancelled.discard(run_id)
 
     def _set_state(self, run_id, state, stage):
         with self._lock:
@@ -952,7 +1093,13 @@ class CommandInjectionActiveService:
                 run.request_budget_used = value
 
     def _finish(
-        self, run_id, verdict, confidence, explanation, limitation, evidence_summary=None
+        self,
+        run_id,
+        verdict,
+        confidence,
+        explanation,
+        limitation,
+        evidence_summary=None,
     ):
         with self._lock:
             run = self._runs.get(run_id)
@@ -972,15 +1119,17 @@ class CommandInjectionActiveService:
             )
             run.state = CommandInjectionState.COMPLETED
             run.stage = CommandInjectionStage.COMPLETED
-            run.decision_trace.append(CommandInjectionDecisionTrace(
-                source="policy",
-                stage="verdict",
-                reason=(
-                    "Output verdicts require two independent markers absent from baseline; "
-                    "time verdicts require three interleaved control/delay pairs with "
-                    "consistent deltas and bounded variance."
-                ),
-            ))
+            run.decision_trace.append(
+                CommandInjectionDecisionTrace(
+                    source="policy",
+                    stage="verdict",
+                    reason=(
+                        "Output verdicts require two independent markers absent from baseline; "
+                        "time verdicts require three interleaved control/delay pairs with "
+                        "consistent deltas and bounded variance."
+                    ),
+                )
+            )
 
     def _fail(self, run_id, code):
         with self._lock:
@@ -1040,22 +1189,41 @@ class CommandInjectionActiveService:
     def _redact_url(self, url):
         split = urlsplit(url)
         pairs = parse_qsl(split.query, keep_blank_values=True)
-        safe = [(key, "[REDACTED]" if SENSITIVE_NAME.search(key) else value)
-                for key, value in pairs]
-        return urlunsplit((split.scheme, split.netloc, split.path,
-                           urlencode(safe, doseq=True), split.fragment))
+        safe = [
+            (key, "[REDACTED]" if SENSITIVE_NAME.search(key) else value)
+            for key, value in pairs
+        ]
+        return urlunsplit(
+            (
+                split.scheme,
+                split.netloc,
+                split.path,
+                urlencode(safe, doseq=True),
+                split.fragment,
+            )
+        )
 
     def _redact_body(self, body, request):
         if not body:
             return ""
-        content_type = next((item.value.split(";", 1)[0].strip().lower()
-                             for item in header_entries(request)
-                             if item.name.lower() == "content-type"), "")
+        content_type = next(
+            (
+                item.value.split(";", 1)[0].strip().lower()
+                for item in header_entries(request)
+                if item.name.lower() == "content-type"
+            ),
+            "",
+        )
         try:
             if content_type == "application/x-www-form-urlencoded":
                 pairs = parse_qsl(body, keep_blank_values=True)
-                return urlencode([(key, "[REDACTED]" if SENSITIVE_NAME.search(key) else value)
-                                  for key, value in pairs], doseq=True)
+                return urlencode(
+                    [
+                        (key, "[REDACTED]" if SENSITIVE_NAME.search(key) else value)
+                        for key, value in pairs
+                    ],
+                    doseq=True,
+                )
             if content_type == "application/json" or content_type.endswith("+json"):
                 return json.dumps(_redact_json(json.loads(body)), ensure_ascii=False)
         except (ValueError, TypeError):
@@ -1083,7 +1251,9 @@ class CommandInjectionActiveService:
 def _redact_json(value):
     if isinstance(value, dict):
         return {
-            key: "[REDACTED]" if SENSITIVE_NAME.search(str(key)) else _redact_json(child)
+            key: "[REDACTED]"
+            if SENSITIVE_NAME.search(str(key))
+            else _redact_json(child)
             for key, child in value.items()
         }
     if isinstance(value, list):
@@ -1093,10 +1263,14 @@ def _redact_json(value):
 
 def _dump_json(value):
     if isinstance(value, _JsonObjectPairs):
-        return "{" + ",".join(
-            json.dumps(key, ensure_ascii=False) + ":" + _dump_json(child)
-            for key, child in value
-        ) + "}"
+        return (
+            "{"
+            + ",".join(
+                json.dumps(key, ensure_ascii=False) + ":" + _dump_json(child)
+                for key, child in value
+            )
+            + "}"
+        )
     if isinstance(value, list):
         return "[" + ",".join(_dump_json(child) for child in value) + "]"
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))

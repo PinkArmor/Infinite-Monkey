@@ -1,0 +1,209 @@
+{
+  "retrieval_summary": {
+    "labeled_cases": 9,
+    "negative_cases": 2,
+    "hit_at_1": 0.8888888888888888,
+    "hit_at_3": 1.0,
+    "hit_at_5": 1.0,
+    "mrr": 0.9444444444444444
+  },
+  "retrieval_cases": [
+    {
+      "case_id": "ctx-workflow-confirm-skip",
+      "expected_logic_ids": [
+        "LOGIC-CTX-001",
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-003"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-001",
+        "LOGIC-CTX-005",
+        "LOGIC-CTX-014",
+        "LOGIC-CTX-013"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "ctx-wizard-step-param",
+      "expected_logic_ids": [
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-003"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-014",
+        "LOGIC-CTX-003",
+        "LOGIC-CTX-005",
+        "LOGIC-CTX-009"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "ctx-state-transition-shipped",
+      "expected_logic_ids": [
+        "LOGIC-CTX-004",
+        "LOGIC-CTX-005",
+        "LOGIC-CTX-006"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-005",
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-003",
+        "LOGIC-CTX-014",
+        "LOGIC-CTX-004"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "ctx-state-approve-force",
+      "expected_logic_ids": [
+        "LOGIC-CTX-004",
+        "LOGIC-CTX-005"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-005",
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-014",
+        "LOGIC-CTX-004",
+        "LOGIC-CTX-013"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "ctx-referer-origin-check",
+      "expected_logic_ids": [
+        "LOGIC-CTX-007",
+        "LOGIC-CTX-009"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-009",
+        "LOGIC-CTX-007",
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-003",
+        "LOGIC-CTX-014"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "ctx-xff-internal-ip",
+      "expected_logic_ids": [
+        "LOGIC-CTX-008",
+        "LOGIC-CTX-009"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-009",
+        "LOGIC-CTX-008",
+        "LOGIC-CTX-010",
+        "LOGIC-CTX-015",
+        "LOGIC-CTX-003"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "ctx-original-url-override",
+      "expected_logic_ids": [
+        "LOGIC-CTX-010",
+        "LOGIC-CTX-011",
+        "LOGIC-CTX-012"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-010",
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-003",
+        "LOGIC-CTX-011",
+        "LOGIC-CTX-005"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "ctx-method-override-get",
+      "expected_logic_ids": [
+        "LOGIC-CTX-011",
+        "LOGIC-CTX-012"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-010",
+        "LOGIC-CTX-011",
+        "LOGIC-CTX-002",
+        "LOGIC-CTX-005",
+        "LOGIC-CTX-009"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5
+    },
+    {
+      "case_id": "ctx-client-attr-verified-false",
+      "expected_logic_ids": [
+        "LOGIC-CTX-013",
+        "LOGIC-CTX-014",
+        "LOGIC-CTX-015"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-013",
+        "LOGIC-CTX-014",
+        "LOGIC-CTX-015",
+        "LOGIC-CTX-009",
+        "LOGIC-CTX-002"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "control-static-asset",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-009",
+        "LOGIC-CTX-010",
+        "LOGIC-CTX-008",
+        "LOGIC-CTX-015",
+        "LOGIC-CTX-005"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null
+    },
+    {
+      "case_id": "control-plain-health",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-CTX-005",
+        "LOGIC-CTX-009",
+        "LOGIC-CTX-004",
+        "LOGIC-CTX-015",
+        "LOGIC-CTX-002"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null
+    }
+  ],
+  "analysis_cases": []
+}

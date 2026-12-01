@@ -42,12 +42,14 @@ def run_xxe_plan(
     request: Request,
 ) -> AnalyzeResponse:
     finding = service.run_plan(request_body)
-    stage_event(
-        "xxe_active_complete",
-        "success",
-        request.state.analysis_started,
-        finding_count=1,
-    )
+    started = getattr(request.state, "analysis_started", None)
+    if started is not None:
+        stage_event(
+            "xxe_active_complete",
+            "success",
+            started,
+            finding_count=1,
+        )
     return AnalyzeResponse(findings=[finding])
 
 

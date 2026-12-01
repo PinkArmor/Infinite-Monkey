@@ -618,6 +618,276 @@ class AnalysisSubmissionServiceTest {
     }
   }
 
+  private static TriageResponse jwtOauthTriage() {
+    return new TriageResponse(
+        "success",
+        List.of(),
+        List.of(
+            new FamilyCapability("injection", "xss", "supported_now"),
+            new FamilyCapability("authentication", "jwt_oauth", "supported_now")),
+        new BugBoundaryResult(
+            List.of(),
+            List.of(),
+            new BugBoundaryResult.Actions(
+                new TriageActionState(
+                    "disabled", "weak_correlation", "Evidence review", false, List.of()),
+                new TriageActionState(
+                    "enabled", "manual_override_available", "Manual review", true, List.of())),
+            "jwt_oauth"),
+        new TriageResponse.BackendCapabilities("rule", true, true, true));
+  }
+
+  @Test
+  void jwtOauthActiveFlowUsesJwtOauthEndpoints() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    var analysis =
+        new AuthenticationAnalysisResult(
+            "jwt_oauth",
+            "GET /vulnerable/jwt/alg-none/admin.",
+            "Admin JWT route.",
+            List.of(
+                new AuthenticationHypothesis(
+                    "jwt_alg_none",
+                    "Alg none bypass.",
+                    List.of("GET /vulnerable/jwt/alg-none/admin."),
+                    List.of(),
+                    List.of())),
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-JWT-001", "jwt_alg_none", "https://portswigger.net/web-security/jwt", 0.9)),
+            true);
+    var candidate =
+        new AuthenticationActiveCandidate(
+            "jwt_alg_none-1",
+            "jwt_alg_none",
+            "JWT alg=none",
+            "Alg none check",
+            List.of(
+                new AuthenticationActiveMutation(
+                    "set", List.of("header.alg"), "none", "Set alg=none")),
+            "Bearer ...",
+            "200 OK");
+    var plan =
+        new AuthenticationActivePlan(
+            "success",
+            "jwt-plan",
+            600,
+            List.of(candidate),
+            "jwt_alg_none-1",
+            "JWT alg=none fits the observation.",
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-JWT-001", "jwt_alg_none", "https://portswigger.net/web-security/jwt", 0.9)),
+            "preview");
+    var run =
+        new AuthenticationActiveRun(
+            "success",
+            "jwt-run",
+            "jwt-plan",
+            "COMPLETED",
+            candidate,
+            new AuthenticationActiveRunResult(
+                "confirmed_bypass",
+                "jwt_alg_none",
+                "high",
+                "CWE-347",
+                8.1,
+                "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+                "Accepted alg=none",
+                candidate.mutations(),
+                List.of()),
+            null);
+    var confirmation =
+        new AuthenticationActiveConfirm(
+            "success",
+            "jwt-run",
+            true,
+            "confirmed_bypass",
+            "jwt_alg_none",
+            "high",
+            "CWE-347",
+            8.1,
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+            candidate.mutations(),
+            List.of(),
+            "Confirmed.");
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(jwtOauthTriage());
+    when(client.analyzeJwtOauth(eq(transaction), anyString())).thenReturn(analysis);
+    when(client.createJwtOauthActivePlan(eq(transaction), anyList(), anyString())).thenReturn(plan);
+    when(client.startJwtOauthActiveRun(eq("jwt-plan"), eq("jwt_alg_none-1"), anyString()))
+        .thenReturn(run);
+    when(client.confirmJwtOauthActiveRun(eq("jwt-run"), anyString())).thenReturn(confirmation);
+    var actions = captureActions(tab);
+    var activeRuns = captureActiveRuns(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(id, JobAction.RUN_JWT_OAUTH);
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.AUTHENTICATION_COMPLETED
+                          && "jwt_oauth".equals(job.selectionSource())));
+      actions.get().accept(id, JobAction.CREATE_JWT_OAUTH_ACTIVE_PLAN);
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.AUTHENTICATION_ACTIVE_READY));
+      activeRuns.get().accept(id, "jwt_alg_none-1");
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.AUTHENTICATION_ACTIVE_COMPLETED));
+      actions.get().accept(id, JobAction.CONFIRM_JWT_OAUTH_ACTIVE);
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.AUTHENTICATION_CONFIRMED));
+    }
+  }
+
+  @Test
+  void contextAccessActiveFlowUsesContextAccessEndpoints() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(
+                new FamilyCapability("injection", "xss", "supported_now"),
+                new FamilyCapability("authorization", "context_access_control", "supported_now")),
+            new BugBoundaryResult(
+                List.of(),
+                List.of(),
+                new BugBoundaryResult.Actions(
+                    new TriageActionState("disabled", "weak_correlation", "", false, List.of()),
+                    new TriageActionState(
+                        "enabled", "manual_override_available", "", true, List.of())),
+                "context_access_control"),
+            new TriageResponse.BackendCapabilities("rule", true, true, true));
+    var analysis =
+        new AuthenticationAnalysisResult(
+            "context_access_control",
+            "POST /vulnerable/context/checkout/confirm.",
+            "Checkout confirm route.",
+            List.of(
+                new AuthenticationHypothesis(
+                    "context_workflow_step_skip",
+                    "Step skip.",
+                    List.of("POST /vulnerable/context/checkout/confirm."),
+                    List.of(),
+                    List.of())),
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-CTX-001",
+                    "context_workflow_step_skip",
+                    "https://portswigger.net/web-security/access-control#multi-step-processes",
+                    0.91)),
+            true);
+    var candidate =
+        new AuthenticationActiveCandidate(
+            "context_workflow_step_skip-1",
+            "context_workflow_step_skip",
+            "Multi-step skip",
+            "Skip step",
+            List.of(
+                new AuthenticationActiveMutation("set", List.of("step"), "3", "Set step=3")),
+            "{\"step\":3}",
+            "200 OK");
+    var plan =
+        new AuthenticationActivePlan(
+            "success",
+            "ctx-plan",
+            600,
+            List.of(candidate),
+            "context_workflow_step_skip-1",
+            "Workflow skip fits the observation.",
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-CTX-001",
+                    "context_workflow_step_skip",
+                    "https://portswigger.net/web-security/access-control#multi-step-processes",
+                    0.91)),
+            "preview");
+    var run =
+        new AuthenticationActiveRun(
+            "success",
+            "ctx-run",
+            "ctx-plan",
+            "COMPLETED",
+            candidate,
+            new AuthenticationActiveRunResult(
+                "confirmed_bypass",
+                "context_workflow_step_skip",
+                "high",
+                "CWE-841",
+                7.5,
+                "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+                "Accepted step=3",
+                candidate.mutations(),
+                List.of()),
+            null);
+    var confirmation =
+        new AuthenticationActiveConfirm(
+            "success",
+            "ctx-run",
+            true,
+            "confirmed_bypass",
+            "context_workflow_step_skip",
+            "high",
+            "CWE-841",
+            7.5,
+            "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+            candidate.mutations(),
+            List.of(),
+            "Confirmed.");
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triage);
+    when(client.analyzeContextAccess(eq(transaction), anyString())).thenReturn(analysis);
+    when(client.createContextAccessActivePlan(eq(transaction), anyList(), anyString()))
+        .thenReturn(plan);
+    when(client.startContextAccessActiveRun(
+            eq("ctx-plan"), eq("context_workflow_step_skip-1"), anyString()))
+        .thenReturn(run);
+    when(client.confirmContextAccessActiveRun(eq("ctx-run"), anyString())).thenReturn(confirmation);
+    var actions = captureActions(tab);
+    var activeRuns = captureActiveRuns(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+      actions.get().accept(id, JobAction.RUN_CONTEXT_ACCESS);
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.AUTHENTICATION_COMPLETED
+                          && "context_access_control".equals(job.selectionSource())));
+      actions.get().accept(id, JobAction.CREATE_CONTEXT_ACCESS_ACTIVE_PLAN);
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.AUTHENTICATION_ACTIVE_READY));
+      activeRuns.get().accept(id, "context_workflow_step_skip-1");
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.AUTHENTICATION_ACTIVE_COMPLETED));
+      actions.get().accept(id, JobAction.CONFIRM_CONTEXT_ACCESS_ACTIVE);
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.AUTHENTICATION_CONFIRMED));
+    }
+  }
+
   @Test
   void multiSelectionIsRejectedAndClosedServiceRejectsNewWork() throws Exception {
     var extractor = mock(HttpTransactionExtractor.class);

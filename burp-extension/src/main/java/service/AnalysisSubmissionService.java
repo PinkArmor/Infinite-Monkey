@@ -246,15 +246,32 @@ public final class AnalysisSubmissionService implements AutoCloseable {
       submitAuthentication(job);
       return;
     }
-    if (action == JobAction.RETRY_AUTHENTICATION_LOGIC) {
+    if (action == JobAction.RUN_JWT_OAUTH) {
+      if (!canRunJwtOauth(job)) return;
+      submitJwtOauth(job);
+      return;
+    }
+    if (action == JobAction.RUN_CONTEXT_ACCESS) {
+      if (!canRunContextAccess(job)) return;
+      submitContextAccess(job);
+      return;
+    }
+    if (action == JobAction.RETRY_AUTHENTICATION_LOGIC
+        || action == JobAction.RETRY_JWT_OAUTH
+        || action == JobAction.RETRY_CONTEXT_ACCESS) {
       if (job.status() != AnalysisStatus.AUTHENTICATION_FAILED
           || job.transaction() == null
           || job.transaction().response() == null) return;
-      submitAuthentication(job);
+      if (isContextAccess(job) || action == JobAction.RETRY_CONTEXT_ACCESS)
+        submitContextAccess(job);
+      else if (isJwtOauth(job) || action == JobAction.RETRY_JWT_OAUTH) submitJwtOauth(job);
+      else submitAuthentication(job);
       return;
     }
-    if (action == JobAction.CREATE_AUTHENTICATION_ACTIVE_PLAN) {
-      if (!"authentication_logic".equals(job.selectionSource())
+    if (action == JobAction.CREATE_AUTHENTICATION_ACTIVE_PLAN
+        || action == JobAction.CREATE_JWT_OAUTH_ACTIVE_PLAN
+        || action == JobAction.CREATE_CONTEXT_ACCESS_ACTIVE_PLAN) {
+      if (!isAuthenticationFamily(job.selectionSource())
           || job.authenticationResult() == null
           || job.transaction() == null) return;
       publish(job.authenticationActivePlanning());
@@ -262,7 +279,9 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         publish(job.authenticationActiveFailed("Queue full or extension unloaded; retry later."));
       return;
     }
-    if (action == JobAction.CONFIRM_AUTHENTICATION_ACTIVE) {
+    if (action == JobAction.CONFIRM_AUTHENTICATION_ACTIVE
+        || action == JobAction.CONFIRM_JWT_OAUTH_ACTIVE
+        || action == JobAction.CONFIRM_CONTEXT_ACCESS_ACTIVE) {
       var active = job.authenticationActive();
       if (active == null
           || active.run() == null
@@ -503,7 +522,7 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         publish(job.xxePlanFailed("Queue full or extension unloaded; retry later."));
       return;
     }
-    if ("authentication_logic".equals(job.selectionSource())) {
+    if (isAuthenticationFamily(job.selectionSource())) {
       if (!enqueueRag(id, () -> runAuthenticationActive(id, candidateId)))
         publish(job.authenticationActiveFailed("Queue full or extension unloaded; retry later."));
       return;
@@ -594,7 +613,12 @@ public final class AnalysisSubmissionService implements AutoCloseable {
           job.authenticationResult().hypotheses() == null
               ? List.<String>of()
               : job.authenticationResult().hypotheses().stream().map(item -> item.type()).toList();
-      var plan = client.createAuthenticationActivePlan(job.transaction(), types, id);
+      var plan =
+          isContextAccess(job)
+              ? client.createContextAccessActivePlan(job.transaction(), types, id)
+              : isJwtOauth(job)
+                  ? client.createJwtOauthActivePlan(job.transaction(), types, id)
+                  : client.createAuthenticationActivePlan(job.transaction(), types, id);
       publish(job.authenticationActiveReady(plan));
       logging.logToOutput(
           "[Infinite Monkey] Authentication active plan created; job_id="
@@ -630,8 +654,14 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         || job.authenticationActive().plan() == null) return;
     try {
       var run =
-          client.startAuthenticationActiveRun(
-              job.authenticationActive().plan().planId(), candidateId, id);
+          isContextAccess(job)
+              ? client.startContextAccessActiveRun(
+                  job.authenticationActive().plan().planId(), candidateId, id)
+              : isJwtOauth(job)
+                  ? client.startJwtOauthActiveRun(
+                      job.authenticationActive().plan().planId(), candidateId, id)
+                  : client.startAuthenticationActiveRun(
+                      job.authenticationActive().plan().planId(), candidateId, id);
       publish(job.authenticationActiveRunning(run));
       publish(
           "COMPLETED".equals(run.state())
@@ -672,7 +702,12 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         || job.authenticationActive().run() == null) return;
     try {
       var confirm =
-          client.confirmAuthenticationActiveRun(job.authenticationActive().run().runId(), id);
+          isContextAccess(job)
+              ? client.confirmContextAccessActiveRun(job.authenticationActive().run().runId(), id)
+              : isJwtOauth(job)
+                  ? client.confirmJwtOauthActiveRun(job.authenticationActive().run().runId(), id)
+                  : client.confirmAuthenticationActiveRun(
+                      job.authenticationActive().run().runId(), id);
       publish(job.authenticationConfirmed(confirm));
       logging.logToOutput(
           "[Infinite Monkey] Authentication active confirmation; job_id="
@@ -1260,7 +1295,42 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     }
   }
 
+  private static boolean isJwtOauth(AnalysisJob job) {
+    return job != null && "jwt_oauth".equals(job.selectionSource());
+  }
+
+  private static boolean isContextAccess(AnalysisJob job) {
+    return job != null && "context_access_control".equals(job.selectionSource());
+  }
+
+  private static boolean isAuthenticationFamily(String selectionSource) {
+    return "authentication_logic".equals(selectionSource)
+        || "jwt_oauth".equals(selectionSource)
+        || "context_access_control".equals(selectionSource);
+  }
+
   private boolean canRunAuthentication(AnalysisJob job) {
+    return canRunAuthenticationFamily(job, "authentication_logic");
+  }
+
+  private boolean canRunJwtOauth(AnalysisJob job) {
+    return canRunAuthenticationFamily(job, "jwt_oauth");
+  }
+
+  private boolean canRunContextAccess(AnalysisJob job) {
+    return job.status() == AnalysisStatus.WAITING_CONFIRMATION
+        && job.transaction() != null
+        && job.transaction().response() != null
+        && job.triage() != null
+        && job.triage().backendCapabilities().authorizationAnalysisSupported()
+        && job.triage().familyCatalog().stream()
+            .anyMatch(
+                family ->
+                    "context_access_control".equals(family.family())
+                        && "supported_now".equals(family.supportStatus()));
+  }
+
+  private boolean canRunAuthenticationFamily(AnalysisJob job, String familyName) {
     return job.status() == AnalysisStatus.WAITING_CONFIRMATION
         && job.transaction() != null
         && job.transaction().response() != null
@@ -1269,7 +1339,7 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         && job.triage().familyCatalog().stream()
             .anyMatch(
                 family ->
-                    "authentication_logic".equals(family.family())
+                    familyName.equals(family.family())
                         && "supported_now".equals(family.supportStatus()));
   }
 
@@ -1279,12 +1349,29 @@ public final class AnalysisSubmissionService implements AutoCloseable {
       publish(job.authenticationFailed("Queue full or extension unloaded; retry later."));
   }
 
+  private void submitJwtOauth(AnalysisJob job) {
+    publish(job.jwtOauthAnalyzing());
+    if (!enqueueRag(job.id(), () -> analyzeAuthentication(job.id())))
+      publish(job.authenticationFailed("Queue full or extension unloaded; retry later."));
+  }
+
+  private void submitContextAccess(AnalysisJob job) {
+    publish(job.contextAccessAnalyzing());
+    if (!enqueueRag(job.id(), () -> analyzeAuthentication(job.id())))
+      publish(job.authenticationFailed("Queue full or extension unloaded; retry later."));
+  }
+
   private void analyzeAuthentication(String id) {
     AnalysisJob job = states.get(id);
     if (job == null) return;
     long started = System.nanoTime();
     try {
-      var result = client.analyzeAuthentication(job.transaction(), id);
+      var result =
+          isContextAccess(job)
+              ? client.analyzeContextAccess(job.transaction(), id)
+              : isJwtOauth(job)
+                  ? client.analyzeJwtOauth(job.transaction(), id)
+                  : client.analyzeAuthentication(job.transaction(), id);
       job = states.get(id);
       if (job == null) return;
       publish(job.authenticationCompleted(result));

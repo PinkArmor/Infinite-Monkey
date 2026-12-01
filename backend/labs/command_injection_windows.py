@@ -25,15 +25,18 @@ def _authorized(request: Request) -> bool:
 
 
 def _run_vulnerable(value: str, *, blind: bool) -> str:
-    return subprocess.run(
-        ["cmd.exe", "/d", "/c", "echo " + value],
-        cwd=WINDOWS_CWD,
-        stdout=subprocess.DEVNULL if blind else subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        text=True,
-        timeout=5,
-        check=False,
-    ).stdout or ""
+    return (
+        subprocess.run(
+            ["cmd.exe", "/d", "/c", "echo " + value],
+            cwd=WINDOWS_CWD,
+            stdout=subprocess.DEVNULL if blind else subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=5,
+            check=False,
+        ).stdout
+        or ""
+    )
 
 
 def _response(request: Request, value: str, *, vulnerable: bool, blind: bool = False):

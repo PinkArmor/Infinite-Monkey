@@ -18,7 +18,9 @@ from fastapi.responses import PlainTextResponse
 
 app = FastAPI(title="Infinite Monkey XXE Lab")
 MAX_XML_BYTES = 128 * 1024
-CALLBACK_BASE_URL = os.getenv("XXE_CALLBACK_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+CALLBACK_BASE_URL = os.getenv("XXE_CALLBACK_BASE_URL", "http://127.0.0.1:8000").rstrip(
+    "/"
+)
 CALLBACK_PARTS = urlsplit(CALLBACK_BASE_URL)
 CALLBACK_PATH = re.compile(r"^/api/v1/xxe/active/callback/[a-f0-9]{32}$")
 DTD_MARKER = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)\b", re.I)
@@ -44,7 +46,9 @@ class _LoopbackResolver(EntityResolver):
             or parts.query
             or parts.fragment
         ):
-            raise SAXException("External entity URL is outside the loopback callback allowlist")
+            raise SAXException(
+                "External entity URL is outside the loopback callback allowlist"
+            )
         with httpx.Client(timeout=2, follow_redirects=False, trust_env=False) as client:
             response = client.get(system_id)
         if response.status_code != 200:
@@ -57,7 +61,9 @@ class _LoopbackResolver(EntityResolver):
 def _parse(xml: bytes, allow_external: bool) -> str:
     parser = make_parser()
     parser.setFeature(feature_external_ges, allow_external)
-    parser.setEntityResolver(_LoopbackResolver() if allow_external else EntityResolver())
+    parser.setEntityResolver(
+        _LoopbackResolver() if allow_external else EntityResolver()
+    )
     collector = _TextCollector()
     parser.setContentHandler(collector)
     parser.parse(io.BytesIO(xml))

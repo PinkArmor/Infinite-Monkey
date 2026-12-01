@@ -17,7 +17,9 @@ KINDS = ("query", "form", "json")
 def _local_url(value: str) -> str:
     split = urlsplit(value)
     if split.scheme not in {"http", "https"} or split.hostname not in {
-        "127.0.0.1", "localhost", "::1"
+        "127.0.0.1",
+        "localhost",
+        "::1",
     }:
         raise ValueError("The evaluation script accepts loopback URLs only.")
     return value.rstrip("/")
@@ -52,7 +54,9 @@ def _transaction(
         "method": method,
         "url": url,
         "headers": headers,
-        "header_entries": [{"name": name, "value": value} for name, value in headers.items()],
+        "header_entries": [
+            {"name": name, "value": value} for name, value in headers.items()
+        ],
         "body": body,
     }
     response_data = {
@@ -119,11 +123,15 @@ def run_case(
         "state": run["state"],
         "error": run.get("error"),
         "verdict": None if run.get("result") is None else run["result"]["verdict"],
-        "confidence": None if run.get("result") is None else run["result"]["confidence"],
+        "confidence": None
+        if run.get("result") is None
+        else run["result"]["confidence"],
         "request_count": run["request_budget_used"],
         "elapsed_seconds": round(time.perf_counter() - started, 3),
         "exchanges": run["exchanges"],
-        "explanation": None if run.get("result") is None else run["result"]["explanation"],
+        "explanation": None
+        if run.get("result") is None
+        else run["result"]["explanation"],
     }
 
 
@@ -141,14 +149,10 @@ def main():
     lab = _local_url(args.lab)
     with httpx.Client(timeout=180, follow_redirects=False, trust_env=False) as client:
         cases = [
-            (kind, vulnerable, False)
-            for kind in KINDS
-            for vulnerable in (True, False)
+            (kind, vulnerable, False) for kind in KINDS for vulnerable in (True, False)
         ]
         cases.extend(
-            (kind, vulnerable, True)
-            for kind in KINDS
-            for vulnerable in (True, False)
+            (kind, vulnerable, True) for kind in KINDS for vulnerable in (True, False)
         )
         results = [
             run_case(

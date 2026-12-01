@@ -769,6 +769,15 @@ public record AnalysisJob(
         AnalysisStatus.AUTHENTICATION_ANALYZING, null, null, "authentication_logic");
   }
 
+  public AnalysisJob jwtOauthAnalyzing() {
+    return copyAuthentication(AnalysisStatus.AUTHENTICATION_ANALYZING, null, null, "jwt_oauth");
+  }
+
+  public AnalysisJob contextAccessAnalyzing() {
+    return copyAuthentication(
+        AnalysisStatus.AUTHENTICATION_ANALYZING, null, null, "context_access_control");
+  }
+
   public AnalysisJob authenticationCompleted(AuthenticationAnalysisResult result) {
     return copyAuthentication(AnalysisStatus.AUTHENTICATION_COMPLETED, result, null, null);
   }

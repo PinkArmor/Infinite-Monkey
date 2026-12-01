@@ -64,7 +64,9 @@ class BugBoundary(BaseModel):
             "os_command_injection",
             "xxe",
             "authentication_logic",
+            "jwt_oauth",
             "authorization_logic",
+            "context_access_control",
         ]
         | None
     ) = None

@@ -131,17 +131,25 @@ def suggest_opened_family(
         opened.append("xxe")
     if "authentication_logic" in families:
         opened.append("authentication_logic")
+    if "jwt_oauth" in families:
+        opened.append("jwt_oauth")
     if "authorization_logic" in families:
         opened.append("authorization_logic")
+    if "context_access_control" in families:
+        opened.append("context_access_control")
     if (
         hint
         and "ssti" in opened
         and "authorization_logic" not in opened
+        and "context_access_control" not in opened
         and "authentication_logic" not in opened
+        and "jwt_oauth" not in opened
     ):
         return "ssti"
     for family in (
+        "context_access_control",
         "authorization_logic",
+        "jwt_oauth",
         "authentication_logic",
         "xxe",
         "ssti",

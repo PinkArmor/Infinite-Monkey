@@ -47,6 +47,12 @@ public final class AiHttpClient implements AutoCloseable {
   private final URI authenticationAnalyzeEndpoint;
   private final URI authenticationActivePlanEndpoint;
   private final URI authenticationActiveRunsEndpoint;
+  private final URI jwtOauthAnalyzeEndpoint;
+  private final URI jwtOauthActivePlanEndpoint;
+  private final URI jwtOauthActiveRunsEndpoint;
+  private final URI contextAccessAnalyzeEndpoint;
+  private final URI contextAccessActivePlanEndpoint;
+  private final URI contextAccessActiveRunsEndpoint;
   private final URI sstiPlanEndpoint;
   private final URI sstiRunsEndpoint;
   private final URI browserVerificationsEndpoint;
@@ -70,6 +76,12 @@ public final class AiHttpClient implements AutoCloseable {
     authenticationAnalyzeEndpoint = endpoint.resolve("authentication/analyze");
     authenticationActivePlanEndpoint = endpoint.resolve("authentication/active/plan");
     authenticationActiveRunsEndpoint = endpoint.resolve("authentication/active/runs");
+    jwtOauthAnalyzeEndpoint = endpoint.resolve("jwt-oauth/analyze");
+    jwtOauthActivePlanEndpoint = endpoint.resolve("jwt-oauth/active/plan");
+    jwtOauthActiveRunsEndpoint = endpoint.resolve("jwt-oauth/active/runs");
+    contextAccessAnalyzeEndpoint = endpoint.resolve("context-access/analyze");
+    contextAccessActivePlanEndpoint = endpoint.resolve("context-access/active/plan");
+    contextAccessActiveRunsEndpoint = endpoint.resolve("context-access/active/runs");
     sstiPlanEndpoint = endpoint.resolve("ssti/active/plan");
     sstiRunsEndpoint = endpoint.resolve("ssti/active/runs");
     browserVerificationsEndpoint = endpoint.resolve("xss/browser-verifications");
@@ -236,8 +248,26 @@ public final class AiHttpClient implements AutoCloseable {
 
   public AuthenticationAnalysisResult analyzeAuthentication(
       HttpTransaction transaction, String jobId) throws IOException, InterruptedException {
+    return analyzeAuthenticationFamily(
+        authenticationAnalyzeEndpoint, "authentication", transaction, jobId);
+  }
+
+  public AuthenticationAnalysisResult analyzeJwtOauth(HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
+    return analyzeAuthenticationFamily(jwtOauthAnalyzeEndpoint, "jwt_oauth", transaction, jobId);
+  }
+
+  public AuthenticationAnalysisResult analyzeContextAccess(
+      HttpTransaction transaction, String jobId) throws IOException, InterruptedException {
+    return analyzeAuthenticationFamily(
+        contextAccessAnalyzeEndpoint, "context_access_control", transaction, jobId);
+  }
+
+  private AuthenticationAnalysisResult analyzeAuthenticationFamily(
+      URI targetEndpoint, String expectedCategory, HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
     HttpRequest.Builder builder =
-        HttpRequest.newBuilder(authenticationAnalyzeEndpoint)
+        HttpRequest.newBuilder(targetEndpoint)
             .timeout(timeout)
             .header("Content-Type", "application/json");
     if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
@@ -247,7 +277,7 @@ public final class AiHttpClient implements AutoCloseable {
     if (response.statusCode() != 200) throw backendError(response.body());
     try {
       JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
-      if (!"authentication".equals(requiredString(root, "category")))
+      if (!expectedCategory.equals(requiredString(root, "category")))
         throw new IllegalArgumentException();
       boundedString(root, "observed", 4000);
       boundedString(root, "endpoint_function", 240);
@@ -271,11 +301,35 @@ public final class AiHttpClient implements AutoCloseable {
   public AuthenticationActivePlan createAuthenticationActivePlan(
       HttpTransaction transaction, java.util.List<String> hypothesisTypes, String jobId)
       throws IOException, InterruptedException {
+    return createAuthenticationActivePlanFor(
+        authenticationActivePlanEndpoint, transaction, hypothesisTypes, jobId);
+  }
+
+  public AuthenticationActivePlan createJwtOauthActivePlan(
+      HttpTransaction transaction, java.util.List<String> hypothesisTypes, String jobId)
+      throws IOException, InterruptedException {
+    return createAuthenticationActivePlanFor(
+        jwtOauthActivePlanEndpoint, transaction, hypothesisTypes, jobId);
+  }
+
+  public AuthenticationActivePlan createContextAccessActivePlan(
+      HttpTransaction transaction, java.util.List<String> hypothesisTypes, String jobId)
+      throws IOException, InterruptedException {
+    return createAuthenticationActivePlanFor(
+        contextAccessActivePlanEndpoint, transaction, hypothesisTypes, jobId);
+  }
+
+  private AuthenticationActivePlan createAuthenticationActivePlanFor(
+      URI targetEndpoint,
+      HttpTransaction transaction,
+      java.util.List<String> hypothesisTypes,
+      String jobId)
+      throws IOException, InterruptedException {
     JsonObject body = new JsonObject();
     body.add("transaction", gson.toJsonTree(transaction));
     body.add("hypothesis_types", gson.toJsonTree(hypothesisTypes));
     HttpRequest.Builder builder =
-        HttpRequest.newBuilder(authenticationActivePlanEndpoint)
+        HttpRequest.newBuilder(targetEndpoint)
             .timeout(timeout)
             .header("Content-Type", "application/json");
     if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
@@ -411,12 +465,30 @@ public final class AiHttpClient implements AutoCloseable {
 
   public AuthenticationActiveRun startAuthenticationActiveRun(
       String planId, String candidateId, String jobId) throws IOException, InterruptedException {
+    return startAuthenticationActiveRunFor(
+        authenticationActiveRunsEndpoint, planId, candidateId, jobId);
+  }
+
+  public AuthenticationActiveRun startJwtOauthActiveRun(
+      String planId, String candidateId, String jobId) throws IOException, InterruptedException {
+    return startAuthenticationActiveRunFor(jwtOauthActiveRunsEndpoint, planId, candidateId, jobId);
+  }
+
+  public AuthenticationActiveRun startContextAccessActiveRun(
+      String planId, String candidateId, String jobId) throws IOException, InterruptedException {
+    return startAuthenticationActiveRunFor(
+        contextAccessActiveRunsEndpoint, planId, candidateId, jobId);
+  }
+
+  private AuthenticationActiveRun startAuthenticationActiveRunFor(
+      URI targetEndpoint, String planId, String candidateId, String jobId)
+      throws IOException, InterruptedException {
     JsonObject body = new JsonObject();
     body.addProperty("plan_id", planId);
     body.addProperty("candidate_id", candidateId);
     body.addProperty("user_confirmed", true);
     HttpRequest.Builder builder =
-        HttpRequest.newBuilder(authenticationActiveRunsEndpoint)
+        HttpRequest.newBuilder(targetEndpoint)
             .timeout(timeout)
             .header("Content-Type", "application/json");
     if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
@@ -430,9 +502,23 @@ public final class AiHttpClient implements AutoCloseable {
 
   public AuthenticationActiveConfirm confirmAuthenticationActiveRun(String runId, String jobId)
       throws IOException, InterruptedException {
+    return confirmAuthenticationActiveRunFor(authenticationActiveRunsEndpoint, runId, jobId);
+  }
+
+  public AuthenticationActiveConfirm confirmJwtOauthActiveRun(String runId, String jobId)
+      throws IOException, InterruptedException {
+    return confirmAuthenticationActiveRunFor(jwtOauthActiveRunsEndpoint, runId, jobId);
+  }
+
+  public AuthenticationActiveConfirm confirmContextAccessActiveRun(String runId, String jobId)
+      throws IOException, InterruptedException {
+    return confirmAuthenticationActiveRunFor(contextAccessActiveRunsEndpoint, runId, jobId);
+  }
+
+  private AuthenticationActiveConfirm confirmAuthenticationActiveRunFor(
+      URI targetEndpoint, String runId, String jobId) throws IOException, InterruptedException {
     HttpRequest.Builder builder =
-        HttpRequest.newBuilder(
-                URI.create(authenticationActiveRunsEndpoint.toString() + "/" + runId + "/confirm"))
+        HttpRequest.newBuilder(URI.create(targetEndpoint.toString() + "/" + runId + "/confirm"))
             .timeout(timeout)
             .header("Content-Type", "application/json");
     if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
@@ -1106,6 +1192,30 @@ public final class AiHttpClient implements AutoCloseable {
             "AUTH_ACTIVE_RUN_NOT_FOUND",
             "AUTH_ACTIVE_NOT_READY",
             "AUTH_ACTIVE_LOCAL_ONLY",
+            "JWT_OAUTH_INDEX_NOT_READY",
+            "JWT_OAUTH_ACTIVE_NO_CANDIDATE",
+            "JWT_OAUTH_ACTIVE_CONFIRMATION_REQUIRED",
+            "JWT_OAUTH_ACTIVE_PLAN_NOT_FOUND",
+            "JWT_OAUTH_ACTIVE_PLAN_EXPIRED",
+            "JWT_OAUTH_ACTIVE_CANDIDATE_NOT_FOUND",
+            "JWT_OAUTH_ACTIVE_RUN_NOT_FOUND",
+            "JWT_OAUTH_ACTIVE_NOT_READY",
+            "JWT_OAUTH_ACTIVE_LOCAL_ONLY",
+            "JWT_OAUTH_ACTIVE_MODEL_UNAVAILABLE",
+            "JWT_OAUTH_ACTIVE_MODEL_OUTPUT",
+            "JWT_OAUTH_ACTIVE_MODEL_OUTPUT_LIMIT",
+            "CONTEXT_ACCESS_INDEX_NOT_READY",
+            "CONTEXT_ACCESS_ACTIVE_NO_CANDIDATE",
+            "CONTEXT_ACCESS_ACTIVE_CONFIRMATION_REQUIRED",
+            "CONTEXT_ACCESS_ACTIVE_PLAN_NOT_FOUND",
+            "CONTEXT_ACCESS_ACTIVE_PLAN_EXPIRED",
+            "CONTEXT_ACCESS_ACTIVE_CANDIDATE_NOT_FOUND",
+            "CONTEXT_ACCESS_ACTIVE_RUN_NOT_FOUND",
+            "CONTEXT_ACCESS_ACTIVE_NOT_READY",
+            "CONTEXT_ACCESS_ACTIVE_LOCAL_ONLY",
+            "CONTEXT_ACCESS_ACTIVE_MODEL_UNAVAILABLE",
+            "CONTEXT_ACCESS_ACTIVE_MODEL_OUTPUT",
+            "CONTEXT_ACCESS_ACTIVE_MODEL_OUTPUT_LIMIT",
             "INVALID_HTTP_TRANSACTION",
             "ANALYSIS_FAILED",
             "INTERNAL_ERROR",
@@ -1241,6 +1351,43 @@ public final class AiHttpClient implements AutoCloseable {
           "Authentication active testing must complete before confirmation.";
       case "AUTH_ACTIVE_LOCAL_ONLY" ->
           "Authentication active testing supports loopback lab targets only.";
+      case "JWT_OAUTH_INDEX_NOT_READY" -> "The JWT & OAuth note index is not ready.";
+      case "JWT_OAUTH_ACTIVE_NO_CANDIDATE" ->
+          "No JWT & OAuth mutation is available for this request.";
+      case "JWT_OAUTH_ACTIVE_CONFIRMATION_REQUIRED" ->
+          "JWT & OAuth active testing requires confirmation.";
+      case "JWT_OAUTH_ACTIVE_PLAN_NOT_FOUND", "JWT_OAUTH_ACTIVE_PLAN_EXPIRED" ->
+          "The JWT & OAuth active plan is missing or expired.";
+      case "JWT_OAUTH_ACTIVE_CANDIDATE_NOT_FOUND" -> "The JWT & OAuth mutation was not found.";
+      case "JWT_OAUTH_ACTIVE_RUN_NOT_FOUND" -> "The JWT & OAuth active run was not found.";
+      case "JWT_OAUTH_ACTIVE_NOT_READY" ->
+          "JWT & OAuth active testing must complete before confirmation.";
+      case "JWT_OAUTH_ACTIVE_LOCAL_ONLY" ->
+          "JWT & OAuth active testing supports loopback lab targets only.";
+      case "JWT_OAUTH_ACTIVE_MODEL_UNAVAILABLE",
+          "JWT_OAUTH_ACTIVE_MODEL_OUTPUT",
+          "JWT_OAUTH_ACTIVE_MODEL_OUTPUT_LIMIT" ->
+          "The JWT & OAuth planner model failed. Retry after the model responds.";
+      case "CONTEXT_ACCESS_INDEX_NOT_READY" ->
+          "The Context-Dependent Access Control note index is not ready.";
+      case "CONTEXT_ACCESS_ACTIVE_NO_CANDIDATE" ->
+          "No context-dependent access control mutation is available for this request.";
+      case "CONTEXT_ACCESS_ACTIVE_CONFIRMATION_REQUIRED" ->
+          "Context-Dependent Access Control active testing requires confirmation.";
+      case "CONTEXT_ACCESS_ACTIVE_PLAN_NOT_FOUND", "CONTEXT_ACCESS_ACTIVE_PLAN_EXPIRED" ->
+          "The Context-Dependent Access Control active plan is missing or expired.";
+      case "CONTEXT_ACCESS_ACTIVE_CANDIDATE_NOT_FOUND" ->
+          "The Context-Dependent Access Control mutation was not found.";
+      case "CONTEXT_ACCESS_ACTIVE_RUN_NOT_FOUND" ->
+          "The Context-Dependent Access Control active run was not found.";
+      case "CONTEXT_ACCESS_ACTIVE_NOT_READY" ->
+          "Context-Dependent Access Control active testing must complete before confirmation.";
+      case "CONTEXT_ACCESS_ACTIVE_LOCAL_ONLY" ->
+          "Context-Dependent Access Control active testing supports loopback lab targets only.";
+      case "CONTEXT_ACCESS_ACTIVE_MODEL_UNAVAILABLE",
+          "CONTEXT_ACCESS_ACTIVE_MODEL_OUTPUT",
+          "CONTEXT_ACCESS_ACTIVE_MODEL_OUTPUT_LIMIT" ->
+          "The Context-Dependent Access Control planner model failed. Retry after the model responds.";
       case "INVALID_HTTP_TRANSACTION" -> "The selected HTTP transaction is invalid.";
       case "AUTHORIZATION_TARGET_NOT_ALLOWED" ->
           "Horizontal IDOR active testing allows the local lab or an Academy host.";

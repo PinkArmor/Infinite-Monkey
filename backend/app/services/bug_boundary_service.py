@@ -25,6 +25,8 @@ from app.observation.technology_summary import (
     summarize_http_metadata,
     summarize_technologies,
 )
+from app.rag.context_access_query import extract_context_access_signals
+from app.rag.jwt_oauth_query import extract_jwt_locations, extract_oauth_params
 from app.services.http_normalizer import header_entries
 from app.services.ssti_signals import suggest_opened_family, technology_hint
 
@@ -48,11 +50,14 @@ def _catalog(path: Path) -> tuple[dict, ...]:
             or rule_id in ids
             or rule.get("domain") not in _DOMAINS
             or rule.get("support_status") not in _STATUSES
-            or rule.get("kind") not in {
+            or rule.get("kind")
+            not in {
                 "correlation",
                 "semantic",
                 "path",
                 "body_signature",
+                "jwt_oauth",
+                "context_access_control",
             }
             or rule.get("confidence") not in {"low", "medium", "high"}
             or rule.get("action") not in {"run_xss_analysis", "review_hint"}
@@ -246,7 +251,94 @@ class BugBoundaryService:
                     )
                 )
                 continue
-            if rule["kind"] == "path":
+            if rule["kind"] == "jwt_oauth":
+                jwt_locs = extract_jwt_locations(transaction)
+                oauth_params = extract_oauth_params(transaction)
+                strong_oauth_keys = {
+                    "redirect_uri",
+                    "client_id",
+                    "client_secret",
+                    "code_challenge",
+                    "code_challenge_method",
+                    "code_verifier",
+                    "grant_type",
+                    "response_type",
+                    "id_token",
+                }
+                strong_paths = {"oauth", "oauth2", "authorize", "jwks"}
+                matched_paths = sorted(
+                    segments.intersection(rule.get("path_segments", []))
+                )
+                has_strong_oauth = bool(strong_oauth_keys.intersection(oauth_params))
+                has_oauth_path_combo = bool(
+                    matched_paths and (oauth_params or jwt_locs)
+                )
+                if not (
+                    jwt_locs
+                    or has_strong_oauth
+                    or segments.intersection(strong_paths)
+                    or has_oauth_path_combo
+                ):
+                    continue
+                parts: list[str] = []
+                if jwt_locs:
+                    parts.append(
+                        "JWT locations: "
+                        + ", ".join(item.location for item in jwt_locs[:4])
+                    )
+                if oauth_params:
+                    parts.append(
+                        "OAuth parameters: " + ", ".join(sorted(oauth_params)[:5])
+                    )
+                if matched_paths:
+                    parts.append("path segment /" + matched_paths[0])
+                identifier = add_evidence(
+                    "request.auth",
+                    "Detected JWT/OAuth protocol signals (" + "; ".join(parts) + ").",
+                )
+            elif rule["kind"] == "context_access_control":
+                ctx = extract_context_access_signals(transaction)
+                matched_paths = sorted(
+                    segments.intersection(rule.get("path_segments", []))
+                )
+                strong_ip_headers = [
+                    h for h in ctx.provenance_headers if h not in {"referer", "origin"}
+                ]
+                has_strong_signal = bool(
+                    ctx.override_headers
+                    or matched_paths
+                    or ctx.workflow_params
+                    or ctx.state_params
+                    or ctx.client_attr_params
+                    or strong_ip_headers
+                )
+                if not has_strong_signal:
+                    continue
+                parts = []
+                if matched_paths:
+                    parts.append("workflow segment /" + matched_paths[0])
+                ctx_params = sorted(
+                    list(ctx.workflow_params)
+                    + list(ctx.state_params)
+                    + list(ctx.client_attr_params)
+                )
+                if ctx_params:
+                    parts.append("context parameters: " + ", ".join(ctx_params[:4]))
+                if ctx.override_headers:
+                    parts.append(
+                        "override headers: " + ", ".join(ctx.override_headers[:3])
+                    )
+                if ctx.provenance_headers:
+                    parts.append(
+                        "provenance headers: " + ", ".join(ctx.provenance_headers[:3])
+                    )
+                identifier = add_evidence(
+                    "request.context",
+                    "Detected context-dependent access signals ("
+                    + "; ".join(parts)
+                    + ").",
+                )
+            elif rule["kind"] == "path":
                 matched = sorted(segments.intersection(rule["path_segments"]))
                 if not matched:
                     continue

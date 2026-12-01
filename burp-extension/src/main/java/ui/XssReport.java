@@ -453,7 +453,17 @@ final class XssReport {
   }
 
   private static boolean authentication(AnalysisJob job) {
-    return "authentication_logic".equals(job.selectionSource());
+    return "authentication_logic".equals(job.selectionSource())
+        || "jwt_oauth".equals(job.selectionSource())
+        || "context_access_control".equals(job.selectionSource());
+  }
+
+  private static boolean jwtOauth(AnalysisJob job) {
+    return "jwt_oauth".equals(job.selectionSource());
+  }
+
+  private static boolean contextAccess(AnalysisJob job) {
+    return "context_access_control".equals(job.selectionSource());
   }
 
   private static boolean authorization(AnalysisJob job) {
@@ -726,14 +736,26 @@ final class XssReport {
     var confirmation = active == null ? null : active.confirmation();
     var run = active == null ? null : active.run();
     var candidate = run == null ? null : run.selectedCandidate();
-    String bug = confirmation != null ? confirmation.bugType() : "authentication_logic";
+    boolean jwt = jwtOauth(job);
+    boolean ctx = contextAccess(job);
+    String bug =
+        confirmation != null
+            ? confirmation.bugType()
+            : ctx ? "context_access_control" : jwt ? "jwt_oauth" : "authentication_logic";
     String state =
         confirmation == null
             ? "Needs verification"
             : confirmation.confirmed() ? "Confirmed on loopback lab" : "Not confirmed";
     StringBuilder out = new StringBuilder();
-    out.append("# Authentication Logic — ").append(bug).append("\n\n");
-    out.append("Report `AUTH-").append(shortId(job)).append("`\n\n");
+    out.append(
+            ctx
+                ? "# Context-Dependent Access Control — "
+                : jwt ? "# JWT & OAuth Review — " : "# Authentication Logic — ")
+        .append(bug)
+        .append("\n\n");
+    out.append(ctx ? "Report `CTXAC-" : jwt ? "Report `JWTOAUTH-" : "Report `AUTH-")
+        .append(shortId(job))
+        .append("`\n\n");
     out.append("## Summary\n\n");
     out.append("- Status: **").append(state).append("**\n");
     out.append("- Vulnerability: `").append(text(bug)).append("`\n");
@@ -1151,9 +1173,18 @@ final class XssReport {
     var active = job.authenticationActive();
     var confirmation = active == null ? null : active.confirmation();
     var run = active == null ? null : active.run();
-    String bug = confirmation == null ? "authentication_logic" : confirmation.bugType();
+    boolean jwt = jwtOauth(job);
+    boolean ctx = contextAccess(job);
+    String bug =
+        confirmation == null
+            ? (ctx ? "context_access_control" : jwt ? "jwt_oauth" : "authentication_logic")
+            : confirmation.bugType();
     var doc = new PdfDoc();
-    doc.title("Authentication Logic — " + bug);
+    doc.title(
+        (ctx
+                ? "Context-Dependent Access Control — "
+                : jwt ? "JWT & OAuth Review — " : "Authentication Logic — ")
+            + bug);
     doc.heading("Summary");
     doc.note(
         "Status: " + (confirmation == null ? "needs verification" : confirmation.classification()));

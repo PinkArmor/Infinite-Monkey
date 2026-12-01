@@ -1,0 +1,92 @@
+[
+  {
+    "logic_id": "LOGIC-CTX-001",
+    "category": "context_workflow_step_skip",
+    "source_url": "https://portswigger.net/web-security/access-control#multi-step-processes",
+    "text": "A multi-step checkout, onboarding, or approval flow expects step 1, step 2, and a final confirmation step in strict sequence. If step 3 only checks that the user is logged in and skips verifying server-side session completion of earlier steps, calling POST /checkout/confirm or POST /onboarding/complete directly completes the privileged workflow without passing verification or payment."
+  },
+  {
+    "logic_id": "LOGIC-CTX-002",
+    "category": "context_workflow_step_skip",
+    "source_url": "https://cwe.mitre.org/data/definitions/841.html",
+    "text": "CWE-841 occurs when an endpoint relies on a client-supplied step or stage parameter such as step=3, stage=final, or phase=complete to decide which workflow handler runs. Submitting the final step value directly jumps past intermediate validation, CAPTCHA, OTP confirmation, or manager approval checks because the server trusts client state instead of session-persisted workflow progress."
+  },
+  {
+    "logic_id": "LOGIC-CTX-003",
+    "category": "context_workflow_step_skip",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/10-Business_Logic_Testing/06-Test_for_the_Circumvention_of_Work_Flows",
+    "text": "Workflow circumvention arises when a multi-stage wizard or transfer action validates preconditions only in the UI or in step 2, while the finalize or complete endpoint trusts hidden parameters or previously entered draft fields. Direct requests to /confirm, /finalize, or /complete without completing prerequisite steps confirm missing state-machine enforcement."
+  },
+  {
+    "logic_id": "LOGIC-CTX-004",
+    "category": "context_state_transition_bypass",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/10-Business_Logic_Testing/03-Test_Integrity_Checks",
+    "text": "State-dependent access control requires validating the target resource's current lifecycle state before allowing a transition. Calling refund, approve, cancel, or modify endpoints on an object whose server state is already locked, completed, shipped, or rejected succeeds when handlers enforce user identity only and omit state-transition guards."
+  },
+  {
+    "logic_id": "LOGIC-CTX-005",
+    "category": "context_state_transition_bypass",
+    "source_url": "https://cwe.mitre.org/data/definitions/840.html",
+    "text": "When an endpoint accepts status, state, or action parameters in a request body or query string (for example status=approved, state=completed, action=unlock), modifying the target state directly lets a caller force an illegal lifecycle transition without going through required authorization preconditions or review gates."
+  },
+  {
+    "logic_id": "LOGIC-CTX-006",
+    "category": "context_state_transition_bypass",
+    "source_url": "https://portswigger.net/web-security/logic-flaws",
+    "text": "Contextual business-logic state bypasses allow actions intended only for draft, pending, or unverified resources to execute on closed or finalized items, or allow claiming one-time actions multiple times. The authorization boundary depends on the object's execution context and current status rather than static user role alone."
+  },
+  {
+    "logic_id": "LOGIC-CTX-007",
+    "category": "context_referer_origin_trust",
+    "source_url": "https://portswigger.net/web-security/access-control#referer-based-access-control",
+    "text": "Referer-based access control trusts the HTTP Referer or Origin header to verify that a privileged request originated from an allowed admin console, internal workflow page, or same-origin portal. Because attackers control all HTTP headers on requests they issue, supplying Referer: /admin or an internal Origin bypasses the contextual check."
+  },
+  {
+    "logic_id": "LOGIC-CTX-008",
+    "category": "context_referer_origin_trust",
+    "source_url": "https://cwe.mitre.org/data/definitions/290.html",
+    "text": "Context-dependent location or network-origin checks that inspect X-Forwarded-For, X-Real-IP, or X-Client-IP headers instead of authenticated server context allow external callers to impersonate 127.0.0.1 or internal gateway addresses. Spoofing loopback or corporate proxy headers unlocks restricted admin, debug, or export actions."
+  },
+  {
+    "logic_id": "LOGIC-CTX-009",
+    "category": "context_referer_origin_trust",
+    "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/Access_Control_Cheat_Sheet.html",
+    "text": "Access decisions must never depend solely on client-supplied routing provenance headers such as Referer, Origin, Host, or X-Forwarded-Host. An endpoint that returns 403 without a matching Referer or internal IP header and succeeds when those headers are spoofed fails to enforce server-side session and role context."
+  },
+  {
+    "logic_id": "LOGIC-CTX-010",
+    "category": "context_route_or_method_override",
+    "source_url": "https://portswigger.net/web-security/access-control#platform-misconfiguration",
+    "text": "Frameworks and reverse proxies support non-standard routing override headers such as X-Original-URL and X-Rewrite-URL. If a front-end policy checks the external request path (for example /public or /) while the back-end dispatches the path named in X-Original-URL, sending a harmless public URL with X-Original-URL pointing to a restricted workflow action bypasses access control."
+  },
+  {
+    "logic_id": "LOGIC-CTX-011",
+    "category": "context_route_or_method_override",
+    "source_url": "https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/05-Authorization_Testing/02-Testing_for_Bypassing_Authorization_Schema",
+    "text": "Method-override headers such as X-HTTP-Method-Override, X-Method-Override, or _method parameters let callers tunnel state-changing POST, PUT, PATCH, or DELETE operations through a GET request that passes permissive read-only middleware checks. Authorization rules keyed only on HTTP method fail under method overriding."
+  },
+  {
+    "logic_id": "LOGIC-CTX-012",
+    "category": "context_route_or_method_override",
+    "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+    "text": "Contextual access control filters bound to exact HTTP verbs or strict URL prefixes can be bypassed when the endpoint accepts alternate HTTP methods (GET instead of POST, HEAD/OPTIONS fallback, PUT instead of POST) or normalized path variations such as trailing slashes without re-evaluating authorization in the handler."
+  },
+  {
+    "logic_id": "LOGIC-CTX-013",
+    "category": "context_client_attribute_trust",
+    "source_url": "https://portswigger.net/web-security/logic-flaws/examples",
+    "text": "Trusting client-supplied contextual flags such as verified=true, approved=true, is_verified=1, mfa_passed=true, or fee_waived=true allows users to self-assert business context that should only be set server-side after prior checks pass. Modifying boolean or string context attributes in JSON or form bodies bypasses conditional gates."
+  },
+  {
+    "logic_id": "LOGIC-CTX-014",
+    "category": "context_client_attribute_trust",
+    "source_url": "https://cwe.mitre.org/data/definitions/472.html",
+    "text": "CWE-472 (External Control of Assumed-Immutable Web Parameter) occurs when hidden fields, query parameters, cookies, or JSON attributes carry workflow context such as tier=enterprise, discount_approved=true, role_context=reviewer, or bypass=true. Overwriting these client-controlled attributes grants features or privileges intended only for a verified context."
+  },
+  {
+    "logic_id": "LOGIC-CTX-015",
+    "category": "context_client_attribute_trust",
+    "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html",
+    "text": "Context-dependent authorization policies must derive eligibility, subscription tier, approval status, and tenant features from server-side storage rather than binding request parameters directly into domain models. Accepting unexpected context properties like internal=true or approved_by=admin violates server-enforced contextual access boundaries."
+  }
+]

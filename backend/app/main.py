@@ -13,6 +13,8 @@ from app.api.authentication_active import router as authentication_active_router
 from app.api.authorization import router as authorization_router
 from app.api.authorization_active import router as authorization_active_router
 from app.api.command_injection_active import router as command_injection_active_router
+from app.api.context_access import router as context_access_router
+from app.api.jwt_oauth import router as jwt_oauth_router
 from app.api.ssti_active import router as ssti_active_router
 from app.api.triage import router as triage_router
 from app.api.xss_active import router as xss_active_router
@@ -47,6 +49,10 @@ from app.rag.auth_analysis_service import AuthenticationAnalysisService
 from app.rag.auth_retrieval import AuthenticationRetrievalService
 from app.rag.authorization_analysis_service import AuthorizationAnalysisService
 from app.rag.authorization_retrieval import AuthorizationRetrievalService
+from app.rag.context_access_analysis_service import ContextAccessAnalysisService
+from app.rag.context_access_retrieval import ContextAccessRetrievalService
+from app.rag.jwt_oauth_analysis_service import JwtOauthAnalysisService
+from app.rag.jwt_oauth_retrieval import JwtOauthRetrievalService
 from app.services.analysis_service import AnalysisService
 from app.services.analysis_trace import job_id_context, stage_event
 from app.services.authentication_active_service import (
@@ -59,8 +65,10 @@ from app.services.command_injection_active_service import (
     CommandInjectionActiveError,
     CommandInjectionActiveService,
 )
+from app.services.context_access_active_service import ContextAccessActiveService
 from app.services.error_codes import error_code
 from app.services.http_normalizer import HttpNormalizer
+from app.services.jwt_oauth_active_service import JwtOauthActiveService
 from app.services.ssti_active_service import SstiActiveError, SstiActiveService
 from app.services.xss_active_service import XssActiveError, XssActiveService
 from app.services.xss_analysis_input_builder import XssAnalysisInputBuilder
@@ -94,6 +102,14 @@ def completion_stage(request: Request) -> str:
         return "authentication_active_complete"
     if request.url.path.startswith("/api/v1/authentication/"):
         return "authentication_retrieve_complete"
+    if request.url.path.startswith("/api/v1/jwt-oauth/active"):
+        return "jwt_oauth_active_complete"
+    if request.url.path.startswith("/api/v1/jwt-oauth/"):
+        return "jwt_oauth_retrieve_complete"
+    if request.url.path.startswith("/api/v1/context-access/active"):
+        return "context_access_active_complete"
+    if request.url.path.startswith("/api/v1/context-access/"):
+        return "context_access_retrieve_complete"
     return "analysis_complete"
 
 
@@ -150,6 +166,12 @@ def create_app(
     authorization_retrieval_service: AuthorizationRetrievalService | None = None,
     authorization_analysis_service: AuthorizationAnalysisService | None = None,
     authorization_active_service: AuthorizationActiveService | None = None,
+    jwt_oauth_retrieval_service: JwtOauthRetrievalService | None = None,
+    jwt_oauth_analysis_service: JwtOauthAnalysisService | None = None,
+    jwt_oauth_active_service: JwtOauthActiveService | None = None,
+    context_access_retrieval_service: ContextAccessRetrievalService | None = None,
+    context_access_analysis_service: ContextAccessAnalysisService | None = None,
+    context_access_active_service: ContextAccessActiveService | None = None,
 ) -> FastAPI:
     """Composition root: swap the analyzer here without changing the router."""
     application = FastAPI(title="Infinite Monkey Backend", version="0.0")
@@ -234,6 +256,36 @@ def create_app(
     application.include_router(authentication_active_router)
     application.include_router(authorization_router)
     application.include_router(authorization_active_router)
+    application.state.jwt_oauth_retrieval = (
+        jwt_oauth_retrieval_service or JwtOauthRetrievalService()
+    )
+    application.state.jwt_oauth_analysis = (
+        jwt_oauth_analysis_service
+        or JwtOauthAnalysisService(application.state.jwt_oauth_retrieval)
+    )
+    application.state.jwt_oauth_active_service = (
+        jwt_oauth_active_service
+        or JwtOauthActiveService(
+            retrieval=application.state.jwt_oauth_retrieval,
+            llm_client_factory=llm_factory,
+        )
+    )
+    application.include_router(jwt_oauth_router)
+    application.state.context_access_retrieval = (
+        context_access_retrieval_service or ContextAccessRetrievalService()
+    )
+    application.state.context_access_analysis = (
+        context_access_analysis_service
+        or ContextAccessAnalysisService(application.state.context_access_retrieval)
+    )
+    application.state.context_access_active_service = (
+        context_access_active_service
+        or ContextAccessActiveService(
+            retrieval=application.state.context_access_retrieval,
+            llm_client_factory=llm_factory,
+        )
+    )
+    application.include_router(context_access_router)
 
     @application.middleware("http")
     async def analysis_trace(request: Request, call_next):
@@ -249,6 +301,8 @@ def create_app(
             and not request.url.path.startswith("/api/v1/xxe/active/")
             and not request.url.path.startswith("/api/v1/authentication/")
             and not request.url.path.startswith("/api/v1/authorization/")
+            and not request.url.path.startswith("/api/v1/jwt-oauth/")
+            and not request.url.path.startswith("/api/v1/context-access/")
         ):
             return await call_next(request)
         candidate = request.headers.get("X-Infinite-Monkey-Job-Id")
@@ -353,8 +407,12 @@ def create_app(
         )
         return JSONResponse(
             status_code=422,
-            content={"status": "error", "error": {"code": exc.code, "message": str(exc)}},
+            content={
+                "status": "error",
+                "error": {"code": exc.code, "message": str(exc)},
+            },
         )
+
     @application.exception_handler(AuthenticationActiveError)
     async def authentication_active_failed(
         request: Request, exc: AuthenticationActiveError

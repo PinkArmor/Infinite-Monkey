@@ -39,6 +39,8 @@ final class SecurityTestDialog {
     JRadioButton xxe = (JRadioButton) panel.getClientProperty("xxeOption");
     JRadioButton ssti = (JRadioButton) panel.getClientProperty("sstiOption");
     JRadioButton auth = (JRadioButton) panel.getClientProperty("authOption");
+    JRadioButton jwtOauth = (JRadioButton) panel.getClientProperty("jwtOauthOption");
+    JRadioButton ctxAccess = (JRadioButton) panel.getClientProperty("ctxAccessOption");
     JRadioButton idor = (JRadioButton) panel.getClientProperty("idorOption");
     boolean accepted = pane.getValue() == pane.getOptions()[1];
     if (!accepted) return false;
@@ -50,8 +52,16 @@ final class SecurityTestDialog {
       lastChoice = "xxe";
       return true;
     }
+    if (ctxAccess != null && ctxAccess.isEnabled() && ctxAccess.isSelected()) {
+      lastChoice = "context_access_control";
+      return true;
+    }
     if (idor != null && idor.isEnabled() && idor.isSelected()) {
       lastChoice = "authorization_logic";
+      return true;
+    }
+    if (jwtOauth != null && jwtOauth.isEnabled() && jwtOauth.isSelected()) {
+      lastChoice = "jwt_oauth";
       return true;
     }
     if (auth != null && auth.isEnabled() && auth.isSelected()) {
@@ -82,6 +92,8 @@ final class SecurityTestDialog {
     JRadioButton xxe = (JRadioButton) panel.getClientProperty("xxeOption");
     JRadioButton ssti = (JRadioButton) panel.getClientProperty("sstiOption");
     JRadioButton auth = (JRadioButton) panel.getClientProperty("authOption");
+    JRadioButton jwtOauth = (JRadioButton) panel.getClientProperty("jwtOauthOption");
+    JRadioButton ctxAccess = (JRadioButton) panel.getClientProperty("ctxAccessOption");
     JRadioButton idor = (JRadioButton) panel.getClientProperty("idorOption");
     var run = new JButton("Run Selected Test");
     Runnable refresh =
@@ -91,6 +103,8 @@ final class SecurityTestDialog {
               (xss != null && xss.isEnabled() && xss.isSelected())
                   || (ssti != null && ssti.isEnabled() && ssti.isSelected())
                   || (auth != null && auth.isEnabled() && auth.isSelected())
+                  || (jwtOauth != null && jwtOauth.isEnabled() && jwtOauth.isSelected())
+                  || (ctxAccess != null && ctxAccess.isEnabled() && ctxAccess.isSelected())
                   || (idor != null && idor.isEnabled() && idor.isSelected())
                   || (command != null && command.isEnabled() && command.isSelected());
           run.setText(selectedXxe ? "Continue to Plan" : "Run Selected Test");
@@ -101,6 +115,8 @@ final class SecurityTestDialog {
     if (xss != null) xss.addActionListener(ignored -> refresh.run());
     if (ssti != null) ssti.addActionListener(ignored -> refresh.run());
     if (auth != null) auth.addActionListener(ignored -> refresh.run());
+    if (jwtOauth != null) jwtOauth.addActionListener(ignored -> refresh.run());
+    if (ctxAccess != null) ctxAccess.addActionListener(ignored -> refresh.run());
     if (idor != null) idor.addActionListener(ignored -> refresh.run());
     if (command != null) command.addActionListener(ignored -> refresh.run());
     Object[] options = {"Cancel", run};
@@ -151,6 +167,8 @@ final class SecurityTestDialog {
         boolean xxeFamily = family.family().equals("xxe");
         boolean sstiFamily = family.family().equals("ssti");
         boolean authFamily = family.family().equals("authentication_logic");
+        boolean jwtOauthFamily = family.family().equals("jwt_oauth");
+        boolean ctxAccessFamily = family.family().equals("context_access_control");
         boolean idorFamily = family.family().equals("authorization_logic");
         boolean runnable =
             (xssFamily && isXssRunnable(job))
@@ -158,6 +176,8 @@ final class SecurityTestDialog {
                 || (commandFamily && isCommandInjectionRunnable(job))
                 || (xxeFamily && isXxeRunnable(job))
                 || (authFamily && isAuthenticationLogicRunnable(job))
+                || (jwtOauthFamily && isJwtOauthRunnable(job))
+                || (ctxAccessFamily && isContextAccessRunnable(job))
                 || (idorFamily && isAuthorizationLogicRunnable(job));
         boolean suggested =
             runnable
@@ -178,6 +198,8 @@ final class SecurityTestDialog {
         if (xxeFamily) panel.putClientProperty("xxeOption", option);
         if (sstiFamily) panel.putClientProperty("sstiOption", option);
         if (authFamily) panel.putClientProperty("authOption", option);
+        if (jwtOauthFamily) panel.putClientProperty("jwtOauthOption", option);
+        if (ctxAccessFamily) panel.putClientProperty("ctxAccessOption", option);
         if (idorFamily) panel.putClientProperty("idorOption", option);
         if (runnable) group.add(option);
         section.add(option);
@@ -190,10 +212,14 @@ final class SecurityTestDialog {
     String message =
         !hasResponse && !isCommandInjectionRunnable(job) && !isXxeRunnable(job)
             ? "Capture a response before running a security test."
-            : "authorization_logic".equals(suggestedFamily)
-                ? "Horizontal IDOR Review is suggested for this request. Review hints do not confirm a vulnerability."
-                : "authentication_logic".equals(suggestedFamily)
-                    ? "Authentication Logic Review is suggested. Review hints do not confirm a vulnerability."
+            : "context_access_control".equals(suggestedFamily)
+                ? "Context-Dependent Access Control is suggested for this request. Review hints do not confirm a vulnerability."
+                : "authorization_logic".equals(suggestedFamily)
+                    ? "Horizontal IDOR Review is suggested for this request. Review hints do not confirm a vulnerability."
+                : "jwt_oauth".equals(suggestedFamily)
+                    ? "JWT & OAuth Review is suggested. Review hints do not confirm a vulnerability."
+                    : "authentication_logic".equals(suggestedFamily)
+                        ? "Authentication Logic Review is suggested. Review hints do not confirm a vulnerability."
                     : "xxe".equals(suggestedFamily)
                         ? "XXE is suggested for this XML request. Create a plan to review XML locations; a confirmed run sends at most four requests to a loopback target."
                         : !supported
@@ -277,6 +303,14 @@ final class SecurityTestDialog {
   }
 
   static boolean isAuthenticationLogicRunnable(AnalysisJob job) {
+    return isAuthenticationFamilyRunnable(job, "authentication_logic");
+  }
+
+  static boolean isJwtOauthRunnable(AnalysisJob job) {
+    return isAuthenticationFamilyRunnable(job, "jwt_oauth");
+  }
+
+  private static boolean isAuthenticationFamilyRunnable(AnalysisJob job, String familyName) {
     if (job == null
         || job.transaction() == null
         || job.transaction().response() == null
@@ -286,9 +320,24 @@ final class SecurityTestDialog {
         job.triage().familyCatalog().stream()
             .anyMatch(
                 family ->
-                    family.family().equals("authentication_logic")
+                    family.family().equals(familyName)
                         && family.supportStatus().equals("supported_now"));
     return supported && job.triage().backendCapabilities().authenticationAnalysisSupported();
+  }
+
+  static boolean isContextAccessRunnable(AnalysisJob job) {
+    if (job == null
+        || job.transaction() == null
+        || job.transaction().response() == null
+        || job.triage() == null
+        || job.status() != model.AnalysisStatus.WAITING_CONFIRMATION) return false;
+    boolean supported =
+        job.triage().familyCatalog().stream()
+            .anyMatch(
+                family ->
+                    family.family().equals("context_access_control")
+                        && family.supportStatus().equals("supported_now"));
+    return supported && job.triage().backendCapabilities().authorizationAnalysisSupported();
   }
 
   static boolean isAuthorizationLogicRunnable(AnalysisJob job) {
@@ -312,6 +361,8 @@ final class SecurityTestDialog {
         || isCommandInjectionRunnable(job)
         || isXxeRunnable(job)
         || isAuthenticationLogicRunnable(job)
+        || isJwtOauthRunnable(job)
+        || isContextAccessRunnable(job)
         || isAuthorizationLogicRunnable(job);
   }
 
@@ -342,6 +393,8 @@ final class SecurityTestDialog {
       case "ssti" -> "SSTI";
       case "ssrf" -> "SSRF";
       case "authentication_logic" -> "Authentication Logic Review";
+      case "jwt_oauth" -> "JWT & OAuth Review";
+      case "context_access_control" -> "Context-Dependent Access Control";
       case "authorization_logic" -> "Horizontal IDOR Review";
       case "object_access" -> "Object access review";
       default -> family.replace('_', ' ');

@@ -1,0 +1,204 @@
+{
+  "retrieval_summary": {
+    "labeled_cases": 9,
+    "negative_cases": 2,
+    "hit_at_1": 0.3333333333333333,
+    "hit_at_3": 0.8888888888888888,
+    "hit_at_5": 1.0,
+    "mrr": 0.6203703703703703
+  },
+  "retrieval_cases": [
+    {
+      "case_id": "jwt-alg-none-header",
+      "expected_logic_ids": [
+        "LOGIC-JWT-001",
+        "LOGIC-JWT-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-JWT-003",
+        "LOGIC-JWT-001",
+        "LOGIC-JWT-007",
+        "LOGIC-JWT-002",
+        "LOGIC-JWT-009"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5
+    },
+    {
+      "case_id": "jwt-unverified-signature",
+      "expected_logic_ids": [
+        "LOGIC-JWT-003",
+        "LOGIC-JWT-004"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-JWT-003",
+        "LOGIC-JWT-007",
+        "LOGIC-JWT-001",
+        "LOGIC-JWT-009",
+        "LOGIC-JWT-002"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "jwt-weak-hmac-hs256",
+      "expected_logic_ids": [
+        "LOGIC-JWT-005",
+        "LOGIC-JWT-006"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-JWT-003",
+        "LOGIC-JWT-007",
+        "LOGIC-JWT-005",
+        "LOGIC-JWT-001",
+        "LOGIC-JWT-009"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.3333333333333333
+    },
+    {
+      "case_id": "jwt-kid-header-injection",
+      "expected_logic_ids": [
+        "LOGIC-JWT-007",
+        "LOGIC-JWT-008"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-JWT-003",
+        "LOGIC-JWT-008",
+        "LOGIC-JWT-007",
+        "LOGIC-JWT-001",
+        "LOGIC-JWT-009"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5
+    },
+    {
+      "case_id": "jwt-missing-exp-claim",
+      "expected_logic_ids": [
+        "LOGIC-JWT-009"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-JWT-003",
+        "LOGIC-JWT-009",
+        "LOGIC-JWT-004",
+        "LOGIC-JWT-007",
+        "LOGIC-JWT-001"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5
+    },
+    {
+      "case_id": "oauth-redirect-uri-bypass",
+      "expected_logic_ids": [
+        "LOGIC-OAUTH-001",
+        "LOGIC-OAUTH-002"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-OAUTH-005",
+        "LOGIC-OAUTH-002",
+        "LOGIC-OAUTH-001",
+        "LOGIC-OAUTH-003",
+        "LOGIC-OAUTH-008"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.5
+    },
+    {
+      "case_id": "oauth-missing-state-csrf",
+      "expected_logic_ids": [
+        "LOGIC-OAUTH-003",
+        "LOGIC-OAUTH-004"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-OAUTH-003",
+        "LOGIC-OAUTH-005",
+        "LOGIC-OAUTH-008",
+        "LOGIC-OAUTH-004",
+        "LOGIC-JWT-003"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "oauth-pkce-code-exchange",
+      "expected_logic_ids": [
+        "LOGIC-OAUTH-005",
+        "LOGIC-OAUTH-006"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-OAUTH-005",
+        "LOGIC-OAUTH-008",
+        "LOGIC-OAUTH-003",
+        "LOGIC-OAUTH-006",
+        "LOGIC-OAUTH-002"
+      ],
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    {
+      "case_id": "oauth-scope-escalation",
+      "expected_logic_ids": [
+        "LOGIC-OAUTH-007",
+        "LOGIC-OAUTH-008"
+      ],
+      "retrieved_logic_ids": [
+        "LOGIC-OAUTH-002",
+        "LOGIC-OAUTH-001",
+        "LOGIC-OAUTH-003",
+        "LOGIC-OAUTH-008",
+        "LOGIC-OAUTH-005"
+      ],
+      "hit_at_1": 0.0,
+      "hit_at_3": 0.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.25
+    },
+    {
+      "case_id": "control-static-asset",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-JWT-003",
+        "LOGIC-JWT-008",
+        "LOGIC-OAUTH-008",
+        "LOGIC-JWT-004",
+        "LOGIC-JWT-002"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null
+    },
+    {
+      "case_id": "control-plain-health",
+      "expected_logic_ids": [],
+      "retrieved_logic_ids": [
+        "LOGIC-JWT-008",
+        "LOGIC-OAUTH-008",
+        "LOGIC-OAUTH-003",
+        "LOGIC-JWT-009",
+        "LOGIC-JWT-003"
+      ],
+      "hit_at_1": null,
+      "hit_at_3": null,
+      "hit_at_5": null,
+      "mrr": null
+    }
+  ],
+  "analysis_cases": []
+}

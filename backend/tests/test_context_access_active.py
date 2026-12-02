@@ -359,3 +359,95 @@ def test_active_http_routes_plan_run_get_and_confirm():
             assert confirm["bug_type"] == "context_workflow_step_skip"
     finally:
         main_module.app.state.context_access_active_service = old_active
+
+
+def test_academy_target_allowed_and_external_rejected():
+    import httpx
+
+    service = ContextAccessActiveService(
+        sender=httpx.Client(
+            transport=httpx.MockTransport(
+                lambda request: httpx.Response(403, text="Access denied")
+            )
+        ),
+        retrieval=_NoteRetrieval(),
+        llm_client=_FakePlannerModel(preferred_bug="context_route_or_method_override"),
+    )
+    academy_tx = _make_tx(url="https://demo123.web-security-academy.net/admin")
+    plan = service.create_plan(academy_tx, ["context_route_or_method_override"])
+    assert plan.selected_candidate_id.startswith("context_route_or_method_override")
+
+    for bad_url in (
+        "https://example.com/admin",
+        "http://demo123.web-security-academy.net/admin",
+    ):
+        bad_tx = _make_tx(url=bad_url)
+        try:
+            service.create_plan(bad_tx, ["context_route_or_method_override"])
+            assert False, f"Expected CONTEXT_ACCESS_ACTIVE_LOCAL_ONLY for {bad_url}"
+        except ContextAccessActiveError as exc:
+            assert exc.code == "CONTEXT_ACCESS_ACTIVE_LOCAL_ONLY"
+
+
+def test_academy_root_x_original_url_and_referer_html_bypass():
+    import httpx
+
+    def academy_handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        orig_url = request.headers.get("x-original-url", "")
+        referer = request.headers.get("referer", "")
+        if path == "/" and orig_url == "/admin":
+            return httpx.Response(
+                200,
+                text="<html><h1>Admin panel</h1><a href='/admin/delete?username=carlos'>Delete</a></html>",
+            )
+        if path == "/admin-roles" and referer.endswith("/admin"):
+            return httpx.Response(
+                302,
+                headers={"Location": "/admin"},
+                text="",
+            )
+        if path == "/admin-roles":
+            return httpx.Response(
+                401, text="<html><p>Invalid Referer header</p></html>"
+            )
+        return httpx.Response(403, text="<html><p>Access denied</p></html>")
+
+    route_service = ContextAccessActiveService(
+        sender=httpx.Client(transport=httpx.MockTransport(academy_handler)),
+        retrieval=_NoteRetrieval(),
+        llm_client=_FakePlannerModel(preferred_bug="context_route_or_method_override"),
+    )
+    route_tx = _make_tx(url="https://demo123.web-security-academy.net/admin")
+    route_plan = route_service.create_plan(
+        route_tx, ["context_route_or_method_override"]
+    )
+    route_run = route_service.start_run(
+        route_plan.plan_id, route_plan.selected_candidate_id, user_confirmed=True
+    )
+    assert route_run.state == "COMPLETED"
+    assert route_run.result is not None
+    assert route_run.result.final_classification == "confirmed_bypass"
+
+    ref_service = ContextAccessActiveService(
+        sender=httpx.Client(transport=httpx.MockTransport(academy_handler)),
+        retrieval=_NoteRetrieval(),
+        llm_client=_FakePlannerModel(preferred_bug="context_referer_origin_trust"),
+    )
+    ref_tx = _make_tx(
+        method="POST",
+        url="https://demo123.web-security-academy.net/admin-roles",
+        headers={
+            "content-type": "application/x-www-form-urlencoded",
+            "referer": "https://demo123.web-security-academy.net/my-account",
+        },
+        body="username=wiener&action=upgrade",
+        status_code=401,
+    )
+    ref_plan = ref_service.create_plan(ref_tx, ["context_referer_origin_trust"])
+    ref_run = ref_service.start_run(
+        ref_plan.plan_id, ref_plan.selected_candidate_id, user_confirmed=True
+    )
+    assert ref_run.state == "COMPLETED"
+    assert ref_run.result is not None
+    assert ref_run.result.final_classification == "confirmed_bypass"

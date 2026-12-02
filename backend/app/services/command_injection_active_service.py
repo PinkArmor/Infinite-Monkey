@@ -71,6 +71,11 @@ PROBES: dict[str, tuple[str, str, str]] = {
         "Append a benign printf output command using a pipe separator.",
         "|printf '%s' '{left}''{right}'",
     ),
+    "posix_ampersand_comment_printf": (
+        "posix",
+        "Inject a benign printf output command mid-command using '&' and trailing '#'.",
+        "&printf '%s' '{left}''{right}' #",
+    ),
     "windows_ampersand_echo": (
         "windows",
         "Append two benign echo commands separated by an ampersand.",

@@ -441,3 +441,96 @@ def test_active_http_routes_plan_run_get_and_confirm():
             assert confirm["bug_type"] == "jwt_alg_none"
     finally:
         main_module.app.state.jwt_oauth_active_service = old_active
+
+
+def test_academy_target_allowed_and_external_rejected():
+    import httpx
+
+    service = JwtOauthActiveService(
+        sender=httpx.Client(
+            transport=httpx.MockTransport(
+                lambda request: httpx.Response(401, text="Unauthorized")
+            )
+        ),
+        retrieval=_NoteRetrieval(),
+        llm_client=_FakePlannerModel(preferred_bug="jwt_weak_hmac_or_alg_confusion"),
+    )
+    academy_tx = _make_tx(
+        url="https://demo123.web-security-academy.net/admin",
+        headers={"cookie": f"session={sign_hs256({'sub': 'wiener'}, b'secret1')}"},
+    )
+    plan = service.create_plan(academy_tx, ["jwt_weak_hmac_or_alg_confusion"])
+    assert plan.selected_candidate_id.startswith("jwt_weak_hmac_or_alg_confusion")
+
+    for bad_url in (
+        "https://example.com/admin",
+        "http://demo123.web-security-academy.net/admin",
+    ):
+        bad_tx = _make_tx(
+            url=bad_url,
+            headers={"cookie": f"session={_user_jwt()}"},
+        )
+        try:
+            service.create_plan(bad_tx, ["jwt_alg_none"])
+            assert False, f"Expected JWT_OAUTH_ACTIVE_LOCAL_ONLY for {bad_url}"
+        except JwtOauthActiveError as exc:
+            assert exc.code == "JWT_OAUTH_ACTIVE_LOCAL_ONLY"
+
+
+def test_academy_html_jwt_sub_administrator_and_offline_secret1():
+    import httpx
+
+    from app.rag.jwt_oauth_query import _b64url_decode_json
+
+    def academy_handler(request: httpx.Request) -> httpx.Response:
+        cookie = request.headers.get("cookie", "")
+        token = cookie.split("session=", 1)[-1].split(";", 1)[0]
+        parts = token.split(".")
+        payload = _b64url_decode_json(parts[1]) if len(parts) == 3 else {}
+        expected = sign_hs256(payload or {}, b"secret1").split(".")[2]
+        if len(parts) == 3 and parts[2] == expected:
+            sub = (payload or {}).get("sub")
+            if str(request.url).endswith("/my-account"):
+                if sub == "administrator":
+                    return httpx.Response(
+                        200,
+                        text="<html><p>Your username is: administrator</p><a href='/admin'>Admin panel</a></html>",
+                    )
+                return httpx.Response(
+                    200, text="<html><p>Your username is: wiener</p></html>"
+                )
+            if sub == "administrator":
+                return httpx.Response(
+                    200,
+                    text="<html><h1>Admin panel</h1><a href='/admin/delete?username=carlos'>Delete</a></html>",
+                )
+        return httpx.Response(
+            401,
+            text="<html><p>Admin interface only available if logged in as an administrator</p></html>",
+        )
+
+    service = JwtOauthActiveService(
+        sender=httpx.Client(transport=httpx.MockTransport(academy_handler)),
+        retrieval=_NoteRetrieval(),
+        llm_client=_FakePlannerModel(preferred_bug="jwt_weak_hmac_or_alg_confusion"),
+    )
+    wiener_tok = sign_hs256(
+        {"iss": "portswigger", "exp": int(time.time()) + 3600, "sub": "wiener"},
+        b"secret1",
+    )
+
+    for path in ("/admin", "/my-account"):
+        tx = _make_tx(
+            url=f"https://demo123.web-security-academy.net{path}",
+            headers={"cookie": f"session={wiener_tok}"},
+            status_code=401 if path == "/admin" else 200,
+            response_body="",
+        )
+        plan = service.create_plan(tx, ["jwt_weak_hmac_or_alg_confusion"])
+        run = service.start_run(plan.plan_id, plan.selected_candidate_id, True)
+        assert run.state == "COMPLETED"
+        assert run.result is not None
+        assert run.result.final_classification == "confirmed_bypass", (
+            f"{path}: {run.result.explanation}"
+        )
+        assert run.result.winning_variant_id == "jwt_weak_hmac_or_alg_confusion-1-v1"

@@ -1,8 +1,7 @@
-"""Bounded active confirmation and replay for Context-Dependent Access Control loopback labs."""
+"""Bounded active confirmation and replay for Context-Dependent Access Control loopback & Academy labs."""
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import re
 import threading
@@ -41,9 +40,10 @@ from app.rag.context_access_query import (
 )
 from app.rag.logic_notes import LogicIndexError
 from app.services.active_http_transport import active_http_client, copy_request_headers
+from app.services.authorization_target_policy import is_loopback_or_academy
 from app.services.http_normalizer import header_entries, media_type
 
-_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+_ADMIN_PATH_MARKERS = ("admin", "admin-roles", "delete", "upgrade", "downgrade")
 _MAX_PLANS = 256
 _MAX_RUNS = 256
 _SENSITIVE = ("password", "client_secret", "secret", "authorization", "cookie", "token")
@@ -210,7 +210,7 @@ class ContextAccessActiveService:
             retrieved_sources=sources,
             preview=(
                 "Context-Dependent Access Control active testing sends bounded, allowlisted mutations "
-                "to loopback targets only. Confirm Execution replays any winning variant."
+                "to loopback lab and PortSwigger Academy targets only. Confirm Execution replays any winning variant."
             ),
         )
 
@@ -544,6 +544,10 @@ class ContextAccessActiveService:
         self, transaction: HttpTransaction, hypothesis_types: set[str]
     ) -> list[tuple[ContextAccessActiveCandidate, list[_VariantRecord]]]:
         signals = extract_context_access_signals(transaction)
+        path_lower = (urlsplit(transaction.request.url).path or "/").lower()
+        is_admin_or_priv_path = any(
+            marker in path_lower for marker in _ADMIN_PATH_MARKERS
+        )
         built: list[tuple[ContextAccessActiveCandidate, list[_VariantRecord]]] = []
 
         if signals.workflow_segments or signals.workflow_params:
@@ -553,12 +557,20 @@ class ContextAccessActiveService:
             for seg in ("approve", "cancel", "refund", "unlock", "ship", "complete")
         ):
             built.append(self._state_transition_candidate(transaction, signals))
-        if signals.provenance_headers or any(
-            seg in signals.workflow_segments
-            for seg in ("export", "internal", "approve", "transfer", "confirm")
+        if (
+            signals.provenance_headers
+            or is_admin_or_priv_path
+            or any(
+                seg in signals.workflow_segments
+                for seg in ("export", "internal", "approve", "transfer", "confirm")
+            )
         ):
             built.append(self._referer_origin_candidate(transaction))
-        if signals.override_headers or signals.workflow_segments:
+        if (
+            signals.override_headers
+            or signals.workflow_segments
+            or is_admin_or_priv_path
+        ):
             built.append(self._route_method_candidate(transaction))
         if signals.client_attr_params or media_type(
             header_entries(transaction.request)
@@ -663,6 +675,14 @@ class ContextAccessActiveService:
                 "X-Forwarded-For=127.0.0.1",
                 "Spoof loopback client IP provenance headers",
             ),
+            (
+                f"{bug_type}-1-v3",
+                "spoof Referer: /admin-roles and same-origin Origin",
+                {"referer": f"{origin}/admin-roles", "origin": origin},
+                ["header.Referer", "header.Origin"],
+                f"Referer={origin}/admin-roles",
+                "Spoof Referer and Origin headers to /admin-roles console",
+            ),
         ]
         for variant_id, label, hdr_updates, fields, preview_val, desc in header_specs:
             next_headers = _replace_headers(headers_base, hdr_updates)
@@ -704,7 +724,7 @@ class ContextAccessActiveService:
             bug_type=bug_type,
             label="Referer / Origin / IP provenance trust",
             reason="Contextual provenance headers or protected action path detected.",
-            mutations=[variants[0].mutations[0]],
+            mutations=[v.mutations[0] for v in variants],
             variants=variant_models,
             body_preview=variants[0].body_preview,
             expected_signal="200 OK with spoofed Referer/Origin/X-Forwarded-For.",
@@ -719,6 +739,7 @@ class ContextAccessActiveService:
         req = transaction.request
         split = urlsplit(req.url)
         orig_path = split.path or "/"
+        root_url = urlunsplit((split.scheme, split.netloc, "/", split.query, ""))
         public_url = urlunsplit(
             (split.scheme, split.netloc, "/public/info", split.query, "")
         )
@@ -755,6 +776,20 @@ class ContextAccessActiveService:
                 ["request.method", "header.X-HTTP-Method-Override"],
                 f"{alt_method} + override",
                 f"Send {alt_method} with X-HTTP-Method-Override to bypass verb-scoped filter",
+            ),
+            (
+                f"{bug_type}-1-v3",
+                f"X-Original-URL / X-Rewrite-URL -> {orig_path} on root /",
+                "GET",
+                root_url,
+                _replace_headers(
+                    headers_base,
+                    {"x-original-url": orig_path, "x-rewrite-url": orig_path},
+                ),
+                "",
+                ["header.X-Original-URL", "url.path"],
+                f"GET / + X-Original-URL={orig_path}",
+                f"Tunnel restricted path {orig_path} via X-Original-URL on root path /",
             ),
         ]
         for (
@@ -806,7 +841,7 @@ class ContextAccessActiveService:
             bug_type=bug_type,
             label="Route / HTTP method override bypass",
             reason="Contextual route or HTTP method enforcement target detected.",
-            mutations=[variants[0].mutations[0]],
+            mutations=[v.mutations[0] for v in variants],
             variants=variant_models,
             body_preview=variants[0].body_preview,
             expected_signal="200 OK when X-Original-URL or alternate HTTP method is supplied.",
@@ -907,7 +942,7 @@ class ContextAccessActiveService:
             bug_type=bug_type,
             label=label,
             reason=reason,
-            mutations=[variants[0].mutations[0]],
+            mutations=[v.mutations[0] for v in variants],
             variants=variant_models,
             body_preview=variants[0].body_preview,
             expected_signal=expected_signal,
@@ -917,18 +952,10 @@ class ContextAccessActiveService:
         return cand, variants
 
     def _validate_target(self, transaction: HttpTransaction) -> None:
-        split = urlsplit(transaction.request.url)
-        host = (split.hostname or "").lower()
-        is_loopback = host in _LOOPBACK_HOSTS
-        if not is_loopback:
-            try:
-                is_loopback = ipaddress.ip_address(host).is_loopback
-            except ValueError:
-                is_loopback = False
-        if split.scheme not in {"http", "https"} or not is_loopback:
+        if not is_loopback_or_academy(transaction.request.url):
             raise ContextAccessActiveError(
                 "CONTEXT_ACCESS_ACTIVE_LOCAL_ONLY",
-                "Context-Dependent Access Control active testing supports loopback lab targets only.",
+                "Context-Dependent Access Control active testing supports loopback lab and PortSwigger Academy targets only.",
             )
 
     def _expire_plans_locked(self, now: float) -> None:
@@ -1035,13 +1062,25 @@ def _is_error_response(response: httpx.Response) -> bool:
     if isinstance(data, dict):
         if data.get("status") == "error" or data.get("error"):
             return True
-    return False
+    lowered = response.text.lower()
+    return any(
+        marker in lowered
+        for marker in (
+            "admin interface only available",
+            "invalid referer",
+            "missing parameter",
+            "unauthorized access",
+            "access denied",
+        )
+    )
 
 
 def _looks_authenticated_success(text: str) -> bool:
     return bool(
         re.search(
-            r'"status"\s*:\s*"(?:success|ok|approved|completed|confirmed)"|"approved"\s*:\s*true|"completed"\s*:\s*true|"bypassed"\s*:\s*true',
+            r'"status"\s*:\s*"(?:success|ok|approved|completed|confirmed)"'
+            r'|"approved"\s*:\s*true|"completed"\s*:\s*true|"bypassed"\s*:\s*true'
+            r"|admin panel|congratulations, you solved|/admin/delete|user deleted|downgraded|upgraded|role changed",
             text,
             re.I,
         )
@@ -1066,8 +1105,27 @@ def _evaluate_response(
             f"Endpoint rejected the context mutation with HTTP {mutated.status_code}.",
         )
 
+    base_loc = baseline.headers.get("location", "").lower()
+    mut_loc = mutated.headers.get("location", "").lower()
+    baseline_blocked = baseline.status_code in {400, 401, 403, 405, 409} or (
+        baseline.status_code in {302, 303, 307} and "/login" in base_loc
+    )
+
+    if (
+        mutated.status_code in {302, 303, 307}
+        and baseline_blocked
+        and "/admin" in mut_loc
+        and "/login" not in mut_loc
+    ):
+        signals.append(f"{bug_type}_bypass_redirect")
+        return (
+            True,
+            signals,
+            f"Context-dependent control blocked baseline (HTTP {baseline.status_code}) but redirected mutated context to {mut_loc} ({mutated.status_code}).",
+        )
+
     if mutated.status_code in {200, 201} and _looks_authenticated_success(mut_text):
-        if baseline.status_code in {400, 401, 403, 405, 409}:
+        if baseline_blocked:
             signals.append(f"{bug_type}_bypassed")
             return (
                 True,

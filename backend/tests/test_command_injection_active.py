@@ -573,3 +573,60 @@ def test_command_injection_router_plan_run_poll_and_error_handling():
     assert polled.status_code == 200
     assert polled.json()["result"]["verdict"] == "confirmed_output"
     assert run_data.state == CommandInjectionState.COMPLETED
+
+
+def test_posix_ampersand_comment_probe_for_mid_command_injection():
+    def mid_command_handler(request: httpx.Request) -> httpx.Response:
+        email = parse_qs(urlsplit(str(request.url)).query, keep_blank_values=True).get(
+            "email", [""]
+        )[0]
+        # Only echoes marker when payload uses trailing '#' to comment out trailing shell args
+        if "&printf '%s'" in email and email.endswith("#"):
+            marker = _extract_posix_marker(email)
+            return httpx.Response(200, text=marker or "sent", request=request)
+        return httpx.Response(200, text="sent", request=request)
+
+    req = HttpRequestData(
+        method="GET",
+        url="https://demo123.web-security-academy.net/feedback/submit?email=a@b.com",
+    )
+    baseline_plan = CommandInjectionActiveService(
+        transport=httpx.MockTransport(mid_command_handler)
+    ).create_plan(CommandInjectionPlanRequest(request=req, technology_hint="Linux"))
+    email_id = baseline_plan.candidates[0].candidate_id
+
+    planner = _FakePlanner(
+        [
+            {
+                "candidate_order": [email_id],
+                "probe_ids": [
+                    "posix_ampersand_comment_printf",
+                    "posix_semicolon_printf",
+                ],
+                "reason": "Inject &...# mid-command for trailing shell arguments.",
+            },
+            {"action": "stop", "reason": "One probe matched; skip timing in test."},
+        ]
+    )
+    service = CommandInjectionActiveService(
+        llm_client_factory=lambda: planner,
+        transport=httpx.MockTransport(mid_command_handler),
+    )
+    plan = service.create_plan(
+        CommandInjectionPlanRequest(request=req, technology_hint="Linux")
+    )
+    assert plan.planner_source == "qwen"
+    assert any(
+        probe.probe_id == "posix_ampersand_comment_printf"
+        for probe in plan.probe_catalog
+    )
+    run = _wait_terminal(
+        service,
+        service.start_run(plan.plan_id, plan.candidates[0].candidate_id, True).run_id,
+    )
+    assert run.state == CommandInjectionState.COMPLETED
+    assert any(
+        ex.probe_id == "posix_ampersand_comment_printf"
+        and ex.marker_is_new_vs_baseline is True
+        for ex in run.exchanges
+    )

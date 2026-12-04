@@ -17,7 +17,11 @@ Tài liệu này tổng hợp toàn bộ kiến trúc, phân công thành viên,
    - Không tạo `backend/app/infrastructure/vectorstore/`.
    - Không bật `RAGAnalyzer` trên `/api/v1/analyze`.
 3. **An toàn Active Testing & Logging**:
-   - Active testing chỉ chạy trên target **loopback** (trừ rule riêng cho phép Academy ở một số service), luôn yêu cầu xác nhận người dùng trước khi chạy probe, và tách riêng bước **Confirm Execution (replay)**.
+   - Chính sách target hiện tại:
+     - `xxe_active_service.py` (cùng `authentication_active_service.py` / `authorization_active_service.py`) **chỉ chạy loopback** (`target_allowed` / `XXE_TARGET_NOT_LOOPBACK`) và **không** thêm probe đọc file cục bộ (`file:///etc/passwd`) theo quy định trong `INFINITE_MONKEY_RULES.md` & `docs/xxe_active_testing.md`.
+     - `jwt_oauth_active_service.py` và `context_access_active_service.py` dùng `is_loopback_or_academy(url)` trong `authorization_target_policy.py`: chỉ chấp nhận loopback (`http`/`https`) và `https://*.web-security-academy.net` (từ chối mọi domain ngoài khác).
+     - `command_injection_active_service.py` chấp nhận HTTP/HTTPS target.
+   - Luôn yêu cầu xác nhận người dùng trước khi chạy probe, và tách riêng bước **Confirm Execution (replay)**.
    - Qwen chỉ được **chọn** từ allowlist (input/probe/candidate/variant/logic_id do backend dựng sẵn) và phải **ground** bằng chứng nguyên văn từ `observation`; LLM **không bao giờ** tự sinh payload hay URL tùy ý để gửi thẳng ra mạng.
    - Không log raw traffic, `Authorization`, `Cookie`, password, JWT thô, secret hoặc full query string.
 
@@ -33,12 +37,12 @@ Nguồn quy ước chính thức: bảng Assignment trong `INFINITE_MONKEY_RULES
 | **Đặng Đức Tài** (`B22DCAT251`) | SQL injection, NoSQL injection | MFA/2FA, account recovery & password reset | Vertical |
 | **Nguyễn Thanh Sơn** (`B22DCAT247`) | OS command injection, XXE | JWT, OAuth 2.0 | Context-dependent |
 
-### 2.1. Phần của Nguyễn Thanh Sơn (`B22DCAT247`) — ĐÃ HOÀN THIỆN TRÊN NHÁNH `feature/son-injection-active-testing`
+### 2.1. Phần của Nguyễn Thanh Sơn (`B22DCAT247`) — ĐÃ HOÀN THIỆN & PUSH TRÊN NHÁNH `feature/son-injection-active-testing`
 
 1. **Injection — OS Command Injection & XXE** (Active Testing):
    - **Backend**:
-     - `backend/app/api/command_injection_active.py`, `backend/app/services/command_injection_active_service.py` (tự liệt kê query/form/JSON, baseline mới + 2 probe output; nếu chưa xác nhận thì chạy tối đa 3 cặp timing/control delay 1s, ngân sách tối đa 9 request; Qwen chọn input/probe hoặc fallback rule qua `COMMAND_INJECTION_PLANNER=qwen|rule`).
-     - `backend/app/api/xxe_active.py`, `backend/app/services/xxe_active_service.py` (tạo plan liệt kê XML text/tail/attribute, user chọn text location rồi chạy tối đa 4 request loopback: baseline + internal-entity control + 2 external-entity probe với random callback token).
+     - `backend/app/api/command_injection_active.py`, `backend/app/services/command_injection_active_service.py` (tự liệt kê query/form/JSON, baseline mới + 2 probe output; bổ sung `posix_ampersand_comment_printf` `&printf '%s' '{left}''{right}' #` trong `PROBES` cho injection giữa lệnh; nếu chưa xác nhận thì chạy tối đa 3 cặp timing/control delay 1s, ngân sách tối đa 9 request; Qwen chọn input/probe hoặc fallback rule qua `COMMAND_INJECTION_PLANNER=qwen|rule`).
+     - `backend/app/api/xxe_active.py`, `backend/app/services/xxe_active_service.py` (tạo plan liệt kê XML text/tail/attribute, user chọn text location rồi chạy tối đa 4 request loopback: baseline + internal-entity control + 2 external-entity probe với random callback token; **giữ nguyên loopback-only & không đọc file cục bộ** theo `docs/xxe_active_testing.md`).
    - **Labs & Evaluation & Tests**:
      - `backend/labs/command_injection.py` (port `9003`), `backend/labs/command_injection_holdout.py`, `backend/labs/command_injection_windows.py` (port `9005`), `backend/labs/xxe.py`.
      - `backend/scripts/evaluate_command_injection_active.py`.
@@ -51,6 +55,7 @@ Nguồn quy ước chính thức: bảng Assignment trong `INFINITE_MONKEY_RULES
      - `backend/app/rag/jwt_oauth_eval.py` & `backend/scripts/evaluate_jwt_oauth_rag.py` -> đã đo retrieval trên 9 positive + 2 negative cases: **Hit@1 = 0.3333, Hit@3 = 0.8889, Hit@5 = 1.0, MRR = 0.6204**.
    - **Active Service, Lab & API**:
      - `backend/app/domain/models/jwt_oauth_active.py`, `backend/app/services/jwt_oauth_active_service.py`, `backend/app/api/jwt_oauth.py` (6 route: `/api/v1/jwt-oauth/retrieve`, `/analyze`, `/active/plan`, `/active/runs`, `/active/runs/{run_id}`, `/active/runs/{run_id}/confirm`).
+     - Tương thích PortSwigger Academy (commit `fa9c98b`): chấp nhận `https://*.web-security-academy.net` qua `is_loopback_or_academy`, nâng cấp claim `sub="administrator"` trong `_elevated_payload`, kiểm tra offline secret yếu (`_discover_weak_hmac_secret` với `secret1`, `secret`, `changeme`, v.v.), và nhận diện phản hồi HTML / redirect của Academy (`Admin panel`, `Your username is: administrator`, `/admin/delete`, tránh false positive với `"admin interface only available"`).
      - Hỗ trợ: `jwt_alg_none`, `jwt_unverified_signature`, `jwt_weak_hmac_or_alg_confusion`, `jwt_header_injection`, `jwt_claim_validation`, `oauth_redirect_uri_bypass`, `oauth_missing_state_csrf`, `oauth_code_pkce_replay`, `oauth_scope_client_trust`.
      - Loopback lab: `backend/labs/jwt_oauth.py` (port `9007`, có `/tokens/demo`, các cặp `/vulnerable/...` & `/patched/...`, kiểm tra one-time code & `POST /reset`).
      - Triage & Burp UI: `jwt_oauth` đã nối vào `bug_boundary_rule_catalog.json`, `bug_boundary_service.py`, `triage.py`, `ssti_signals.py`, `JobAction.java`, `AiHttpClient.java`, `AnalysisJob.java`, `AnalysisSubmissionService.java`, `SecurityTestDialog.java` (`JWT & OAuth Review`), `InfiniteMonkeyTab.java`, `XssReport.java` (`Report JWTOAUTH-...`).
@@ -62,6 +67,7 @@ Nguồn quy ước chính thức: bảng Assignment trong `INFINITE_MONKEY_RULES
      - `backend/app/rag/context_access_eval.py` & `backend/scripts/evaluate_context_access_rag.py` -> đã đo retrieval trên 9 positive + 2 negative cases: **Hit@1 = 0.8889, Hit@3 = 1.0, Hit@5 = 1.0, MRR = 0.9444**.
    - **Active Service, Lab & API**:
      - `backend/app/domain/models/context_access_active.py`, `backend/app/services/context_access_active_service.py`, `backend/app/api/context_access.py` (6 route `/api/v1/context-access/*`).
+     - Tương thích PortSwigger Academy (commit `fa9c98b`): mở `is_loopback_or_academy`, sinh candidate cho path `_ADMIN_PATH_MARKERS` (`admin`, `admin-roles`, `delete`, `upgrade`, `downgrade`), thêm biến thể `-v3` (`GET /` kèm `X-Original-URL`/`X-Rewrite-URL` giữ nguyên query string và `Referer: {origin}/admin-roles`), sửa `candidate.mutations` trả đủ toàn bộ variant để planner chọn được `-v2`/`-v3`, và nhận diện HTML/302 Academy.
      - 5 nhóm cơ chế: `context_workflow_step_skip`, `context_state_transition_bypass`, `context_referer_origin_trust`, `context_route_or_method_override`, `context_client_attribute_trust`.
      - Loopback lab: `backend/labs/context_access.py` (port `9008`).
      - Triage & Burp UI: `context_access_control` đã nối đầy đủ (`Context-Dependent Access Control`, `CTXAC-...`, `infinite-monkey-context-access-report.pdf`), không cướp route `/orders/...?account_id=...` (`authorization_logic`) hay `/login` (`authentication_logic`).
@@ -109,8 +115,13 @@ Nguồn quy ước chính thức: bảng Assignment trong `INFINITE_MONKEY_RULES
    - `tests/test_xss_lab_sheet.py`: fail vì `plan/xss_portswigger.md` nằm trong `.gitignore`, không có trong bản clone mới.
    - `tests/test_compare_runtimes.py`: `labs/authentication/supervisor.py` tìm `ruby.exe` và `php.exe` (Windows tools) nên bị error setup khi chạy pytest trong WSL Linux.
    - `burp-extension` `BackendIntegrationTest`: có 4 test integration mặc định bị skip khi chạy `mvnw.cmd test` offline (cần backend sống + env flag tương ứng nếu muốn chạy live).
-4. **Chưa commit & merge lên `main`**:
-   - Toàn bộ phần hoàn thiện Command Injection/XXE, JWT & OAuth 2.0, Context-Dependent Access Control, và file tài liệu này hiện đang là thay đổi chưa commit trên nhánh `feature/son-injection-active-testing`.
+4. **Chưa merge lên `main`**:
+   - Toàn bộ phần hoàn thiện Command Injection/XXE, JWT & OAuth 2.0, Context-Dependent Access Control (`d0fb1a2`) và nâng cấp tương thích PortSwigger Academy (`fa9c98b`) đã được commit và push lên `origin/feature/son-injection-active-testing`, hiện chỉ còn chờ test demo thực tế và review để merge vào `main`. (Hai file báo cáo cá nhân `Giáp.docx`, `Sơn.docx` đang giữ untracked ở local).
+5. **Giới hạn hiện tại khi demo trên PortSwigger Web Security Academy**:
+   - Đã chạy được tốt trên các bài Academy thuộc nhóm **OS Command Injection (in-band)**, **JWT** (`alg=none`, chữ ký không kiểm tra, weak HMAC secret như `secret1`, `kid` traversal), và **Access Control** (`X-Original-URL` trên `/` hoặc `/public/info`, `Referer` giả mạo `/admin` hoặc `/admin-roles`, HTTP method override).
+   - **XXE trên Academy**: chủ động **không hỗ trợ** vì quy tắc repo khóa `xxe_active_service.py` ở loopback và cấm payload đọc file cục bộ (`file:///etc/passwd`); nên demo XXE trên lab loopback `labs/xxe.py`.
+   - **JWT `jwk` header injection / `jku` SSRF / SQLi-over-`kid`**: chỉ mới dựng biến thể `kid=../../../../dev/null`; các kịch bản cần RSA self-signed `jwk` hoặc host remote JWKS chưa triển khai.
+   - **Blind Command Injection time-based**: hiện dùng cố định `;sleep 1` (chưa thêm `#` comment trailing args và delay 1s có thể nhạy với jitter mạng Internet thật).
 
 ---
 
@@ -118,6 +129,7 @@ Nguồn quy ước chính thức: bảng Assignment trong `INFINITE_MONKEY_RULES
 
 ### 4.1. Backend (`backend/`)
 - `app/main.py`: Composition root (`ANALYZER_MODE=rule|mock|llm|llm_context|family`, `COMMAND_INJECTION_PLANNER=qwen|rule`).
+- Target policy (`app/services/authorization_target_policy.py`): `target_allowed` (loopback-only cho authorization/auth legacy) và `is_loopback_or_academy` (loopback + `https://*.web-security-academy.net` cho `jwt_oauth_active_service.py` và `context_access_active_service.py`).
 - Routers trong `app/api/`:
   - `analyze.py`: `POST /api/v1/analyze` (frozen contract).
   - `triage.py`: `POST /api/v1/triage` (Bug Boundary + technology summary + Qwen disambiguation).
@@ -178,15 +190,16 @@ Nguồn quy ước chính thức: bảng Assignment trong `INFINITE_MONKEY_RULES
 ## 6. Kết quả kiểm thử đã quan sát gần nhất
 
 - **Ruff (`backend/`)**: `ruff check .` & `ruff format --check .` pass (`276` files).
-- **Pytest toàn cục**: `1175 passed, 1 skipped`, kèm 3 mục ngoài scope/môi trường (`tests/test_compare_runtimes.py` 17 setup errors do thiếu binary Windows `php.exe`/`ruby.exe`; `tests/test_xss_lab_sheet.py` thiếu file gitignored `plan/xss_portswigger.md`; `tests/test_frozen_contract.py::test_openapi_matches_frozen_v00_contract` lệch `BugBoundary.suggested_family` enum).
-- **Java Maven (`mvnw.cmd test`)**: `Tests run: 78, Failures: 0, Errors: 0, Skipped: 4` (`BackendIntegrationTest` skip 4 khi offline), shaded JAR build thành công tại `burp-extension/target/infinite-monkey-0.0.jar`.
+- **Bộ active testing trọng tâm** (`test_jwt_oauth_active.py`, `test_context_access_active.py`, `test_command_injection_active.py`, `test_xxe_active.py`): **37/37 passed** (gồm các test PortSwigger Academy mới).
+- **Pytest toàn cục**: **1180 passed, 1 skipped**, kèm 3 mục ngoài scope/môi trường (`tests/test_compare_runtimes.py` 17 setup errors do thiếu binary Windows `php.exe`/`ruby.exe`; `tests/test_xss_lab_sheet.py` thiếu file gitignored `plan/xss_portswigger.md`; `tests/test_frozen_contract.py::test_openapi_matches_frozen_v00_contract` lệch `BugBoundary.suggested_family` enum).
+- **Java Maven (`mvnw.cmd test`)**: `Tests run: 78, Failures: 0, Errors: 0, Skipped: 4` (`BackendIntegrationTest` skip 4 khi offline), shaded JAR build thành công tại `burp-extension/target/infinite-monkey-0.0.jar` (không sửa code Java ở đợt nâng cấp PortSwigger Academy `fa9c98b`).
 
 ---
 
 ## 7. Checklist khuyến nghị cho bước phát triển tiếp theo
 
 1. Chạy `--with-llm` cho `evaluate_jwt_oauth_rag.py` và `evaluate_context_access_rag.py` để lưu kết quả eval end-to-end với `qwen3.5:2b` vào `backend/data/evaluations/`.
-2. Thử nghiệm thực tế toàn bộ flow trên Burp Suite Pro với các lab `:9003`, `:9007`, `:9008` (từ Proxy/Repeater -> Triage -> RAG Analyze -> Active Plan -> Run -> Confirm Execution -> Export PDF/Markdown).
+2. Thử nghiệm thực tế toàn bộ flow trên Burp Suite Pro với cả các lab loopback (`:9003`, `:9007`, `:9008`) lẫn các bài PortSwigger Academy tương thích (Proxy/Repeater -> Triage -> RAG Analyze -> Active Plan -> Run -> Confirm Execution -> Export PDF/Markdown).
 3. Quyết định với cả nhóm về việc cập nhật `BugBoundary.suggested_family` trong `docs/contracts/analyze-v0.0.openapi.json` để pass `test_frozen_contract.py`.
 4. Nếu team cần hoàn thiện phần của **Đặng Đức Tài**: bổ sung knowledge corpus + FAISS index cho `mfa`, `password_reset`, `vertical_access_control`, truyền retriever cho `FamilyAnalyzer` trong `main.py`, và/hoặc chuyển `support_status` từ `planned` sang `supported_now` kèm route + UI tương tự `jwt_oauth`/`context_access_control`.
-5. Commit và review trước khi merge `feature/son-injection-active-testing` vào `main`.
+5. Review trên nhánh `feature/son-injection-active-testing` trước khi merge vào `main`.

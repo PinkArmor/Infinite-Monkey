@@ -1,20 +1,140 @@
 package ui;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
+import burp.api.montoya.ui.Theme;
+import burp.api.montoya.ui.UserInterface;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Font;
 import java.awt.event.MouseEvent;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.*;
+import javax.swing.text.StyleConstants;
 import model.*;
 import org.junit.jupiter.api.Test;
 
 class InfiniteMonkeyTabTest {
+  @Test
+  void followsBurpThemeAndKeepsTheSelectedJobAndHttpText() throws Exception {
+    var theme = new AtomicReference<>(Theme.LIGHT);
+    var burpUi = mock(UserInterface.class);
+    when(burpUi.currentTheme()).thenAnswer(ignored -> theme.get());
+    when(burpUi.currentDisplayFont()).thenReturn(new Font(Font.DIALOG, Font.PLAIN, 13));
+    when(burpUi.currentEditorFont()).thenReturn(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+    var switched = new CountDownLatch(1);
+    var host = new JPanel(new BorderLayout());
+    var ref = new AtomicReference<InfiniteMonkeyTab>();
+    var job =
+        AnalysisJob.queued("GET", "https://example.test/")
+            .withCapturedMessages("GET / HTTP/1.1", "HTTP/1.1 200 OK")
+            .triageFailed("Backend <offline>");
+
+    try {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            var tab = new InfiniteMonkeyTab();
+            ref.set(tab);
+            tab.followBurpTheme(burpUi);
+            host.add(tab);
+            host.addNotify();
+            assertTrue(tab.isShowing());
+            var table = find(tab, JTable.class);
+            assertEquals(UiPalette.LIGHT.surface(), table.getBackground());
+            assertEquals(14, table.getFont().getSize());
+            assertTrue(table.getRowHeight() >= 30);
+            var planner = find(find(tab, BugBoundaryPanel.class), JTextPane.class);
+            assertEquals(14, planner.getFont().getSize());
+            assertTrue(planner.getText().contains(UiPalette.hex(UiPalette.LIGHT.surface())));
+            assertTrue(planner.getText().replaceAll("\\s+", " ").contains("Routing preview"));
+            tab.addJob(job);
+            table.setRowSelectionInterval(0, 0);
+            var response = responsePane(tab);
+            response.select(0, 8);
+            assertEquals(UiPalette.LIGHT.success(), firstTextColor(response));
+            tab.addPropertyChangeListener(
+                "background",
+                event -> {
+                  if (UiPalette.DARK.background().equals(event.getNewValue())) switched.countDown();
+                });
+            theme.set(Theme.DARK);
+          });
+      assertTrue(switched.await(3, TimeUnit.SECONDS));
+      SwingUtilities.invokeAndWait(
+          () -> {
+            var tab = ref.get();
+            var table = find(tab, JTable.class);
+            assertEquals(0, table.getSelectedRow());
+            assertEquals(1, table.getRowCount());
+            assertEquals(UiPalette.DARK.surface(), table.getBackground());
+            assertEquals(14, table.getFont().getSize());
+            var response = responsePane(tab);
+            assertEquals("HTTP/1.1", response.getSelectedText());
+            assertEquals(UiPalette.DARK.success(), firstTextColor(response));
+            assertEquals(13, response.getFont().getSize());
+            assertEquals(
+                14,
+                StyleConstants.getFontSize(
+                    response.getStyledDocument().getCharacterElement(0).getAttributes()));
+            var planner = find(find(tab, BugBoundaryPanel.class), JTextPane.class);
+            assertTrue(planner.getText().contains(UiPalette.hex(UiPalette.DARK.danger())));
+            assertTrue(
+                planner.getText().replaceAll("\\s+", " ").contains("Backend &lt;offline&gt;"));
+          });
+    } finally {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            if (ref.get() != null) ref.get().close();
+            if (host.isDisplayable()) host.removeNotify();
+          });
+    }
+  }
+
+  @Test
+  void runningXxeJobEnablesBackendCancellation() throws Exception {
+    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
+    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
+    var tab = ref.get();
+    var request =
+        new HttpRequestData(
+            "POST",
+            "http://127.0.0.1:9006/vulnerable/xml",
+            Map.of("Content-Type", "application/xml"),
+            "<message><text>hello</text></message>",
+            Map.of());
+    var job =
+        AnalysisJob.queued("POST", request.url())
+            .withTransaction(new HttpTransaction(request, null))
+            .xxeAnalyzing("cand-1");
+    try {
+      SwingUtilities.invokeAndWait(
+          () -> {
+            tab.addJob(job);
+            find(tab, JTable.class).setRowSelectionInterval(0, 0);
+            assertTrue(findButton(tab, "Cancel Active").isEnabled());
+          });
+    } finally {
+      SwingUtilities.invokeAndWait(tab::close);
+    }
+  }
+
+  private static JTextPane responsePane(InfiniteMonkeyTab tab) {
+    var tabs = find(tab, JTabbedPane.class);
+    return find((Container) tabs.getComponentAt(tabs.indexOfTab("Response")), JTextPane.class);
+  }
+
+  private static java.awt.Color firstTextColor(JTextPane pane) {
+    return StyleConstants.getForeground(
+        pane.getStyledDocument().getCharacterElement(0).getAttributes());
+  }
+
   @Test
   void authenticationWithZeroHypothesesCanCreatePlanAndHasNoBypassButton() throws Exception {
     AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
@@ -1545,6 +1665,172 @@ class InfiniteMonkeyTabTest {
     assertTrue(pdf.contains("Confirmation replay"));
     assertTrue(pdf.contains("CWE-697"));
     assertTrue(pdf.contains("CWE reference:"));
+  }
+
+  @Test
+  void jwtOauthDialogOptionAndReportFormattingWorkEndToEnd() {
+    var tx =
+        new HttpTransaction(
+            new HttpRequestData(
+                "GET",
+                "http://127.0.0.1:9007/vulnerable/jwt/alg-none/admin",
+                Map.of("authorization", "Bearer tok"),
+                "",
+                Map.of()),
+            new HttpResponseData(403, Map.of(), "{\"error\":\"admin required\"}"));
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(
+                new FamilyCapability("authentication", "jwt_oauth", "supported_now"),
+                new FamilyCapability("injection", "xss", "supported_now")),
+            new BugBoundaryResult(
+                List.of(),
+                List.of(),
+                new BugBoundaryResult.Actions(
+                    new TriageActionState("disabled", "weak_correlation", "", false, List.of()),
+                    new TriageActionState("enabled", "manual_override_available", "", true, List.of())),
+                "jwt_oauth"),
+            new TriageResponse.BackendCapabilities("llm_context", true, true, true));
+    var job = AnalysisJob.queued("GET", tx.request().url()).withTransaction(tx).waiting(triage);
+    assertTrue(SecurityTestDialog.isJwtOauthRunnable(job));
+    JPanel panel = SecurityTestDialog.createPanel(job);
+    JRadioButton radio = findRadio(panel, "JWT & OAuth Review");
+    assertNotNull(radio);
+    assertTrue(radio.isEnabled());
+    assertTrue(radio.isSelected());
+
+    var candidate =
+        new AuthenticationActiveCandidate(
+            "jwt_alg_none-1",
+            "jwt_alg_none",
+            "JWT alg=none",
+            "Unsigned JWT",
+            List.of(),
+            "Bearer none",
+            "200 OK");
+    var plan =
+        new AuthenticationActivePlan(
+            "success",
+            "jwt-plan-ui",
+            600,
+            List.of(candidate),
+            "jwt_alg_none-1",
+            "Selected alg=none",
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-JWT-001", "jwt_alg_none", "https://portswigger.net/web-security/jwt", 0.9)),
+            "preview");
+    var confirm =
+        new AuthenticationActiveConfirm(
+            "success",
+            "jwt-run-ui",
+            true,
+            "confirmed_bypass",
+            "jwt_alg_none",
+            "high",
+            "CWE-347",
+            8.1,
+            "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N",
+            List.of(),
+            List.of(),
+            "Replay confirmed.");
+    var completed =
+        job.jwtOauthAnalyzing()
+            .authenticationActivePlanning()
+            .authenticationActiveReady(plan)
+            .authenticationConfirmed(confirm);
+    String md = XssReport.markdown(completed);
+    assertTrue(md.contains("# JWT & OAuth Review — jwt_alg_none"));
+    assertTrue(md.contains("Report `JWTOAUTH-"));
+    String pdf = new String(XssReport.pdf(completed), java.nio.charset.StandardCharsets.US_ASCII);
+    assertTrue(pdf.contains("JWT & OAuth Review"));
+  }
+
+  @Test
+  void contextAccessDialogOptionAndReportFormattingWorkEndToEnd() {
+    var tx =
+        new HttpTransaction(
+            new HttpRequestData(
+                "POST",
+                "http://127.0.0.1:9008/vulnerable/context/checkout/confirm",
+                Map.of("content-type", "application/json"),
+                "{\"step\":1}",
+                Map.of()),
+            new HttpResponseData(403, Map.of(), "{\"error\":\"verification required\"}"));
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(
+                new FamilyCapability("authorization", "context_access_control", "supported_now"),
+                new FamilyCapability("injection", "xss", "supported_now")),
+            new BugBoundaryResult(
+                List.of(),
+                List.of(),
+                new BugBoundaryResult.Actions(
+                    new TriageActionState("disabled", "weak_correlation", "", false, List.of()),
+                    new TriageActionState(
+                        "enabled", "manual_override_available", "", true, List.of())),
+                "context_access_control"),
+            new TriageResponse.BackendCapabilities("llm_context", true, true, true));
+    var job = AnalysisJob.queued("POST", tx.request().url()).withTransaction(tx).waiting(triage);
+    assertTrue(SecurityTestDialog.isContextAccessRunnable(job));
+    JPanel panel = SecurityTestDialog.createPanel(job);
+    JRadioButton radio = findRadio(panel, "Context-Dependent Access Control");
+    assertNotNull(radio);
+    assertTrue(radio.isEnabled());
+    assertTrue(radio.isSelected());
+
+    var candidate =
+        new AuthenticationActiveCandidate(
+            "context_workflow_step_skip-1",
+            "context_workflow_step_skip",
+            "Multi-step skip",
+            "Step skip",
+            List.of(),
+            "step=3",
+            "200 OK");
+    var plan =
+        new AuthenticationActivePlan(
+            "success",
+            "ctx-plan-ui",
+            600,
+            List.of(candidate),
+            "context_workflow_step_skip-1",
+            "Selected step=3",
+            List.of(
+                new AuthenticationSource(
+                    "LOGIC-CTX-001",
+                    "context_workflow_step_skip",
+                    "https://portswigger.net/web-security/access-control#multi-step-processes",
+                    0.91)),
+            "preview");
+    var confirm =
+        new AuthenticationActiveConfirm(
+            "success",
+            "ctx-run-ui",
+            true,
+            "confirmed_bypass",
+            "context_workflow_step_skip",
+            "high",
+            "CWE-841",
+            7.5,
+            "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+            List.of(),
+            List.of(),
+            "Replay confirmed.");
+    var completed =
+        job.contextAccessAnalyzing()
+            .authenticationActivePlanning()
+            .authenticationActiveReady(plan)
+            .authenticationConfirmed(confirm);
+    String md = XssReport.markdown(completed);
+    assertTrue(md.contains("# Context-Dependent Access Control — context_workflow_step_skip"));
+    assertTrue(md.contains("Report `CTXAC-"));
+    String pdf = new String(XssReport.pdf(completed), java.nio.charset.StandardCharsets.US_ASCII);
+    assertTrue(pdf.contains("Context-Dependent Access Control"));
   }
 
   private static JRadioButton findRadio(Container parent, String prefix) {

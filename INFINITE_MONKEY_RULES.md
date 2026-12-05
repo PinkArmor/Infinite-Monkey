@@ -3,15 +3,17 @@
 Version: **v0.0**. This is the current implementation guide. The local `plan/`
 directory contains working notes and is intentionally excluded from GitHub.
 
-Current runtime addendum: Burp supports XSS, SSTI, Authentication Logic,
-Horizontal IDOR and the five passive families (SQL injection, NoSQL injection,
-MFA, password reset, vertical access control). Authentication Logic and
-Horizontal IDOR use separate RAG/active routes and their own FAISS corpora; each
-passive family runs on `POST /api/v1/family/{family}/analyze`, and MFA plus
-vertical access control also accept a labelled 2-10 capture sequence on
-`POST /api/v1/sequence/analyze`. `POST /api/v1/analyze` remains the
-injection/passive route and may include optional `analysis_scope` and
-`technologies`.
+Current runtime addendum: Burp supports XSS, output-based Command Injection,
+loopback XXE, SSTI, Authentication Logic, JWT & OAuth, Horizontal IDOR,
+Context-Dependent Access Control and the five passive families (SQL injection,
+NoSQL injection, MFA, password reset, vertical access control). Command Injection
+and XXE use separate bounded active routes. Authentication Logic, JWT & OAuth,
+Horizontal IDOR and Context-Dependent Access Control use separate RAG/active
+routes and their own FAISS corpora; each passive family runs on
+`POST /api/v1/family/{family}/analyze`, and MFA plus vertical access control also
+accept a labelled 2-10 capture sequence on `POST /api/v1/sequence/analyze`.
+`POST /api/v1/analyze` remains the injection/passive route and may include
+optional `analysis_scope` and `technologies`.
 
 Documentation convention: `docs/` contains shared architecture/contracts, operational
 instructions and the consolidated current state for teammates and their AI agents.
@@ -144,7 +146,7 @@ Nguyễn Hồng Giáp does not take JWT, MFA, or OAuth. Đặng Đức Tài and 
 
 Published `main` (`9726057`, PR #2) adds `ANALYZER_MODE=family`. That mode runs `RuleAnalyzer` plus the registry in `backend/app/infrastructure/analyzers/registry.py`: `sql_injection`, `nosql_injection`, `mfa`, `password_reset`, and `vertical_access_control`. All five belong to Đặng Đức Tài. `FAMILY_REVIEW=llm` adds one Ollama review with the prompt in `backend/app/prompts/`. `FamilyAnalyzer` accepts a `Retriever`, and `main.py` does not pass one, so retrieval is not running. SQL injection and NoSQL injection keep that retriever unset. A `rag_topic` string on those classes does not add a corpus. MFA, password reset, and vertical access control are the families that use RAG with the LLM. Their notes stay out of `backend/data/knowledge/authentication/`.
 
-Burp **Run Security Test** enables XSS, SSTI, Authentication Logic and Horizontal IDOR when their catalog capability is `supported_now`. Other families remain disabled. See [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md) and [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md). ADR 004's `?family=` parameter and sequence endpoint remain a proposal.
+Burp **Run Security Test** enables XSS, Command Injection, XXE, SSTI, Authentication Logic and Horizontal IDOR when their catalog capability is `supported_now`. Command Injection accepts all normalized query, form and JSON values; names only affect priority. The backend sends a fresh baseline and two output probes, then runs three interleaved one-second timing/control pairs when output is not confirmed. The total request budget is nine; Qwen cannot supply payload text. XXE requires an XML body and a loopback target, sends one baseline, an internal-entity control and two independent external-entity probes, and confirms only when both unique loopback callbacks arrive. It never reads local files or sends arbitrary shell commands. See [XXE lab guide](docs/xxe_active_testing.md), [ADR 002](docs/adr/002-rag-scope-and-next-injection-family.md) and [ADR 004](docs/adr/004-family-dispatch-and-multi-request-analysis.md). ADR 004's `?family=` parameter and sequence endpoint remain a proposal.
 
 Password-based and session retrieval is the RAG pattern to copy. It lives in `backend/app/rag/`, `backend/app/api/authentication.py`, `POST /api/v1/authentication/retrieve`, and `POST /api/v1/authentication/analyze`. Each note file is one passage. The index is a local FAISS `IndexFlatIP` over `BAAI/bge-small-en-v1.5`. Do not create `backend/app/infrastructure/vectorstore/`. Do not call that index a vector database. Do not add MFA, JWT, OAuth, or authorization notes to those files. This pattern is Nguyễn Hồng Giáp's and is not in published `main` yet.
 

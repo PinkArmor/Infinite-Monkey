@@ -28,10 +28,14 @@ public final class InfiniteMonkeyContextMenu implements ContextMenuItemsProvider
 
   @Override
   public List<Component> provideMenuItems(ContextMenuEvent event) {
-    if (event.toolType() != ToolType.PROXY) return List.of();
+    ToolType tool = event.toolType();
+    if (tool != ToolType.PROXY && tool != ToolType.REPEATER) return List.of();
     List<HttpRequestResponse> selected = List.copyOf(event.selectedRequestResponses());
     InvocationType type = event.invocationType();
-    if (type == InvocationType.PROXY_HISTORY && selected.size() >= 2 && selected.size() <= 10) {
+    if (tool == ToolType.PROXY
+        && type == InvocationType.PROXY_HISTORY
+        && selected.size() >= 2
+        && selected.size() <= 10) {
       if (selected.stream().anyMatch(pair -> pair == null || pair.request() == null))
         return List.of();
       JMenuItem sequence = new JMenuItem("Analyze selected sequence with Infinite Monkey...");
@@ -41,7 +45,7 @@ public final class InfiniteMonkeyContextMenu implements ContextMenuItemsProvider
     if (selected.size() > 1) return List.of();
     HttpRequestResponse pair;
     if (type == InvocationType.PROXY_HISTORY) {
-      if (selected.size() != 1) return List.of();
+      if (tool != ToolType.PROXY || selected.size() != 1) return List.of();
       pair = selected.getFirst();
     } else if (type == InvocationType.MESSAGE_VIEWER_REQUEST
         || type == InvocationType.MESSAGE_VIEWER_RESPONSE

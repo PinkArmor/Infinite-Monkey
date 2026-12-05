@@ -1,8 +1,7 @@
 package ui;
 
 import java.awt.Color;
-import java.awt.Insets;
-import javax.swing.JTextPane;
+import java.awt.Font;
 import javax.swing.text.BadLocationException;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
@@ -10,31 +9,21 @@ import javax.swing.text.StyledDocument;
 
 /** Colors result and evidence lines without interpreting the text as HTML. */
 final class ColoredText {
-  private static final Color INK = UiPalette.TEXT;
-  private static final Color HEADER = UiPalette.ACCENT;
-  private static final Color CONFIRMED = UiPalette.SUCCESS;
-  private static final Color OPEN = UiPalette.WARNING;
-  private static final Color PROBLEM = UiPalette.DANGER;
-  private static final Color EVIDENCE = new Color(127, 196, 201);
-  private static final Color RAG_USED = UiPalette.RAG;
-  private static final Color PAPER = UiPalette.SURFACE;
-
   private ColoredText() {}
 
-  static void show(JTextPane pane, String text) {
-    paint(pane, text, false, false);
+  static void show(ThemedTextPane pane, String text) {
+    pane.show(palette -> paint(pane, text, false, false, palette));
   }
 
-  static void showHttp(JTextPane pane, String text, boolean response) {
-    paint(pane, text, true, response);
+  static void showHttp(ThemedTextPane pane, String text, boolean response) {
+    pane.show(palette -> paint(pane, text, true, response, palette));
   }
 
-  private static void paint(JTextPane pane, String text, boolean http, boolean response) {
+  private static void paint(
+      ThemedTextPane pane, String text, boolean http, boolean response, UiPalette palette) {
     pane.setContentType("text/plain");
-    pane.setBackground(PAPER);
-    pane.setForeground(INK);
-    pane.setMargin(new Insets(10, 12, 10, 12));
     StyledDocument document = pane.getStyledDocument();
+    Font font = pane.editorFont();
     try {
       document.remove(0, document.getLength());
       String body = text == null ? "" : text;
@@ -45,97 +34,103 @@ final class ColoredText {
         String line = lines[index];
         if (http && headers && line.isBlank() && index > 0) {
           headers = false;
-          document.insertString(document.getLength(), "\n", style(line));
+          document.insertString(document.getLength(), "\n", style(line, palette, font));
           continue;
         }
         if (http && index == 0) {
-          document.insertString(document.getLength(), line + "\n", httpStatus(line, response));
+          document.insertString(
+              document.getLength(), line + "\n", httpStatus(line, response, palette, font));
         } else if (http && headers && line.contains(":")) {
           int split = line.indexOf(':');
-          document.insertString(document.getLength(), line.substring(0, split), headerName());
-          document.insertString(document.getLength(), line.substring(split) + "\n", style(line));
+          document.insertString(
+              document.getLength(), line.substring(0, split), headerName(palette, font));
+          document.insertString(
+              document.getLength(), line.substring(split) + "\n", style(line, palette, font));
         } else {
-          document.insertString(document.getLength(), line + "\n", style(line));
+          document.insertString(document.getLength(), line + "\n", style(line, palette, font));
         }
       }
     } catch (BadLocationException ignored) {
       pane.setText(text == null ? "" : text);
     }
-    pane.setCaretPosition(0);
   }
 
-  private static SimpleAttributeSet headerName() {
-    SimpleAttributeSet attributes = new SimpleAttributeSet();
-    StyleConstants.setFontFamily(attributes, "Consolas");
-    StyleConstants.setFontSize(attributes, 12);
-    StyleConstants.setForeground(attributes, EVIDENCE);
+  private static SimpleAttributeSet headerName(UiPalette palette, Font font) {
+    SimpleAttributeSet attributes = textStyle(font, 0);
+    StyleConstants.setForeground(attributes, palette.evidence());
     StyleConstants.setBold(attributes, true);
     return attributes;
   }
 
-  private static SimpleAttributeSet httpStatus(String line, boolean response) {
-    SimpleAttributeSet attributes = new SimpleAttributeSet();
-    StyleConstants.setFontFamily(attributes, "Consolas");
-    StyleConstants.setFontSize(attributes, 13);
+  private static SimpleAttributeSet httpStatus(
+      String line, boolean response, UiPalette palette, Font font) {
+    SimpleAttributeSet attributes = textStyle(font, 1);
     StyleConstants.setBold(attributes, true);
-    Color color = HEADER;
+    Color color = palette.accent();
     if (response) {
-      if (line.contains(" 2")) color = CONFIRMED;
-      else if (line.contains(" 3")) color = OPEN;
-      else if (line.contains(" 4") || line.contains(" 5")) color = PROBLEM;
+      if (line.contains(" 2")) color = palette.success();
+      else if (line.contains(" 3")) color = palette.warning();
+      else if (line.contains(" 4") || line.contains(" 5")) color = palette.danger();
     }
     StyleConstants.setForeground(attributes, color);
     return attributes;
   }
 
-  private static SimpleAttributeSet style(String line) {
+  private static SimpleAttributeSet style(String line, UiPalette palette, Font font) {
     String trimmed = line.trim();
-    SimpleAttributeSet attributes = new SimpleAttributeSet();
-    StyleConstants.setFontFamily(attributes, "Consolas");
-    StyleConstants.setFontSize(attributes, header(trimmed) ? 13 : 12);
-    Color color = INK;
+    SimpleAttributeSet attributes = textStyle(font, header(trimmed) ? 1 : 0);
+    Color color = palette.text();
     boolean bold = false;
     if (trimmed.startsWith("Sink:")) {
-      color = PROBLEM;
+      color = palette.danger();
       bold = true;
     } else if (trimmed.startsWith("Severity:")) {
       String lower = trimmed.toLowerCase();
       color =
           lower.contains("high") || lower.contains("critical")
-              ? PROBLEM
-              : lower.contains("medium") || lower.contains("low") ? OPEN : EVIDENCE;
+              ? palette.danger()
+              : lower.contains("medium") || lower.contains("low")
+                  ? palette.warning()
+                  : palette.evidence();
       bold = true;
     } else if (trimmed.startsWith("Context:") || trimmed.startsWith("Source:")) {
-      color = trimmed.startsWith("Source:") ? HEADER : EVIDENCE;
+      color = trimmed.startsWith("Source:") ? palette.accent() : palette.evidence();
       bold = true;
     } else if (trimmed.startsWith("<script")
         || trimmed.contains("document.write")
         || trimmed.equals("response.body")) {
-      color = EVIDENCE;
+      color = palette.evidence();
       bold = trimmed.startsWith("<script") || trimmed.contains("document.write");
     } else if (trimmed.startsWith("The LLM could not")) {
-      color = OPEN;
+      color = palette.warning();
       bold = true;
     } else if (header(trimmed) || label(trimmed)) {
-      color = HEADER;
+      color = palette.accent();
       bold = true;
     } else if (confirmed(trimmed)) {
-      color = CONFIRMED;
+      color = palette.success();
       bold = true;
     } else if (problem(trimmed)) {
-      color = PROBLEM;
+      color = palette.danger();
       bold = true;
     } else if (open(trimmed)) {
-      color = OPEN;
+      color = palette.warning();
       bold = true;
     } else if (ragUsed(trimmed)) {
-      color = RAG_USED;
+      color = palette.rag();
       bold = true;
     } else if (evidence(trimmed)) {
-      color = EVIDENCE;
+      color = palette.evidence();
     }
     StyleConstants.setForeground(attributes, color);
     StyleConstants.setBold(attributes, bold);
+    return attributes;
+  }
+
+  private static SimpleAttributeSet textStyle(Font font, int sizeOffset) {
+    var attributes = new SimpleAttributeSet();
+    StyleConstants.setFontFamily(attributes, font.getFamily());
+    StyleConstants.setFontSize(attributes, font.getSize() + sizeOffset);
     return attributes;
   }
 

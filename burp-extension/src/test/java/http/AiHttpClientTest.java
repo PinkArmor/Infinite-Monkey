@@ -60,6 +60,175 @@ class AiHttpClientTest {
   }
 
   @Test
+  void cancelsXxeRunUsingTheJobId() throws Exception {
+    String runId = "4fc83d64-857a-496e-9dd6-a784735d24b3";
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var capturedPath = new java.util.concurrent.atomic.AtomicReference<String>();
+    server.createContext(
+        "/api/v1/xxe/active/runs/" + runId + "/cancel",
+        exchange -> {
+          capturedPath.set(exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath());
+          exchange.getRequestBody().readAllBytes();
+          byte[] response =
+              ("{\"run_id\":\"" + runId + "\",\"cancellation_requested\":true}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      client.cancelXxeActiveRun(runId);
+      assertEquals("POST /api/v1/xxe/active/runs/" + runId + "/cancel", capturedPath.get());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void xxePlanAndRunRoundTripUsesExpectedPayloadsAndValidatesResult() throws Exception {
+    String jobId = "4fc83d64-857a-496e-9dd6-a784735d24b3";
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/api/v1/xxe/active/plan",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] response =
+              ("{\"plan_id\":\"plan-xxe-1\",\"expires_in_seconds\":600,"
+                      + "\"candidates\":[{\"candidate_id\":\"c1\",\"location\":\"XML_TEXT\","
+                      + "\"path\":\"/message[1]/text[1]/text()\",\"element\":\"text\","
+                      + "\"priority\":\"high\",\"masked_value_preview\":\"hello\","
+                      + "\"testable\":true,\"reason\":null}],"
+                      + "\"recommended_candidate_id\":\"c1\",\"planner_source\":\"rule\","
+                      + "\"planner_reason\":\"Ranked text node.\",\"request_budget_total\":4,"
+                      + "\"preview\":\"Four requests max.\"}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/xxe/active/runs",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] response =
+              ("{\"status\":\"success\",\"findings\":[{\"weakness\":\"XXE — confirmed external entity resolution\","
+                      + "\"cwe\":\"CWE-611\",\"severity\":\"medium\",\"confidence\":0.95,"
+                      + "\"evidence\":[{\"location\":\"HTTP exchange\",\"description\":\"callback_observed=True\"}],"
+                      + "\"explanation\":\"Two callbacks observed.\",\"recommendation\":\"Disable external entities.\"}]}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var xmlTx =
+          new HttpTransaction(
+              new HttpRequestData(
+                  "POST",
+                  "http://127.0.0.1:9006/vulnerable/xml",
+                  Map.of("Content-Type", "application/xml"),
+                  "<message><text>hello</text></message>",
+                  Map.of()),
+              null);
+      var plan = client.createXxeActivePlan(xmlTx, jobId);
+      assertEquals("plan-xxe-1", plan.planId());
+      assertEquals("c1", plan.recommendedCandidateId());
+      var run = client.runXxeActivePlan(plan.planId(), "c1", jobId);
+      assertEquals(1, run.findings().size());
+      assertEquals("CWE-611", run.findings().get(0).cwe());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void commandInjectionPlanRunPollAndCancelRoundTrip() throws Exception {
+    String jobId = "4fc83d64-857a-496e-9dd6-a784735d24b3";
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    var cancelPath = new java.util.concurrent.atomic.AtomicReference<String>();
+    server.createContext(
+        "/api/v1/command-injection/active/plan",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] response =
+              ("{\"status\":\"success\",\"plan_id\":\"plan-ci-1\",\"expires_in_seconds\":600,"
+                      + "\"candidates\":[{\"candidate_id\":\"c1\",\"source\":\"QUERY\",\"name\":\"storeId\","
+                      + "\"occurrence\":1,\"path\":null,\"masked_value_preview\":\"42\","
+                      + "\"original_value_hash\":\"abc\",\"priority\":\"normal\"}],"
+                      + "\"probe_catalog\":[{\"probe_id\":\"posix_semicolon_printf\",\"platform\":\"posix\",\"purpose\":\"printf\"}],"
+                      + "\"recommended_probe_ids\":[\"posix_semicolon_printf\",\"posix_pipe_printf\"],"
+                      + "\"planner_source\":\"qwen\",\"planner_reason\":\"Selected POSIX probes.\","
+                      + "\"request_budget_total\":9,\"timing_check_supported\":true,"
+                      + "\"timing_probe_id\":\"posix_sleep_1s\",\"timing_control_id\":\"posix_printf_control\","
+                      + "\"timing_pairs\":3,\"timing_delay_seconds\":1.0,\"preview\":\"Bounded check.\"}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/command-injection/active/runs",
+        exchange -> {
+          String reqPath = exchange.getRequestURI().getPath();
+          if (reqPath.endsWith("/cancel")) {
+            cancelPath.set(exchange.getRequestMethod() + " " + reqPath);
+            exchange.getRequestBody().readAllBytes();
+            byte[] response =
+                "{\"status\":\"success\",\"run_id\":\"run-ci-1\",\"state\":\"CANCELLED\"}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+            return;
+          }
+          exchange.getRequestBody().readAllBytes();
+          boolean polling = "GET".equals(exchange.getRequestMethod());
+          String state = polling ? "COMPLETED" : "QUEUED";
+          String resultJson =
+              polling
+                  ? "{\"verdict\":\"confirmed_output\",\"confidence\":0.9,"
+                      + "\"explanation\":\"Confirmed.\",\"evidence_summary\":\"2/2 markers.\","
+                      + "\"limitations\":[]}"
+                  : "null";
+          byte[] response =
+              ("{\"status\":\"success\",\"run_id\":\"run-ci-1\",\"plan_id\":\"plan-ci-1\","
+                      + "\"state\":\""
+                      + state
+                      + "\",\"stage\":\""
+                      + state
+                      + "\",\"request_budget_used\":3,\"request_budget_total\":9,"
+                      + "\"selected_candidate\":{\"candidate_id\":\"c1\",\"source\":\"QUERY\",\"name\":\"storeId\","
+                      + "\"occurrence\":1,\"path\":null,\"masked_value_preview\":\"42\","
+                      + "\"original_value_hash\":\"abc\",\"priority\":\"normal\"},"
+                      + "\"exchanges\":[],\"decision_trace\":[],\"result\":"
+                      + resultJson
+                      + ",\"error\":null}")
+                  .getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, response.length);
+          exchange.getResponseBody().write(response);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var plan = client.createCommandInjectionActivePlan(transaction(), "Linux", jobId);
+      assertEquals("plan-ci-1", plan.planId());
+      assertEquals("qwen", plan.plannerSource());
+      var queued = client.startCommandInjectionActiveRun(plan.planId(), "c1", jobId);
+      assertEquals("QUEUED", queued.state());
+      var completed = client.getCommandInjectionActiveRun(queued.runId());
+      assertEquals("COMPLETED", completed.state());
+      assertEquals("confirmed_output", completed.result().verdict());
+      client.cancelCommandInjectionActiveRun(queued.runId());
+      assertEquals(
+          "POST /api/v1/command-injection/active/runs/run-ci-1/cancel", cancelPath.get());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
   void serializesSnakeCaseAndAcceptsEmptyFindings() throws Exception {
     HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
     java.util.concurrent.atomic.AtomicReference<String> captured =
@@ -643,6 +812,200 @@ class AiHttpClientTest {
         + ",\"confidence\":1.0,\"evidence\":[],\"limitations\":[],\"error\":null,"
         + "\"created_at\":\"2026-10-02T00:00:00Z\","
         + "\"updated_at\":\"2026-10-02T00:00:00Z\"}";
+  }
+
+  @Test
+  void jwtOauthEndpointsParseAnalyzePlanRunAndConfirm() throws Exception {
+    String analyzeJson =
+        "{\"category\":\"jwt_oauth\",\"observed\":\"GET /vulnerable/jwt/alg-none/admin.\","
+            + "\"endpoint_function\":\"Admin endpoint protected by Bearer JWT.\","
+            + "\"hypotheses\":[{\"type\":\"jwt_alg_none\",\"reason\":\"Unsigned alg=none may be accepted.\","
+            + "\"evidence\":[\"GET /vulnerable/jwt/alg-none/admin.\"],"
+            + "\"missing_information\":[],\"recommended_checks\":[\"Test alg=none.\"]}],"
+            + "\"retrieved_sources\":[{\"logic_id\":\"LOGIC-JWT-001\",\"category\":\"jwt_alg_none\","
+            + "\"source_url\":\"https://portswigger.net/web-security/jwt\",\"score\":0.85}],"
+            + "\"needs_verification\":true}";
+    String planJson =
+        "{\"status\":\"success\",\"plan_id\":\"jwt-plan-1\",\"expires_in_seconds\":600,"
+            + "\"candidates\":[{\"candidate_id\":\"jwt_alg_none-1\",\"bug_type\":\"jwt_alg_none\","
+            + "\"label\":\"JWT alg=none\",\"reason\":\"alg=HS256 observed\",\"hypothesis\":\"Unsigned accepted\","
+            + "\"mutations\":[{\"operation\":\"set\",\"fields\":[\"header.alg\"],\"value_preview\":\"none\",\"description\":\"Set alg=none\"}],"
+            + "\"request_preview\":\"Bearer none\",\"expected_signal\":\"200 OK\"}],"
+            + "\"selected_candidate_id\":\"jwt_alg_none-1\",\"decision_reason\":\"JWT observed.\","
+            + "\"retrieved_sources\":[{\"logic_id\":\"LOGIC-JWT-001\",\"category\":\"jwt_alg_none\","
+            + "\"source_url\":\"https://portswigger.net/web-security/jwt\",\"score\":0.85}],"
+            + "\"preview\":\"preview\"}";
+    String runJson =
+        "{\"status\":\"success\",\"run_id\":\"jwt-run-1\",\"plan_id\":\"jwt-plan-1\",\"state\":\"COMPLETED\","
+            + "\"selected_candidate\":{\"candidate_id\":\"jwt_alg_none-1\",\"bug_type\":\"jwt_alg_none\","
+            + "\"label\":\"JWT alg=none\",\"reason\":\"alg=HS256 observed\",\"hypothesis\":\"Unsigned accepted\","
+            + "\"mutations\":[],\"request_preview\":\"Bearer none\",\"expected_signal\":\"200 OK\"},"
+            + "\"result\":{\"final_classification\":\"confirmed_bypass\",\"bug_type\":\"jwt_alg_none\","
+            + "\"severity\":\"high\",\"cwe\":\"CWE-347\",\"cvss_score\":8.1,"
+            + "\"cvss_vector\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N\","
+            + "\"explanation\":\"Accepted alg=none\",\"mutations\":[],\"evidence\":[]},\"error\":null}";
+    String confirmJson =
+        "{\"status\":\"success\",\"run_id\":\"jwt-run-1\",\"confirmed\":true,"
+            + "\"classification\":\"confirmed_bypass\",\"bug_type\":\"jwt_alg_none\","
+            + "\"severity\":\"high\",\"cwe\":\"CWE-347\",\"cvss_score\":8.1,"
+            + "\"cvss_vector\":\"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:N\","
+            + "\"mutations\":[],\"evidence\":[],\"explanation\":\"Replay confirmed.\"}";
+
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/api/v1/jwt-oauth/analyze",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = analyzeJson.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/jwt-oauth/active/plan",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = planJson.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/jwt-oauth/active/runs/jwt-run-1/confirm",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = confirmJson.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/jwt-oauth/active/runs",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = runJson.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var analysis = client.analyzeJwtOauth(transaction(), "job-jwt");
+      assertEquals("jwt_oauth", analysis.category());
+      assertEquals("LOGIC-JWT-001", analysis.sources().get(0).logicId());
+
+      var plan =
+          client.createJwtOauthActivePlan(
+              transaction(), java.util.List.of("jwt_alg_none"), "job-jwt");
+      assertEquals("jwt-plan-1", plan.planId());
+
+      var run = client.startJwtOauthActiveRun("jwt-plan-1", "jwt_alg_none-1", "job-jwt");
+      assertEquals("confirmed_bypass", run.result().finalClassification());
+
+      var confirm = client.confirmJwtOauthActiveRun("jwt-run-1", "job-jwt");
+      assertTrue(confirm.confirmed());
+      assertEquals("jwt_alg_none", confirm.bugType());
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void contextAccessEndpointsParseAnalyzePlanRunAndConfirm() throws Exception {
+    String analyzeJson =
+        "{\"category\":\"context_access_control\",\"observed\":\"POST /vulnerable/context/checkout/confirm.\","
+            + "\"endpoint_function\":\"Checkout step confirmation handler.\","
+            + "\"hypotheses\":[{\"type\":\"context_workflow_step_skip\",\"reason\":\"Direct step=3 skip accepted.\","
+            + "\"evidence\":[\"POST /vulnerable/context/checkout/confirm.\"],"
+            + "\"missing_information\":[],\"recommended_checks\":[\"Send step=3.\"]}],"
+            + "\"retrieved_sources\":[{\"logic_id\":\"LOGIC-CTX-001\",\"category\":\"context_workflow_step_skip\","
+            + "\"source_url\":\"https://portswigger.net/web-security/access-control#multi-step-processes\",\"score\":0.91}],"
+            + "\"needs_verification\":true}";
+    String planJson =
+        "{\"status\":\"success\",\"plan_id\":\"ctx-plan-1\",\"expires_in_seconds\":600,"
+            + "\"candidates\":[{\"candidate_id\":\"context_workflow_step_skip-1\",\"bug_type\":\"context_workflow_step_skip\","
+            + "\"label\":\"Multi-step workflow skip\",\"reason\":\"Workflow path observed\",\"hypothesis\":\"Step skip accepted\","
+            + "\"mutations\":[{\"operation\":\"set\",\"fields\":[\"step\"],\"value_preview\":\"3\",\"description\":\"Set step=3\"}],"
+            + "\"request_preview\":\"step=3\",\"expected_signal\":\"200 OK\"}],"
+            + "\"selected_candidate_id\":\"context_workflow_step_skip-1\",\"decision_reason\":\"Workflow stage observed.\","
+            + "\"retrieved_sources\":[{\"logic_id\":\"LOGIC-CTX-001\",\"category\":\"context_workflow_step_skip\","
+            + "\"source_url\":\"https://portswigger.net/web-security/access-control#multi-step-processes\",\"score\":0.91}],"
+            + "\"preview\":\"preview\"}";
+    String runJson =
+        "{\"status\":\"success\",\"run_id\":\"ctx-run-1\",\"plan_id\":\"ctx-plan-1\",\"state\":\"COMPLETED\","
+            + "\"selected_candidate\":{\"candidate_id\":\"context_workflow_step_skip-1\",\"bug_type\":\"context_workflow_step_skip\","
+            + "\"label\":\"Multi-step workflow skip\",\"reason\":\"Workflow path observed\",\"hypothesis\":\"Step skip accepted\","
+            + "\"mutations\":[],\"request_preview\":\"step=3\",\"expected_signal\":\"200 OK\"},"
+            + "\"result\":{\"final_classification\":\"confirmed_bypass\",\"bug_type\":\"context_workflow_step_skip\","
+            + "\"severity\":\"high\",\"cwe\":\"CWE-841\",\"cvss_score\":7.5,"
+            + "\"cvss_vector\":\"CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N\","
+            + "\"explanation\":\"Accepted step=3\",\"mutations\":[],\"evidence\":[]},\"error\":null}";
+    String confirmJson =
+        "{\"status\":\"success\",\"run_id\":\"ctx-run-1\",\"confirmed\":true,"
+            + "\"classification\":\"confirmed_bypass\",\"bug_type\":\"context_workflow_step_skip\","
+            + "\"severity\":\"high\",\"cwe\":\"CWE-841\",\"cvss_score\":7.5,"
+            + "\"cvss_vector\":\"CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N\","
+            + "\"mutations\":[],\"evidence\":[],\"explanation\":\"Replay confirmed.\"}";
+
+    HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    server.createContext(
+        "/api/v1/context-access/analyze",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = analyzeJson.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/context-access/active/plan",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = planJson.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/context-access/active/runs/ctx-run-1/confirm",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = confirmJson.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.createContext(
+        "/api/v1/context-access/active/runs",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          byte[] bytes = runJson.getBytes(StandardCharsets.UTF_8);
+          exchange.sendResponseHeaders(200, bytes.length);
+          exchange.getResponseBody().write(bytes);
+          exchange.close();
+        });
+    server.start();
+    try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
+      var analysis = client.analyzeContextAccess(transaction(), "job-ctx");
+      assertEquals("context_access_control", analysis.category());
+      assertEquals("LOGIC-CTX-001", analysis.sources().get(0).logicId());
+
+      var plan =
+          client.createContextAccessActivePlan(
+              transaction(), java.util.List.of("context_workflow_step_skip"), "job-ctx");
+      assertEquals("ctx-plan-1", plan.planId());
+
+      var run =
+          client.startContextAccessActiveRun(
+              "ctx-plan-1", "context_workflow_step_skip-1", "job-ctx");
+      assertEquals("confirmed_bypass", run.result().finalClassification());
+
+      var confirm = client.confirmContextAccessActiveRun("ctx-run-1", "job-ctx");
+      assertTrue(confirm.confirmed());
+      assertEquals("context_workflow_step_skip", confirm.bugType());
+    } finally {
+      server.stop(0);
+    }
   }
 
   private static HttpServer serve(int status, String body, int delayMillis) throws IOException {

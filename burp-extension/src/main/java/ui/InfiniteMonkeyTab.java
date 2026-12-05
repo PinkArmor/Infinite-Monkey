@@ -1,11 +1,15 @@
 package ui;
 
+import burp.api.montoya.ui.UserInterface;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -26,26 +30,27 @@ import model.AuthorizationHttpEvidence;
 import model.AuthorizationVariant;
 import model.BrowserVerificationResponse;
 import model.BrowserVerificationSignal;
+import model.CommandInjectionCandidate;
 import model.XssActiveCandidate;
 import model.XssBypassRun;
+import model.XxeActiveCandidate;
 
 public final class InfiniteMonkeyTab extends JPanel {
   private final AnalysisTableModel jobs = new AnalysisTableModel();
-  private final JTable table = new EmptyStateTable(jobs);
+  private final EmptyStateTable table = new EmptyStateTable(jobs);
   private final DefaultListModel<String> findingNames = new DefaultListModel<>();
   private final JList<String> findings = new JList<>(findingNames);
   private final FindingDetailPanel details = new FindingDetailPanel();
-  private final JTextPane requestViewer = wrappingViewer();
-  private final JTextPane responseViewer = wrappingViewer();
-  private final JTextPane technologyViewer = wrappingViewer();
-  private final JTextPane activeViewer =
-      new JTextPane() {
-        @Override
-        public boolean getScrollableTracksViewportWidth() {
-          return true;
-        }
-      };
+  private final ThemedTextPane requestViewer = new ThemedTextPane();
+  private final ThemedTextPane responseViewer = new ThemedTextPane();
+  private final ThemedTextPane technologyViewer = new ThemedTextPane();
+  private final ThemedTextPane activeViewer = new ThemedTextPane();
   private final JComboBox<Object> activeCandidateChooser = new JComboBox<>();
+  private final JPanel header = new JPanel(new BorderLayout());
+  private final JLabel title = new JLabel("Infinite Monkey");
+  private final JLabel subtitle =
+      new JLabel("RAG-assisted authentication, authorization and injection review");
+  private final JPanel footer = new JPanel(new BorderLayout(7, 0));
   private final ActivitySpinner flowSpinner = new ActivitySpinner();
   private final JLabel flowLabel = new JLabel("Idle");
   private final JButton createActivePlanButton = new JButton("Create Active Plan");
@@ -54,6 +59,7 @@ public final class InfiniteMonkeyTab extends JPanel {
   private final JButton verifyInBrowserButton = new JButton("Confirm Execution");
   private final JButton cancelActiveButton = new JButton("Cancel Active");
   private final BugBoundaryPanel boundaryPanel = new BugBoundaryPanel();
+  private final JTabbedPane detailTabs = new JTabbedPane();
   private final JButton clearHistoryButton = new JButton("Clear History");
   private final JButton exportReportButton = new JButton("Export Report");
   private final JButton clearButton = new JButton("Clear");
@@ -73,6 +79,9 @@ public final class InfiniteMonkeyTab extends JPanel {
   private MockStage mockStage = MockStage.PREVIEW;
   private boolean mockRunCompleted;
   private Timer mockFlowTimer;
+  private Timer themeTimer;
+  private UiPalette palette = UiPalette.LIGHT;
+  private UiFonts fonts = UiFonts.DEFAULT;
 
   private enum MockStage {
     PREVIEW,
@@ -96,29 +105,19 @@ public final class InfiniteMonkeyTab extends JPanel {
   }
 
   InfiniteMonkeyTab(BooleanSupplier confirmHistoryDeletion) {
-    super(new BorderLayout(8, 8));
+    super(new BorderLayout(9, 9));
     FindingTableModel.requireEdt();
     this.confirmHistoryDeletion = confirmHistoryDeletion;
-    setBackground(UiPalette.APP_BG);
-    setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-    var header = new JPanel(new BorderLayout());
-    header.setBackground(UiPalette.APP_BG);
-    header.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+    setBorder(BorderFactory.createEmptyBorder(9, 9, 9, 9));
+    header.setBorder(BorderFactory.createEmptyBorder(11, 15, 11, 15));
     var brand = new JPanel();
     brand.setOpaque(false);
     brand.setLayout(new BoxLayout(brand, BoxLayout.Y_AXIS));
-    var title = new JLabel("Infinite Monkey");
-    title.setForeground(UiPalette.TEXT);
-    title.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 18));
-    var subtitle = new JLabel("RAG-assisted authentication, authorization and injection review");
-    subtitle.setForeground(UiPalette.MUTED);
-    subtitle.setFont(subtitle.getFont().deriveFont(java.awt.Font.PLAIN, 11f));
     brand.add(title);
     brand.add(subtitle);
     header.add(brand, BorderLayout.WEST);
     var actions = new JPanel();
     actions.setOpaque(false);
-    styleModeBadge(true);
     actions.add(workspaceMode);
     clearButton.setEnabled(false);
     clearButton.addActionListener(ignored -> deleteSelectedJob());
@@ -128,29 +127,11 @@ public final class InfiniteMonkeyTab extends JPanel {
     actions.add(clearHistoryButton);
     header.add(actions, BorderLayout.EAST);
     add(header, BorderLayout.NORTH);
-    requestViewer.setEditable(false);
-    responseViewer.setEditable(false);
-    technologyViewer.setEditable(false);
-    activeViewer.setEditable(false);
-    var textFont = new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 12);
-    requestViewer.setFont(textFont);
-    responseViewer.setFont(textFont);
-    technologyViewer.setFont(textFont);
-    activeViewer.setFont(textFont);
     table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
     table.setAutoCreateRowSorter(true);
     table.setFillsViewportHeight(true);
-    table.setRowHeight(27);
     table.setShowGrid(false);
-    table.setIntercellSpacing(new Dimension(0, 1));
-    table.setForeground(UiPalette.TEXT);
-    table.setSelectionBackground(UiPalette.ACCENT_SOFT);
-    table.setSelectionForeground(UiPalette.ACCENT);
-    table.getTableHeader().setBackground(UiPalette.SURFACE_ALT);
-    table.getTableHeader().setForeground(UiPalette.MUTED);
-    table
-        .getTableHeader()
-        .setFont(table.getTableHeader().getFont().deriveFont(java.awt.Font.BOLD, 12f));
+    table.setIntercellSpacing(new Dimension(0, 0));
     var rowMenu = new JPopupMenu();
     deleteSelectedItem.addActionListener(ignored -> deleteSelectedJob());
     rowMenu.add(deleteSelectedItem);
@@ -173,10 +154,6 @@ public final class InfiniteMonkeyTab extends JPanel {
     var listRenderer = new DefaultListCellRenderer();
     listRenderer.putClientProperty("html.disable", true);
     findings.setCellRenderer(listRenderer);
-    findings.setBackground(UiPalette.SURFACE);
-    findings.setForeground(UiPalette.TEXT);
-    findings.setSelectionBackground(UiPalette.ACCENT_SOFT);
-    findings.setSelectionForeground(UiPalette.ACCENT);
     table.getColumnModel().getColumn(1).setPreferredWidth(450);
     table
         .getSelectionModel()
@@ -208,7 +185,6 @@ public final class InfiniteMonkeyTab extends JPanel {
     var resultPanel =
         new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, new JScrollPane(findings), details);
     resultPanel.setResizeWeight(0.25);
-    var detailTabs = new JTabbedPane();
     detailTabs.addTab("Request", new JScrollPane(requestViewer));
     detailTabs.addTab("Response", new JScrollPane(responseViewer));
     detailTabs.addTab("Technology", new JScrollPane(technologyViewer));
@@ -222,15 +198,80 @@ public final class InfiniteMonkeyTab extends JPanel {
     add(split, BorderLayout.CENTER);
     exportReportButton.setEnabled(false);
     exportReportButton.addActionListener(ignored -> exportReport());
-    var footer = new JPanel(new BorderLayout(8, 0));
-    footer.setBackground(UiPalette.SURFACE_ALT);
-    footer.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-    status.setForeground(UiPalette.MUTED);
-    status.setFont(status.getFont().deriveFont(java.awt.Font.PLAIN, 12f));
+    footer.setBorder(BorderFactory.createEmptyBorder(6, 11, 6, 11));
     footer.add(status, BorderLayout.CENTER);
     footer.add(exportReportButton, BorderLayout.EAST);
     add(footer, BorderLayout.SOUTH);
+    applyAppearance(palette, fonts);
     showPreviewWorkspace();
+  }
+
+  /** Montoya exposes the current theme, so check it while the suite tab is showing. */
+  public void followBurpTheme(UserInterface ui) {
+    FindingTableModel.requireEdt();
+    ui.applyThemeToComponent(this);
+    applyAppearance(UiPalette.fromTheme(ui.currentTheme()), UiFonts.fromBurp(ui));
+    Runnable refreshTheme =
+        () -> {
+          UiPalette current = UiPalette.fromTheme(ui.currentTheme());
+          UiFonts currentFonts = UiFonts.fromBurp(ui);
+          if (current != palette || !currentFonts.equals(fonts)) {
+            ui.applyThemeToComponent(this);
+            applyAppearance(current, currentFonts);
+          }
+        };
+    themeTimer =
+        new Timer(
+            400,
+            event -> {
+              if (!closed.get() && isShowing()) refreshTheme.run();
+            });
+    addHierarchyListener(
+        event -> {
+          if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) == 0) return;
+          if (isShowing() && !closed.get()) {
+            refreshTheme.run();
+            themeTimer.start();
+          } else {
+            themeTimer.stop();
+          }
+        });
+    if (isShowing()) themeTimer.start();
+  }
+
+  private void applyAppearance(UiPalette palette, UiFonts fonts) {
+    FindingTableModel.requireEdt();
+    this.palette = palette;
+    this.fonts = fonts;
+    Font display = fonts.display();
+    UiFonts.applyDisplayFont(this, display);
+    title.setFont(display.deriveFont(Font.BOLD, display.getSize2D() + 5f));
+    table.getTableHeader().setFont(display.deriveFont(Font.BOLD));
+    int lineHeight = getFontMetrics(display).getHeight();
+    table.setRowHeight(Math.max(30, lineHeight + 11));
+    findings.setFixedCellHeight(Math.max(27, lineHeight + 7));
+    activeCandidateChooser.setPreferredSize(new Dimension(379, Math.max(31, lineHeight + 11)));
+    setBackground(palette.background());
+    header.setBackground(palette.background());
+    title.setForeground(palette.text());
+    subtitle.setForeground(palette.muted());
+    footer.setBackground(palette.alternateSurface());
+    status.setForeground(palette.muted());
+    flowLabel.setForeground(palette.muted());
+    table.applyPalette(palette);
+    findings.setBackground(palette.surface());
+    findings.setForeground(palette.text());
+    findings.setSelectionBackground(palette.selection());
+    findings.setSelectionForeground(palette.text());
+    details.applyAppearance(palette, fonts);
+    boundaryPanel.applyAppearance(palette, fonts);
+    for (var pane : List.of(requestViewer, responseViewer, technologyViewer, activeViewer)) {
+      pane.applyAppearance(palette, fonts);
+    }
+    flowSpinner.applyPalette(palette);
+    styleModeBadge(selected == null);
+    revalidate();
+    repaint();
   }
 
   public void addJob(AnalysisJob job) {
@@ -273,14 +314,15 @@ public final class InfiniteMonkeyTab extends JPanel {
   private void styleModeBadge(boolean preview) {
     workspaceMode.setText(preview ? "MOCKUP PREVIEW" : "LIVE JOB");
     workspaceMode.setOpaque(true);
-    workspaceMode.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-    workspaceMode.setFont(workspaceMode.getFont().deriveFont(java.awt.Font.BOLD, 11f));
+    workspaceMode.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
+    var display = fonts.display();
+    workspaceMode.setFont(display.deriveFont(Font.BOLD, display.getSize2D() - 1f));
     if (preview) {
-      workspaceMode.setBackground(UiPalette.SURFACE_RAISED);
-      workspaceMode.setForeground(UiPalette.PREVIEW);
+      workspaceMode.setBackground(palette.raisedSurface());
+      workspaceMode.setForeground(palette.preview());
     } else {
-      workspaceMode.setBackground(UiPalette.ACCENT_SOFT);
-      workspaceMode.setForeground(UiPalette.SUCCESS);
+      workspaceMode.setBackground(palette.selection());
+      workspaceMode.setForeground(palette.success());
     }
   }
 
@@ -380,16 +422,16 @@ public final class InfiniteMonkeyTab extends JPanel {
     activeCandidateChooser.addItem("PREVIEW · missing_field_loose_comparison-1");
     activeCandidateChooser.setSelectedIndex(0);
     switch (mockStage) {
-      case PLANNING -> WorkspacePreview.showActivePlanning(activeViewer);
-      case PLAN_READY -> WorkspacePreview.showActivePlanReady(activeViewer);
-      case BYPASS_READY -> WorkspacePreview.showActiveBypassReady(activeViewer);
-      case RUNNING -> WorkspacePreview.showActiveRunning(activeViewer);
-      case RUN_COMPLETE -> WorkspacePreview.showActiveComplete(activeViewer);
-      case CONFIRMING -> WorkspacePreview.showActiveConfirming(activeViewer);
-      case CONFIRMED -> WorkspacePreview.showActiveConfirmed(activeViewer);
-      case BYPASS_RUNNING -> WorkspacePreview.showActiveRunning(activeViewer);
-      case CANCELLED -> WorkspacePreview.showActiveCancelled(activeViewer);
-      default -> WorkspacePreview.showActive(activeViewer);
+      case PLANNING -> WorkspacePreview.show(activeViewer, WorkspacePreview::activePlanning);
+      case PLAN_READY -> WorkspacePreview.show(activeViewer, WorkspacePreview::activePlanReady);
+      case BYPASS_READY -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeBypassReady);
+      case RUNNING -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeRunning);
+      case RUN_COMPLETE -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeComplete);
+      case CONFIRMING -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeConfirming);
+      case CONFIRMED -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeConfirmed);
+      case BYPASS_RUNNING -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeRunning);
+      case CANCELLED -> WorkspacePreview.show(activeViewer, WorkspacePreview::activeCancelled);
+      default -> WorkspacePreview.show(activeViewer, WorkspacePreview::active);
     }
     boolean busy = mockStage.isActive();
     createActivePlanButton.setEnabled(!busy);
@@ -504,7 +546,11 @@ public final class InfiniteMonkeyTab extends JPanel {
             : String.join(", ", active.plan().selectedVariantIds());
     return JOptionPane.showConfirmDialog(
             this,
-            "Run the RAG-selected Authentication scenarios?\n\n"
+            ("context_access_control".equals(job.selectionSource())
+                    ? "Run the RAG-selected Context-Dependent Access Control scenarios?\n\n"
+                    : "jwt_oauth".equals(job.selectionSource())
+                        ? "Run the RAG-selected JWT & OAuth scenarios?\n\n"
+                        : "Run the RAG-selected Authentication scenarios?\n\n")
                 + "Target: "
                 + job.url()
                 + "\nScenario: "
@@ -514,7 +560,11 @@ public final class InfiniteMonkeyTab extends JPanel {
                 + "\nRequest budget: 10 total\n\n"
                 + "The backend resets the loopback lab before each variant, stops on the "
                 + "first confirmed bypass, and never sends an LLM-authored arbitrary body.",
-            "Confirm Authentication active run",
+            "context_access_control".equals(job.selectionSource())
+                ? "Confirm Context-Dependent Access Control active run"
+                : "jwt_oauth".equals(job.selectionSource())
+                    ? "Confirm JWT & OAuth active run"
+                    : "Confirm Authentication active run",
             JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.WARNING_MESSAGE)
         == JOptionPane.OK_OPTION;
@@ -526,15 +576,6 @@ public final class InfiniteMonkeyTab extends JPanel {
           jobs.update(job);
           if (selected != null && selected.id().equals(job.id())) refreshSelection();
         });
-  }
-
-  private static JTextPane wrappingViewer() {
-    return new JTextPane() {
-      @Override
-      public boolean getScrollableTracksViewportWidth() {
-        return true;
-      }
-    };
   }
 
   private void refreshSelection() {
@@ -556,7 +597,10 @@ public final class InfiniteMonkeyTab extends JPanel {
                 || (selected.authenticationActive() != null
                     && selected.authenticationActive().confirmation() != null)
                 || (selected.authorizationActive() != null
-                    && selected.authorizationActive().confirmation() != null)));
+                    && selected.authorizationActive().confirmation() != null)
+                || (isCommandInjectionJob(selected)
+                    && selected.commandInjectionActive() != null
+                    && selected.commandInjectionActive().run() != null)));
     findingNames.clear();
     ColoredText.showHttp(requestViewer, selected.requestText(), false);
     ColoredText.showHttp(responseViewer, selected.responseText(), true);
@@ -1018,6 +1062,9 @@ public final class InfiniteMonkeyTab extends JPanel {
               setText(candidate.displayLabel());
             else if (value instanceof AuthorizationActiveCandidate candidate)
               setText(candidate.label());
+            else if (value instanceof CommandInjectionCandidate candidate)
+              setText(candidate.label());
+            else if (value instanceof XxeActiveCandidate candidate) setText(candidate.label());
             return this;
           }
         });
@@ -1027,14 +1074,24 @@ public final class InfiniteMonkeyTab extends JPanel {
             startMockPlanning();
             return;
           }
+          if ("xxe".equals(selected.selectionSource())) {
+            performJobAction(JobAction.CREATE_XXE_ACTIVE_PLAN);
+            return;
+          }
           performJobAction(
-              "authorization_logic".equals(selected.selectionSource())
-                  ? JobAction.CREATE_AUTHORIZATION_ACTIVE_PLAN
-                  : "authentication_logic".equals(selected.selectionSource())
-                      ? JobAction.CREATE_AUTHENTICATION_ACTIVE_PLAN
-                      : isSstiJob(selected)
-                          ? JobAction.CREATE_SSTI_ACTIVE_PLAN
-                          : JobAction.CREATE_ACTIVE_PLAN);
+              "os_command_injection".equals(selected.selectionSource())
+                  ? JobAction.CREATE_COMMAND_INJECTION_ACTIVE_PLAN
+                  : "authorization_logic".equals(selected.selectionSource())
+                      ? JobAction.CREATE_AUTHORIZATION_ACTIVE_PLAN
+                      : "authentication_logic".equals(selected.selectionSource())
+                          ? JobAction.CREATE_AUTHENTICATION_ACTIVE_PLAN
+                          : "jwt_oauth".equals(selected.selectionSource())
+                              ? JobAction.CREATE_JWT_OAUTH_ACTIVE_PLAN
+                              : "context_access_control".equals(selected.selectionSource())
+                                  ? JobAction.CREATE_CONTEXT_ACCESS_ACTIVE_PLAN
+                                  : isSstiJob(selected)
+                                      ? JobAction.CREATE_SSTI_ACTIVE_PLAN
+                                      : JobAction.CREATE_ACTIVE_PLAN);
         });
     runActiveAgentButton.addActionListener(
         ignored -> {
@@ -1047,8 +1104,13 @@ public final class InfiniteMonkeyTab extends JPanel {
           if (candidateId == null) return;
           if ("authorization_logic".equals(selected.selectionSource())
               && !confirmAuthorizationActiveRun(selected)) return;
-          if ("authentication_logic".equals(selected.selectionSource())
+          if ("os_command_injection".equals(selected.selectionSource())
+              && !confirmCommandInjectionActiveRun(selected)) return;
+          if (("authentication_logic".equals(selected.selectionSource())
+                  || "jwt_oauth".equals(selected.selectionSource())
+                  || "context_access_control".equals(selected.selectionSource()))
               && !confirmAuthenticationActiveRun(selected)) return;
+          if ("xxe".equals(selected.selectionSource()) && !confirmXxeActiveTest(selected)) return;
           activeRunListener.accept(selected.id(), candidateId);
         });
     cancelActiveButton.addActionListener(
@@ -1070,7 +1132,11 @@ public final class InfiniteMonkeyTab extends JPanel {
                   ? JobAction.CONFIRM_AUTHORIZATION_ACTIVE
                   : "authentication_logic".equals(selected.selectionSource())
                       ? JobAction.CONFIRM_AUTHENTICATION_ACTIVE
-                      : JobAction.VERIFY_IN_BROWSER);
+                      : "jwt_oauth".equals(selected.selectionSource())
+                          ? JobAction.CONFIRM_JWT_OAUTH_ACTIVE
+                          : "context_access_control".equals(selected.selectionSource())
+                              ? JobAction.CONFIRM_CONTEXT_ACCESS_ACTIVE
+                              : JobAction.VERIFY_IN_BROWSER);
         });
     runBypassLoopButton.addActionListener(
         ignored -> {
@@ -1080,7 +1146,6 @@ public final class InfiniteMonkeyTab extends JPanel {
           }
           performJobAction(JobAction.RUN_BYPASS_LOOP);
         });
-    activeCandidateChooser.setPreferredSize(new Dimension(360, 28));
     activeCandidateChooser.setMaximumRowCount(12);
     var buttons = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT));
     buttons.add(createActivePlanButton);
@@ -1088,15 +1153,14 @@ public final class InfiniteMonkeyTab extends JPanel {
     buttons.add(runBypassLoopButton);
     buttons.add(verifyInBrowserButton);
     buttons.add(cancelActiveButton);
-    flowLabel.setForeground(UiPalette.MUTED);
-    var candidateRow = new JPanel(new BorderLayout(8, 0));
+    var candidateRow = new JPanel(new BorderLayout(7, 0));
     candidateRow.add(flowSpinner, BorderLayout.CENTER);
     candidateRow.add(flowLabel, BorderLayout.EAST);
     var actions = new JPanel();
     actions.setLayout(new javax.swing.BoxLayout(actions, javax.swing.BoxLayout.Y_AXIS));
     actions.add(buttons);
     actions.add(candidateRow);
-    var panel = new JPanel(new BorderLayout(8, 8));
+    var panel = new JPanel(new BorderLayout(7, 7));
     panel.add(actions, BorderLayout.NORTH);
     panel.add(new JScrollPane(activeViewer), BorderLayout.CENTER);
     showActive(null);
@@ -1108,25 +1172,43 @@ public final class InfiniteMonkeyTab extends JPanel {
     showFlow(job);
     activeCandidateChooser.removeAllItems();
     boolean ssti = isSstiJob(job);
-    boolean authentication = job != null && "authentication_logic".equals(job.selectionSource());
+    boolean commandInjection = isCommandInjectionJob(job);
+    boolean xxe = job != null && "xxe".equals(job.selectionSource());
+    boolean authentication =
+        job != null
+            && ("authentication_logic".equals(job.selectionSource())
+                || "jwt_oauth".equals(job.selectionSource())
+                || "context_access_control".equals(job.selectionSource()));
     boolean authorization = job != null && "authorization_logic".equals(job.selectionSource());
-    runBypassLoopButton.setVisible(!authentication && !authorization);
+    runBypassLoopButton.setVisible(!authentication && !authorization && !commandInjection && !xxe);
+    boolean xxeNeedsPlan = xxe && (job.xxeActive() == null || job.xxeActive().plan() == null);
     boolean canCreate =
         job != null
             && job.transaction() != null
             && !isActiveBusy(job)
             && (job.result() != null
                 || ssti
+                || commandInjection
+                || xxeNeedsPlan
                 || job.authenticationResult() != null
                 || job.authorizationResult() != null);
     createActivePlanButton.setEnabled(canCreate);
     runActiveAgentButton.setEnabled(false);
+    runActiveAgentButton.setText(xxe ? "Run XXE Check" : "Run Active Agent");
     verifyInBrowserButton.setEnabled(false);
     runBypassLoopButton.setEnabled(false);
     cancelActiveButton.setEnabled(
         job != null && job.status() == model.AnalysisStatus.ACTIVE_RUNNING);
     if (job == null) {
       renderMockActiveWorkspace();
+      return;
+    }
+    if (commandInjection) {
+      showCommandInjectionActive(job);
+      return;
+    }
+    if (xxe) {
+      showXxeActive(job);
       return;
     }
     if (authorization) {
@@ -1353,6 +1435,296 @@ public final class InfiniteMonkeyTab extends JPanel {
               + "that response.\n");
     }
     ColoredText.show(activeViewer, out.toString());
+  }
+
+  private void showCommandInjectionActive(AnalysisJob job) {
+    var active = job.commandInjectionActive();
+    StringBuilder out =
+        new StringBuilder(
+            "Command Injection uses one fresh baseline and two independent benign output probes. "
+                + "If output checks do not confirm the issue, it runs three interleaved 1-second timing/control pairs. "
+                + "It does not run arbitrary commands.\n\n");
+    if (active != null && active.error() != null)
+      out.append("Error: ").append(active.error()).append("\n\n");
+    if (active == null || active.plan() == null) {
+      out.append(
+          "Create an active plan from this captured request. Query, form, and JSON values are listed; input names only affect priority.");
+      ColoredText.show(activeViewer, out.toString());
+      return;
+    }
+    var plan = active.plan();
+    String preferredCandidateId =
+        activeCandidateChooser.getSelectedItem() instanceof CommandInjectionCandidate selected
+            ? selected.candidateId()
+            : null;
+    activeCandidateChooser.removeAllItems();
+    int selectedCandidateIndex = 0;
+    int candidateIndex = 0;
+    out.append("Plan: ")
+        .append(plan.planId())
+        .append("\n")
+        .append("Planner: ")
+        .append(plan.plannerSource())
+        .append(" — ")
+        .append(plan.plannerReason())
+        .append("\n")
+        .append("Recommended probes: ")
+        .append(
+            plan.recommendedProbeIds() == null
+                ? "(none)"
+                : String.join(", ", plan.recommendedProbeIds()))
+        .append("\nRequest budget: ")
+        .append("up to ")
+        .append(plan.requestBudgetTotal())
+        .append(" requests (baseline + two output probes, then ")
+        .append(plan.timingPairs() * 2)
+        .append(" timing/control requests if needed)\n")
+        .append("Timing check: ")
+        .append(
+            plan.timingCheckSupported()
+                ? plan.timingProbeId()
+                    + " against "
+                    + plan.timingControlId()
+                    + " with a "
+                    + plan.timingDelaySeconds()
+                    + " second delay"
+                : "not available")
+        .append("\n\nCandidates:\n");
+    if (plan.candidates() != null) {
+      for (CommandInjectionCandidate candidate : plan.candidates()) {
+        activeCandidateChooser.addItem(candidate);
+        if (candidate.candidateId().equals(preferredCandidateId))
+          selectedCandidateIndex = candidateIndex;
+        candidateIndex++;
+        out.append("- ")
+            .append(candidate.label())
+            .append(" [")
+            .append(candidate.priority())
+            .append("] preview=")
+            .append(
+                candidate.maskedValuePreview() == null || candidate.maskedValuePreview().isEmpty()
+                    ? "(empty)"
+                    : candidate.maskedValuePreview())
+            .append("\n");
+      }
+    }
+    if (activeCandidateChooser.getItemCount() > 0)
+      activeCandidateChooser.setSelectedIndex(selectedCandidateIndex);
+    runActiveAgentButton.setEnabled(
+        activeCandidateChooser.getItemCount() > 0 && !isActiveBusy(job));
+    verifyInBrowserButton.setEnabled(false);
+    runBypassLoopButton.setEnabled(false);
+    var run = active.run();
+    cancelActiveButton.setEnabled(run != null && Set.of("QUEUED", "RUNNING").contains(run.state()));
+    if (run != null) {
+      out.append("\nRun: ")
+          .append(run.runId())
+          .append("\n")
+          .append("State: ")
+          .append(run.state())
+          .append(" / ")
+          .append(run.stage())
+          .append("\n")
+          .append("Requests used: ")
+          .append(run.requestBudgetUsed())
+          .append(" / ")
+          .append(run.requestBudgetTotal())
+          .append("\n");
+      if (run.error() != null) out.append("Error: ").append(run.error()).append("\n");
+      if (run.result() != null) {
+        out.append("\nVerdict: ")
+            .append(run.result().verdict())
+            .append(" (confidence ")
+            .append(run.result().confidence())
+            .append(")\n")
+            .append(run.result().explanation())
+            .append("\n")
+            .append(run.result().evidenceSummary())
+            .append("\n")
+            .append("Limitations: ")
+            .append(
+                run.result().limitations() == null
+                    ? "none"
+                    : String.join("; ", run.result().limitations()))
+            .append("\n");
+      }
+      out.append("\nDecision trace:\n");
+      if (run.decisionTrace() != null) {
+        for (var decision : run.decisionTrace()) {
+          out.append("- ")
+              .append(decision.source())
+              .append(" ")
+              .append(decision.stage())
+              .append(": ")
+              .append(decision.reason())
+              .append("\n");
+        }
+      }
+      out.append("\nRequest / response evidence:\n");
+      if (run.exchanges() != null) {
+        for (var exchange : run.exchanges()) {
+          out.append("\n#")
+              .append(exchange.requestNumber())
+              .append(" ")
+              .append(exchange.kind())
+              .append(" ")
+              .append(exchange.probeId() == null ? "" : exchange.probeId())
+              .append("\n")
+              .append(exchange.method())
+              .append(" ")
+              .append(exchange.url())
+              .append("\n");
+          if (exchange.mutatedInputValue() != null)
+            out.append("Input value: ").append(exchange.mutatedInputValue()).append("\n");
+          if (exchange.requestBody() != null)
+            out.append("Request body: ").append(exchange.requestBody()).append("\n");
+          out.append("Response status: ")
+              .append(exchange.responseStatusCode())
+              .append(" elapsed_ms=")
+              .append(exchange.elapsedMs())
+              .append(" marker=")
+              .append(exchange.markerObserved())
+              .append(" new-vs-baseline=")
+              .append(exchange.markerIsNewVsBaseline())
+              .append("\n")
+              .append(shortBody(exchange.responseBodyExcerpt()))
+              .append("\n");
+          if (exchange.errorCode() != null)
+            out.append("Request error: ").append(exchange.errorCode()).append("\n");
+        }
+      }
+    }
+    ColoredText.show(activeViewer, out.toString());
+  }
+
+  private void showXxeActive(AnalysisJob job) {
+    StringBuilder out =
+        new StringBuilder(
+            "XXE planning enumerates XML text and attribute locations. A run tests one selected text location with a fresh baseline, one internal-entity control, and two independent loopback callbacks. Attribute values are listed but not probed because XML does not allow external entity references there.\n\n");
+    var state = job.xxeActive();
+    if (state != null && state.error() != null)
+      out.append("Error: ").append(state.error()).append("\n\n");
+    var plan = state == null ? null : state.plan();
+    if (plan == null) {
+      out.append(
+          "Click Create Active Plan to enumerate XML input locations and review the four-request check.");
+      createActivePlanButton.setEnabled(!isActiveBusy(job));
+      runActiveAgentButton.setEnabled(false);
+    } else if (job.result() == null
+        || job.result().findings() == null
+        || job.result().findings().isEmpty()) {
+      String preferredId =
+          activeCandidateChooser.getSelectedItem() instanceof XxeActiveCandidate selectedCandidate
+              ? selectedCandidate.candidateId()
+              : state.selectedCandidateId();
+      activeCandidateChooser.removeAllItems();
+      out.append("Plan: ")
+          .append(plan.planId())
+          .append("\n")
+          .append("Planner: ")
+          .append(plan.plannerSource())
+          .append(" — ")
+          .append(plan.plannerReason())
+          .append("\n")
+          .append("Request budget: ")
+          .append(plan.requestBudgetTotal())
+          .append(" (one baseline + one internal control + two external probes)\n")
+          .append(plan.preview())
+          .append("\n\nXML locations:\n");
+      int selectedIndex = 0;
+      int candidateIndex = 0;
+      if (plan.candidates() != null) {
+        for (XxeActiveCandidate candidate : plan.candidates()) {
+          out.append("- ")
+              .append(candidate.path())
+              .append(" [")
+              .append(candidate.priority())
+              .append("] ")
+              .append(candidate.maskedValuePreview());
+          if (candidate.testable()) {
+            activeCandidateChooser.addItem(candidate);
+            if (candidate.candidateId().equals(preferredId)) selectedIndex = candidateIndex;
+            candidateIndex++;
+          } else {
+            out.append(" — not tested: ").append(candidate.reason());
+          }
+          out.append("\n");
+        }
+      }
+      if (activeCandidateChooser.getItemCount() > 0)
+        activeCandidateChooser.setSelectedIndex(selectedIndex);
+      runActiveAgentButton.setEnabled(
+          activeCandidateChooser.getSelectedItem() instanceof XxeActiveCandidate
+              && !isActiveBusy(job));
+      createActivePlanButton.setEnabled(state.error() != null && !isActiveBusy(job));
+    } else {
+      var finding = job.result().findings().get(0);
+      out.append("Result: ").append(finding.weakness()).append("\n");
+      out.append("Severity: ").append(finding.severity()).append("\n");
+      out.append("Confidence: ").append(finding.confidence()).append("\n");
+      out.append("CWE: ").append(finding.cwe()).append("\n\n");
+      out.append(finding.explanation()).append("\n\nEvidence:\n");
+      if (finding.evidence() != null) {
+        for (var evidence : finding.evidence())
+          out.append("- ")
+              .append(evidence.location())
+              .append(": ")
+              .append(evidence.description())
+              .append("\n");
+      }
+      if (finding.recommendation() != null)
+        out.append("\nRecommendation: ").append(finding.recommendation());
+      createActivePlanButton.setEnabled(!isActiveBusy(job));
+      runActiveAgentButton.setEnabled(false);
+    }
+    ColoredText.show(activeViewer, out.toString());
+  }
+
+  private boolean confirmCommandInjectionActiveRun(AnalysisJob job) {
+    if (confirmOverride != null) return confirmOverride.getAsBoolean();
+    Object selectedCandidate = activeCandidateChooser.getSelectedItem();
+    String candidate =
+        selectedCandidate instanceof CommandInjectionCandidate item
+            ? item.label()
+            : "selected input";
+    String host = requestHost(job.url());
+    return JOptionPane.showConfirmDialog(
+            this,
+            "Send a fresh baseline and two benign Command Injection probes? If output checks do not confirm the issue, run three interleaved timing/control pairs?\n\n"
+                + "Target: "
+                + host
+                + "\nMethod: "
+                + job.method()
+                + "\nInput: "
+                + candidate
+                + "\nMaximum: 9 requests total; timing probes use a fixed 1-second delay and run only when output checks do not confirm the issue.\n\n"
+                + "Continue only for a lab or target you are allowed to test.",
+            "Confirm Command Injection active test",
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.WARNING_MESSAGE)
+        == JOptionPane.OK_OPTION;
+  }
+
+  private boolean confirmXxeActiveTest(AnalysisJob job) {
+    if (confirmOverride != null) return confirmOverride.getAsBoolean();
+    Object selectedCandidate = activeCandidateChooser.getSelectedItem();
+    String candidate =
+        selectedCandidate instanceof XxeActiveCandidate item ? item.path() : "selected XML input";
+    return JOptionPane.showConfirmDialog(
+            this,
+            "Send one fresh baseline, one internal-entity control, and two external-entity probes with unique loopback callbacks? The test does not read files or run commands.\n\n"
+                + "Target: "
+                + requestHost(job.url())
+                + "\nMethod: "
+                + job.method()
+                + "\nXML input: "
+                + candidate
+                + "\nMaximum: 4 requests; active XXE checks are currently limited to HTTP(S) loopback labs.\n\n"
+                + "Continue only for a lab or target you are allowed to test.",
+            "Confirm XXE active test",
+            JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.WARNING_MESSAGE)
+        == JOptionPane.OK_OPTION;
   }
 
   private static void appendAuthorizationSources(StringBuilder out, AuthorizationActivePlan plan) {
@@ -1954,10 +2326,16 @@ public final class InfiniteMonkeyTab extends JPanel {
     return false;
   }
 
+  private static boolean isCommandInjectionJob(AnalysisJob job) {
+    return job != null && "os_command_injection".equals(job.selectionSource());
+  }
+
   private static String activeCandidateId(Object value) {
     if (value instanceof XssActiveCandidate candidate) return candidate.candidateId();
     if (value instanceof AuthenticationActiveCandidate candidate) return candidate.candidateId();
     if (value instanceof AuthorizationActiveCandidate candidate) return candidate.candidateId();
+    if (value instanceof CommandInjectionCandidate candidate) return candidate.candidateId();
+    if (value instanceof XxeActiveCandidate candidate) return candidate.candidateId();
     return null;
   }
 
@@ -1994,7 +2372,10 @@ public final class InfiniteMonkeyTab extends JPanel {
           && run.result() != null
           && "confirmed_horizontal_idor".equals(run.result().finalClassification());
     }
-    if (job != null && "authentication_logic".equals(job.selectionSource())) {
+    if (job != null
+        && ("authentication_logic".equals(job.selectionSource())
+            || "jwt_oauth".equals(job.selectionSource())
+            || "context_access_control".equals(job.selectionSource()))) {
       var active = job.authenticationActive();
       return !isActiveBusy(job)
           && active != null
@@ -2444,15 +2825,22 @@ public final class InfiniteMonkeyTab extends JPanel {
     FindingTableModel.requireEdt();
     boolean mock = selected == null;
     AnalysisJob reportJob = mock ? MockReportFactory.authenticationLogin() : selected;
+    boolean commandInjection = "os_command_injection".equals(reportJob.selectionSource());
     if (mock && !mockRunCompleted) return;
     if (!mock
         && (reportJob.result() == null
             && (reportJob.authenticationActive() == null
                 || reportJob.authenticationActive().confirmation() == null)
             && (reportJob.authorizationActive() == null
-                || reportJob.authorizationActive().confirmation() == null))) return;
+                || reportJob.authorizationActive().confirmation() == null)
+            && (!commandInjection
+                || reportJob.commandInjectionActive() == null
+                || reportJob.commandInjectionActive().run() == null))) return;
     boolean ssti = "ssti".equals(reportJob.selectionSource());
+    boolean xxe = "xxe".equals(reportJob.selectionSource());
     boolean authentication = "authentication_logic".equals(reportJob.selectionSource());
+    boolean jwtOauth = "jwt_oauth".equals(reportJob.selectionSource());
+    boolean ctxAccess = "context_access_control".equals(reportJob.selectionSource());
     boolean authorization = "authorization_logic".equals(reportJob.selectionSource());
     var chooser = new JFileChooser();
     chooser.setDialogTitle(
@@ -2460,20 +2848,36 @@ public final class InfiniteMonkeyTab extends JPanel {
             ? "Export mockup Authentication report"
             : authorization
                 ? "Export Horizontal IDOR report"
-                : authentication
-                    ? "Export Authentication report"
-                    : ssti ? "Export SSTI report" : "Export XSS report");
+                : ctxAccess
+                    ? "Export Context-Dependent Access Control report"
+                    : jwtOauth
+                        ? "Export JWT & OAuth report"
+                        : authentication
+                            ? "Export Authentication report"
+                            : commandInjection
+                                ? "Export Command Injection report"
+                                : xxe
+                                    ? "Export XXE report"
+                                    : ssti ? "Export SSTI report" : "Export XSS report");
     chooser.setSelectedFile(
         new java.io.File(
             mock
                 ? "infinite-monkey-mockup-authentication-report.pdf"
                 : authorization
                     ? "infinite-monkey-horizontal-idor-report.pdf"
-                    : authentication
-                        ? "infinite-monkey-authentication-report.pdf"
-                        : ssti
-                            ? "infinite-monkey-ssti-report.pdf"
-                            : "infinite-monkey-xss-report.pdf"));
+                    : ctxAccess
+                        ? "infinite-monkey-context-access-report.pdf"
+                        : jwtOauth
+                            ? "infinite-monkey-jwt-oauth-report.pdf"
+                            : authentication
+                                ? "infinite-monkey-authentication-report.pdf"
+                                : ssti
+                                    ? "infinite-monkey-ssti-report.pdf"
+                                    : commandInjection
+                                        ? "infinite-monkey-command-injection-report.pdf"
+                                        : xxe
+                                            ? "infinite-monkey-xxe-report.pdf"
+                                            : "infinite-monkey-xss-report.pdf"));
     var markdown = new FileNameExtensionFilter("Markdown report (*.md)", "md");
     var pdf = new FileNameExtensionFilter("PDF report (*.pdf)", "pdf");
     chooser.addChoosableFileFilter(pdf);
@@ -2528,9 +2932,9 @@ public final class InfiniteMonkeyTab extends JPanel {
     clearButton.setEnabled(false);
     deleteSelectedItem.setEnabled(false);
     WorkspacePreview.populateFindings(findingNames);
-    WorkspacePreview.showRequest(requestViewer);
-    WorkspacePreview.showResponse(responseViewer);
-    WorkspacePreview.showTechnology(technologyViewer);
+    WorkspacePreview.show(requestViewer, WorkspacePreview::request);
+    WorkspacePreview.show(responseViewer, WorkspacePreview::response);
+    WorkspacePreview.show(technologyViewer, WorkspacePreview::technology);
     details.showFinding(null);
     exportReportButton.setEnabled(false);
     activeCandidateChooser.removeAllItems();
@@ -2580,8 +2984,15 @@ public final class InfiniteMonkeyTab extends JPanel {
   }
 
   public void close() {
-    stopMockFlowTimer();
-    closed.set(true);
+    if (!closed.compareAndSet(false, true)) return;
+    Runnable stopTimers =
+        () -> {
+          stopMockFlowTimer();
+          flowSpinner.setSpinning(false);
+          if (themeTimer != null) themeTimer.stop();
+        };
+    if (SwingUtilities.isEventDispatchThread()) stopTimers.run();
+    else SwingUtilities.invokeLater(stopTimers);
   }
 
   private void onEdt(Runnable action) {

@@ -21,7 +21,7 @@ public final class BurpExtension implements burp.api.montoya.BurpExtension {
     Runnable createTab =
         () -> {
           InfiniteMonkeyTab tab = new InfiniteMonkeyTab();
-          api.userInterface().applyThemeToComponent(tab);
+          tab.followBurpTheme(api.userInterface());
           tabRegistration.set(api.userInterface().registerSuiteTab("Infinite Monkey", tab));
           tabReference.set(tab);
         };
@@ -56,6 +56,6 @@ public final class BurpExtension implements burp.api.montoya.BurpExtension {
             });
     api.logging()
         .logToOutput(
-            "[Infinite Monkey] v0.0 loaded. Select HTTP History rows and use Send to Infinite Monkey.");
+            "[Infinite Monkey] v0.0 loaded. Select a Proxy or Repeater request and use Send to Infinite Monkey.");
   }
 }

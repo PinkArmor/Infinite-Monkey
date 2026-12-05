@@ -44,12 +44,12 @@
       "rule_id": "boundary.os_command.input",
       "domain": "injection",
       "family": "os_command_injection",
-      "support_status": "triage_only",
+      "support_status": "supported_now",
       "kind": "semantic",
       "confidence": "low",
       "action": "review_hint",
       "semantic_tags": ["COMMAND_LIKE", "HOST_LIKE"],
-      "reason": "An input name may be relevant to command-execution review; no command execution is confirmed."
+      "reason": "A command-shaped input can be checked with bounded active output probes; this hint does not confirm command execution."
     },
     {
       "rule_id": "boundary.ssti.input",
@@ -61,6 +61,16 @@
       "action": "review_hint",
       "semantic_tags": ["SSTI_LIKE"],
       "reason": "An input name may be relevant to template-rendering review; no template evaluation is confirmed."
+    },
+    {
+      "rule_id": "boundary.xxe.xml_body",
+      "domain": "injection",
+      "family": "xxe",
+      "support_status": "supported_now",
+      "kind": "body_signature",
+      "confidence": "low",
+      "action": "review_hint",
+      "reason": "An XML request body can be checked with bounded external-entity callbacks; this hint does not confirm entity resolution."
     },
     {
       "rule_id": "boundary.ssrf.input",
@@ -96,6 +106,17 @@
       "reason": "Authentication state, credential, verification, or session-shaped input may require Authentication Logic Review."
     },
     {
+      "rule_id": "boundary.authentication.jwt_oauth",
+      "domain": "authentication",
+      "family": "jwt_oauth",
+      "support_status": "supported_now",
+      "kind": "jwt_oauth",
+      "confidence": "medium",
+      "action": "review_hint",
+      "path_segments": ["oauth", "oauth2", "authorize", "callback", "token", "jwks"],
+      "reason": "The HTTP traffic contains JWT or OAuth 2.0 protocol signals suitable for JWT & OAuth Review; no issue is confirmed."
+    },
+    {
       "rule_id": "boundary.authorization.horizontal",
       "domain": "authorization",
       "family": "authorization_logic",
@@ -105,6 +126,17 @@
       "action": "review_hint",
       "path_segments": ["orders", "documents", "messages", "reports", "receipts", "my-account", "download-transcript"],
       "reason": "The request has signs for Horizontal IDOR Review; no authorization issue is confirmed."
+    },
+    {
+      "rule_id": "boundary.authorization.context_dependent",
+      "domain": "authorization",
+      "family": "context_access_control",
+      "support_status": "supported_now",
+      "kind": "context_access_control",
+      "confidence": "medium",
+      "action": "review_hint",
+      "path_segments": ["checkout", "wizard", "onboarding", "workflow", "confirm", "finalize", "complete", "approve", "cancel", "refund", "unlock", "ship", "export", "transfer", "claim"],
+      "reason": "The HTTP traffic shows workflow stage, state transition, header provenance, or route/method override signals for Context-Dependent Access Control; no issue is confirmed."
     },
     {
       "rule_id": "boundary.authorization.object_id",

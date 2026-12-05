@@ -59,7 +59,17 @@ class BugBoundary(BaseModel):
     evidence: list[BoundaryEvidence] = Field(default_factory=list)
     actions: BoundaryActions
     suggested_family: (
-        Literal["xss", "ssti", "authentication_logic", "authorization_logic"] | None
+        Literal[
+            "xss",
+            "ssti",
+            "os_command_injection",
+            "xxe",
+            "authentication_logic",
+            "jwt_oauth",
+            "authorization_logic",
+            "context_access_control",
+        ]
+        | None
     ) = None
 
 

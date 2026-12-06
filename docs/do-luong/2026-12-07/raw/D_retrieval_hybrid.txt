@@ -1,0 +1,13 @@
+2026-12-07T01:44:33+07:00
+407cd831c09cf07717a089b4c047ef0aa8d38ba2
+cmd: ../.venv/bin/python -m app.rag.evaluate --backend hybrid -v --json ../docs/do-luong/2026-12-07/raw/D_retrieval_hybrid.json
+retriever: hybrid
+scope                      queries   hit@1   hit@3    MRR
+mfa                             10    1.00    1.00   1.00
+password_reset                  13    1.00    1.00   1.00
+vertical_access_control         11    0.91    1.00   0.94
+kind:question                   13    0.92    1.00   0.95
+kind:weakness                   21    1.00    1.00   1.00
+all                             34    0.97    1.00   0.98
+  rank=3 [vertical_access_control] 'switch POST to GET to bypass the admin-roles check' -> top=['vertical_access_control/vertical-access-control#unprotected-administrative-functionality']
+2026-12-07T01:44:36+07:00

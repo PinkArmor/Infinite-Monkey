@@ -1,20 +1,67 @@
 package ui;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.table.AbstractTableModel;
 import model.AnalysisJob;
 
 public final class AnalysisTableModel extends AbstractTableModel {
-  private final List<AnalysisJob> jobs = new ArrayList<>();
-  private static final String[] COLUMNS = {"Method", "URL", "Status", "Findings"};
+  static final int ID = 0;
+  static final int METHOD = 1;
+  static final int HOST = 2;
+  static final int ENDPOINT = 3;
+  static final int FAMILY = 4;
+  static final int STATUS = 5;
+  static final int FINDINGS = 6;
+  static final int SEVERITY = 7;
+  static final int DURATION = 8;
+
+  private static final String[] COLUMNS = {
+    "#", "Method", "Host", "Endpoint", "Family", "Status", "Findings", "Severity", "Duration"
+  };
+
+  /** A job plus what only the tab knows about it: display order, picked family and timing. */
+  private static final class Entry {
+    private final int number;
+    private AnalysisJob job;
+    private String chosenFamily;
+    private long busySince;
+    private Long lastDurationMillis;
+
+    private Entry(int number, AnalysisJob job) {
+      this.number = number;
+      this.job = job;
+    }
+  }
+
+  private final List<Entry> entries = new ArrayList<>();
+  private final Map<String, Entry> byId = new HashMap<>();
+  private final int[] kindCounts = new int[JobSummary.StatusKind.values().length];
+  private int findingsTotal;
+  private int nextNumber = 1;
+
+  /** Keeps the per-state and finding counters in step with one job entering or leaving. */
+  private void count(AnalysisJob job, int sign) {
+    kindCounts[JobSummary.statusKind(job.status()).ordinal()] += sign;
+    Integer findings = JobSummary.findingCount(job);
+    if (findings != null) findingsTotal += sign * findings;
+  }
+
+  private void forget(int row) {
+    Entry entry = entries.remove(row);
+    byId.remove(entry.job.id());
+    count(entry.job, -1);
+    fireTableRowsDeleted(row, row);
+  }
 
   public String add(AnalysisJob job) {
     FindingTableModel.requireEdt();
     String evicted = null;
-    if (jobs.size() >= 1000) {
-      for (int i = 0; i < jobs.size(); i++) {
-        var status = jobs.get(i).status();
+    if (entries.size() >= 1000) {
+      for (int i = 0; i < entries.size(); i++) {
+        var status = entries.get(i).job.status();
         if (status == model.AnalysisStatus.COMPLETED
             || status == model.AnalysisStatus.FAILED
             || status == model.AnalysisStatus.TRIAGE_FAILED
@@ -32,59 +79,113 @@ public final class AnalysisTableModel extends AbstractTableModel {
             || status == model.AnalysisStatus.AUTHENTICATION_ACTIVE_FAILED
             || status == model.AnalysisStatus.AUTHENTICATION_CONFIRMED
             || status == model.AnalysisStatus.WAITING_CONFIRMATION) {
-          evicted = jobs.get(i).id();
-          jobs.remove(i);
-          fireTableRowsDeleted(i, i);
+          evicted = entries.get(i).job.id();
+          forget(i);
           break;
         }
       }
     }
-    jobs.add(job);
-    fireTableRowsInserted(jobs.size() - 1, jobs.size() - 1);
+    var entry = new Entry(nextNumber++, job);
+    if (JobSummary.busy(job.status())) entry.busySince = System.nanoTime();
+    entries.add(entry);
+    byId.put(job.id(), entry);
+    count(job, 1);
+    fireTableRowsInserted(entries.size() - 1, entries.size() - 1);
     return evicted;
   }
 
-  public void update(AnalysisJob job) {
+  /**
+   * Replaces the snapshot of a known job and repaints its row. Returns false, and fires nothing,
+   * when the job is unknown or the snapshot equals the one already held, as it does for a poll that
+   * brought no news.
+   */
+  public boolean update(AnalysisJob job) {
     FindingTableModel.requireEdt();
-    for (int i = 0; i < jobs.size(); i++)
-      if (jobs.get(i).id().equals(job.id())) {
-        jobs.set(i, job);
-        fireTableRowsUpdated(i, i);
-        return;
-      }
+    Entry entry = byId.get(job.id());
+    if (entry == null || entry.job.equals(job)) return false;
+    boolean wasBusy = JobSummary.busy(entry.job.status());
+    boolean isBusy = JobSummary.busy(job.status());
+    if (!wasBusy && isBusy) entry.busySince = System.nanoTime();
+    if (wasBusy && !isBusy)
+      entry.lastDurationMillis = (System.nanoTime() - entry.busySince) / 1_000_000;
+    count(entry.job, -1);
+    entry.job = job;
+    count(job, 1);
+    int row = entries.indexOf(entry);
+    fireTableRowsUpdated(row, row);
+    return true;
   }
 
   public void clear() {
     FindingTableModel.requireEdt();
-    if (jobs.isEmpty()) return;
-    jobs.clear();
+    if (entries.isEmpty()) return;
+    entries.clear();
+    byId.clear();
+    java.util.Arrays.fill(kindCounts, 0);
+    findingsTotal = 0;
     fireTableDataChanged();
   }
 
   public boolean remove(String id) {
     FindingTableModel.requireEdt();
-    for (int i = 0; i < jobs.size(); i++) {
-      if (jobs.get(i).id().equals(id)) {
-        jobs.remove(i);
-        fireTableRowsDeleted(i, i);
-        return true;
-      }
-    }
-    return false;
+    Entry entry = byId.get(id);
+    if (entry == null) return false;
+    forget(entries.indexOf(entry));
+    return true;
   }
 
   public List<String> ids() {
     FindingTableModel.requireEdt();
-    return jobs.stream().map(AnalysisJob::id).toList();
+    return entries.stream().map(entry -> entry.job.id()).toList();
   }
 
   public AnalysisJob rowAt(int row) {
-    return jobs.get(row);
+    return entries.get(row).job;
+  }
+
+  /** Records the family the user picked, for families the job itself does not name. */
+  void setChosenFamily(String id, String family) {
+    FindingTableModel.requireEdt();
+    Entry entry = byId.get(id);
+    if (entry == null || java.util.Objects.equals(entry.chosenFamily, family)) return;
+    entry.chosenFamily = family;
+    int row = entries.indexOf(entry);
+    fireTableRowsUpdated(row, row);
+  }
+
+  String familyKeyAt(int row) {
+    var entry = entries.get(row);
+    return JobSummary.familyKey(entry.job, entry.chosenFamily);
+  }
+
+  String familyKey(AnalysisJob job) {
+    Entry entry = byId.get(job.id());
+    return JobSummary.familyKey(job, entry == null ? null : entry.chosenFamily);
+  }
+
+  /** Wall time of the last backend operation as seen by the tab; null while none finished. */
+  Long lastDurationMillis(AnalysisJob job) {
+    Entry entry = byId.get(job.id());
+    return entry == null ? null : entry.lastDurationMillis;
+  }
+
+  /** Current snapshot of a job, or null when it is not in the table. */
+  AnalysisJob jobById(String id) {
+    Entry entry = byId.get(id);
+    return entry == null ? null : entry.job;
+  }
+
+  int countByKind(JobSummary.StatusKind kind) {
+    return kindCounts[kind.ordinal()];
+  }
+
+  int totalFindings() {
+    return findingsTotal;
   }
 
   @Override
   public int getRowCount() {
-    return jobs.size();
+    return entries.size();
   }
 
   @Override
@@ -98,70 +199,35 @@ public final class AnalysisTableModel extends AbstractTableModel {
   }
 
   @Override
-  public Object getValueAt(int row, int column) {
-    var job = jobs.get(row);
+  public Class<?> getColumnClass(int column) {
     return switch (column) {
-      case 0 -> job.method();
-      case 1 -> job.url();
-      case 2 ->
-          switch (job.status()) {
-            case QUEUED -> "Queued";
-            case ANALYZING -> "Analyzing";
-            case COMPLETED -> "Completed";
-            case FAILED -> "Failed";
-            case TRIAGE_RUNNING -> "Triage Running";
-            case WAITING_CONFIRMATION -> "Waiting Confirmation";
-            case TRIAGE_FAILED -> "Triage Failed";
-            case XSS_ANALYZING -> "XSS Analyzing";
-            case XSS_FAILED -> "XSS Failed";
-            case ACTIVE_PLANNING -> "Active Planning";
-            case ACTIVE_READY -> "Active Ready";
-            case ACTIVE_RUNNING -> "Active Running";
-            case ACTIVE_COMPLETED -> "Active Completed";
-            case ACTIVE_FAILED -> "Active Failed";
-            case ACTIVE_CANCELLED -> "Active Cancelled";
-            case BROWSER_VERIFY_RUNNING -> "Browser Verify Running";
-            case BROWSER_VERIFY_COMPLETED -> "Browser Verify Completed";
-            case BROWSER_VERIFY_FAILED -> "Browser Verify Failed";
-            case BYPASS_RUNNING -> "Bypass Running";
-            case BYPASS_COMPLETED -> "Bypass Completed";
-            case BYPASS_FAILED -> "Bypass Failed";
-            case AUTHENTICATION_ANALYZING -> "Authentication Analyzing";
-            case AUTHENTICATION_COMPLETED -> "Authentication Completed";
-            case AUTHENTICATION_FAILED -> "Authentication Failed";
-            case AUTHENTICATION_ACTIVE_PLANNING -> "Authentication Active Planning";
-            case AUTHENTICATION_ACTIVE_READY -> "Authentication Active Ready";
-            case AUTHENTICATION_ACTIVE_RUNNING -> "Authentication Active Running";
-            case AUTHENTICATION_ACTIVE_COMPLETED -> "Authentication Active Completed";
-            case AUTHENTICATION_ACTIVE_FAILED -> "Authentication Active Failed";
-            case AUTHENTICATION_CONFIRMED -> "Authentication Confirmed";
-            case AUTHORIZATION_ANALYZING -> "Authorization Analyzing";
-            case AUTHORIZATION_COMPLETED -> "Authorization Completed";
-            case AUTHORIZATION_FAILED -> "Authorization Failed";
-            case AUTHORIZATION_ACTIVE_PLANNING -> "Authorization Active Planning";
-            case AUTHORIZATION_ACTIVE_READY -> "Authorization Active Ready";
-            case AUTHORIZATION_ACTIVE_RUNNING -> "Authorization Active Running";
-            case AUTHORIZATION_ACTIVE_COMPLETED -> "Authorization Active Completed";
-            case AUTHORIZATION_ACTIVE_FAILED -> "Authorization Active Failed";
-            case AUTHORIZATION_CONFIRMED -> "Authorization Confirmed";
-          };
-      case 3 -> {
-        if (job.authorizationResult() != null
-            && job.authenticationResult() == null
-            && job.result() == null) {
-          var hypotheses = job.authorizationResult().hypotheses();
-          yield hypotheses == null || hypotheses.isEmpty()
-              ? "info"
-              : Integer.toString(hypotheses.size());
-        }
-        if (job.authenticationResult() != null && job.result() == null) {
-          var hypotheses = job.authenticationResult().hypotheses();
-          yield hypotheses == null || hypotheses.isEmpty()
-              ? "info"
-              : Integer.toString(hypotheses.size());
-        }
-        yield job.result() == null ? "-" : Integer.toString(job.result().findings().size());
+      case ID, FINDINGS -> Integer.class;
+      case SEVERITY -> JobSummary.Severity.class;
+      case DURATION -> Long.class;
+      default -> String.class;
+    };
+  }
+
+  @Override
+  public Object getValueAt(int row, int column) {
+    var entry = entries.get(row);
+    var job = entry.job;
+    return switch (column) {
+      case ID -> entry.number;
+      case METHOD -> job.method();
+      case HOST -> JobSummary.host(job.url());
+      case ENDPOINT -> JobSummary.endpoint(job.url());
+      case FAMILY -> {
+        String family = JobSummary.familyKey(job, entry.chosenFamily);
+        yield family == null ? "" : JobSummary.familyLabel(family);
       }
+      case STATUS ->
+          JobSummary.verification(job) == JobSummary.Verification.CONFIRMED
+              ? "Confirmed · " + JobSummary.statusLabel(job.status())
+              : JobSummary.statusLabel(job.status());
+      case FINDINGS -> JobSummary.findingCount(job);
+      case SEVERITY -> JobSummary.topSeverity(job);
+      case DURATION -> entry.lastDurationMillis;
       default -> throw new IndexOutOfBoundsException(column);
     };
   }

@@ -29,6 +29,9 @@ import model.BrowserVerificationResponse;
 import model.CommandInjectionActivePlan;
 import model.CommandInjectionActiveRun;
 import model.HttpTransaction;
+import model.InputSurface;
+import model.PreliminaryRun;
+import model.PreliminaryStartRequest;
 import model.SequenceAnalysisRequest;
 import model.TriageResponse;
 import model.XssActivePlan;
@@ -66,6 +69,8 @@ public final class AiHttpClient implements AutoCloseable {
   private final URI commandInjectionActiveRunsEndpoint;
   private final URI xxeActivePlanEndpoint;
   private final URI xxeActiveRunsEndpoint;
+  private final URI preliminaryInputsEndpoint;
+  private final URI preliminaryRunsEndpoint;
   private final Duration timeout;
   private final Gson gson = new GsonBuilder().serializeNulls().create();
 
@@ -96,6 +101,8 @@ public final class AiHttpClient implements AutoCloseable {
     xxeActiveRunsEndpoint = endpoint.resolve("xxe/active/runs");
     bypassRunsEndpoint = endpoint.resolve("xss/bypass-runs");
     sequenceEndpoint = endpoint.resolve("sequence/analyze");
+    preliminaryInputsEndpoint = endpoint.resolve("preliminary/inputs");
+    preliminaryRunsEndpoint = endpoint.resolve("preliminary/runs");
     timeout = config.requestTimeout();
     client =
         HttpClient.newBuilder()
@@ -132,6 +139,108 @@ public final class AiHttpClient implements AutoCloseable {
             "sql_injection", "nosql_injection", "mfa", "password_reset", "vertical_access_control")
         .contains(family)) throw new IllegalArgumentException("Unknown analyzer family");
     return analyzeAt(endpoint.resolve("family/" + family + "/analyze"), transaction, jobId);
+  }
+
+  /** Maps the inputs of the captured request. The backend sends nothing to the target. */
+  public InputSurface inputSurface(HttpTransaction transaction, String jobId)
+      throws IOException, InterruptedException {
+    JsonObject body = new JsonObject();
+    body.add("transaction", gson.toJsonTree(transaction));
+    String response = postJson(preliminaryInputsEndpoint, body, jobId);
+    try {
+      JsonObject root = JsonParser.parseString(response).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      if (root.getAsJsonArray("inputs") == null || root.getAsJsonArray("profiles") == null)
+        throw new IllegalArgumentException();
+      return gson.fromJson(root, InputSurface.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid input surface");
+    }
+  }
+
+  /** Starts a preliminary test run. Call only after the user confirmed target and budget. */
+  public PreliminaryRun startPreliminaryRun(PreliminaryStartRequest request, String jobId)
+      throws IOException, InterruptedException {
+    if (request == null || !request.userConfirmed())
+      throw new IllegalArgumentException("Preliminary test requires confirmation");
+    return parsePreliminaryRun(
+        postJson(preliminaryRunsEndpoint, gson.toJsonTree(request).getAsJsonObject(), jobId));
+  }
+
+  public PreliminaryRun getPreliminaryRun(String runId) throws IOException, InterruptedException {
+    HttpResponse<String> response =
+        client.send(
+            HttpRequest.newBuilder(URI.create(preliminaryRunsEndpoint + "/" + runId))
+                .timeout(timeout)
+                .GET()
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    return parsePreliminaryRun(response.body());
+  }
+
+  public void cancelPreliminaryRun(String runId) throws IOException, InterruptedException {
+    HttpResponse<String> response =
+        client.send(
+            HttpRequest.newBuilder(URI.create(preliminaryRunsEndpoint + "/" + runId + "/cancel"))
+                .timeout(timeout)
+                .POST(HttpRequest.BodyPublishers.noBody())
+                .build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+  }
+
+  private PreliminaryRun parsePreliminaryRun(String body) throws IOException {
+    try {
+      JsonObject root = JsonParser.parseString(body).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      boundedString(root, "run_id", 64);
+      if (!Set.of("QUEUED", "RUNNING", "COMPLETED", "FAILED", "CANCELLED", "STOPPED_BY_LIMIT")
+          .contains(requiredString(root, "state"))) throw new IllegalArgumentException();
+      return gson.fromJson(root, PreliminaryRun.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid preliminary run");
+    }
+  }
+
+  /**
+   * Runs the specialised active probes of one family on the chosen inputs (all suggested inputs
+   * when the list is null). Call only after the user confirmed target and budget.
+   */
+  public AnalysisResponse probeFamily(
+      HttpTransaction transaction, String jobId, String family, java.util.List<String> inputIds)
+      throws IOException, InterruptedException {
+    if (!Set.of("sql_injection", "nosql_injection").contains(family))
+      throw new IllegalArgumentException("Family has no specialised probe");
+    JsonObject body = new JsonObject();
+    body.add("transaction", gson.toJsonTree(transaction));
+    if (inputIds != null && !inputIds.isEmpty()) body.add("input_ids", gson.toJsonTree(inputIds));
+    body.addProperty("user_confirmed", true);
+    String response = postJson(endpoint.resolve("family/" + family + "/probe"), body, jobId);
+    try {
+      JsonObject root = JsonParser.parseString(response).getAsJsonObject();
+      if (!"success".equals(requiredString(root, "status"))) throw new IllegalArgumentException();
+      JsonArray findings = root.getAsJsonArray("findings");
+      if (findings == null || root.getAsJsonObject("probe") == null)
+        throw new IllegalArgumentException();
+      for (JsonElement element : findings) validateFinding(element.getAsJsonObject());
+      return gson.fromJson(root, AnalysisResponse.class);
+    } catch (RuntimeException e) {
+      throw new IOException("Backend returned an invalid probe response");
+    }
+  }
+
+  private String postJson(URI target, JsonObject payload, String jobId)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder builder =
+        HttpRequest.newBuilder(target).timeout(timeout).header("Content-Type", "application/json");
+    if (jobId != null) builder.header("X-Infinite-Monkey-Job-Id", jobId);
+    HttpResponse<String> response =
+        client.send(
+            builder.POST(HttpRequest.BodyPublishers.ofString(gson.toJson(payload))).build(),
+            HttpResponse.BodyHandlers.ofString());
+    if (response.statusCode() != 200) throw backendError(response.body());
+    return response.body();
   }
 
   private AnalysisResponse analyzeAt(URI target, HttpTransaction transaction, String jobId)
@@ -1262,7 +1371,21 @@ public final class AiHttpClient implements AutoCloseable {
             "AUTHORIZATION_CONFIRMATION_REQUIRED",
             "AUTHORIZATION_RUN_NOT_FOUND",
             "AUTHORIZATION_CANDIDATE_MISMATCH",
-            "AUTHORIZATION_EXTERNAL_TEST_REQUIRES_CONTEXT")
+            "AUTHORIZATION_EXTERNAL_TEST_REQUIRES_CONTEXT",
+            "PRELIMINARY_NOT_CONFIRMED",
+            "PRELIMINARY_INPUT_INVALID",
+            "PRELIMINARY_NOTHING_TO_RUN",
+            "PRELIMINARY_TARGET_NOT_ALLOWED",
+            "PRELIMINARY_RUN_NOT_FOUND",
+            "PRELIMINARY_PROFILE_INVALID",
+            "PRELIMINARY_CUSTOM_PAYLOAD_INVALID",
+            "PRELIMINARY_BUDGET_INVALID",
+            "FAMILY_PROBE_NOT_CONFIRMED",
+            "FAMILY_PROBE_INPUT_INVALID",
+            "FAMILY_PROBE_TARGET_NOT_ALLOWED",
+            "FAMILY_PROBE_BUDGET_INVALID",
+            "FAMILY_PROBE_NOTHING_TO_RUN",
+            "FAMILY_PROBE_BASELINE_FAILED")
         .contains(code)) {
       code = "UNKNOWN_BACKEND_ERROR";
     }
@@ -1271,6 +1394,25 @@ public final class AiHttpClient implements AutoCloseable {
 
   private static String safeErrorMessage(String code) {
     return switch (code) {
+      case "PRELIMINARY_NOT_CONFIRMED", "FAMILY_PROBE_NOT_CONFIRMED" ->
+          "Sending test requests requires confirmation.";
+      case "PRELIMINARY_INPUT_INVALID", "FAMILY_PROBE_INPUT_INVALID" ->
+          "A selected input is not part of this request or cannot be changed.";
+      case "PRELIMINARY_NOTHING_TO_RUN" -> "Choose at least one probe group or custom input.";
+      case "PRELIMINARY_TARGET_NOT_ALLOWED", "FAMILY_PROBE_TARGET_NOT_ALLOWED" ->
+          "Only HTTP/HTTPS targets without URL credentials can be tested.";
+      case "PRELIMINARY_PROFILE_INVALID" -> "A selected probe group is not known to the backend.";
+      case "PRELIMINARY_CUSTOM_PAYLOAD_INVALID" ->
+          "A custom input is empty or too long, or there are too many of them.";
+      case "PRELIMINARY_BUDGET_INVALID", "FAMILY_PROBE_BUDGET_INVALID" ->
+          "The request budget is outside the allowed range.";
+      case "FAMILY_PROBE_NOTHING_TO_RUN" ->
+          "This request has no input the probes can change. Pick an input on the Preliminary"
+              + " Test tab first.";
+      case "FAMILY_PROBE_BASELINE_FAILED" ->
+          "The target did not answer the unchanged request, so no probe was sent.";
+      case "PRELIMINARY_RUN_NOT_FOUND" ->
+          "The preliminary run is no longer known to the backend. Run it again.";
       case "MODEL_UNAVAILABLE" -> "Local AI model is unavailable. Start Ollama and try again.";
       case "MODEL_TIMEOUT" -> "AI analysis timed out while waiting for the model.";
       case "MODEL_TRANSPORT_ERROR" -> "Connection to the local AI model failed.";

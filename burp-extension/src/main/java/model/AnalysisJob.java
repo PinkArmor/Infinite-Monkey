@@ -31,7 +31,8 @@ public record AnalysisJob(
     AuthorizationActiveState authorizationActive,
     String authorizationError,
     CommandInjectionActiveState commandInjectionActive,
-    XxeActiveState xxeActive) {
+    XxeActiveState xxeActive,
+    PreliminaryState preliminary) {
   public static AnalysisJob queued(String method, String url) {
     return new AnalysisJob(
         UUID.randomUUID().toString(),
@@ -61,7 +62,91 @@ public record AnalysisJob(
         null,
         null,
         null,
+        null,
         null);
+  }
+
+  /** Attaches the mapped inputs or a new run snapshot without changing the job status. */
+  public AnalysisJob withPreliminary(PreliminaryState next) {
+    return preliminaryCopy(status, next);
+  }
+
+  /** A preliminary test run is sending requests for this job. */
+  public AnalysisJob preliminaryRunning(PreliminaryState next) {
+    return preliminaryCopy(AnalysisStatus.PRELIMINARY_RUNNING, next);
+  }
+
+  /** The run ended; the job waits for a test choice again, or shows its triage failure. */
+  public AnalysisJob preliminaryFinished(PreliminaryState next) {
+    return preliminaryCopy(
+        triage == null ? AnalysisStatus.TRIAGE_FAILED : AnalysisStatus.WAITING_CONFIRMATION, next);
+  }
+
+  private AnalysisJob preliminaryCopy(AnalysisStatus nextStatus, PreliminaryState next) {
+    return new AnalysisJob(
+        id,
+        method,
+        url,
+        nextStatus,
+        result,
+        errorMessage,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        selectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError,
+        commandInjectionActive,
+        xxeActive,
+        next);
+  }
+
+  /** The same captured exchange, triage and state under a new id, so another test can run. */
+  public AnalysisJob duplicate() {
+    return new AnalysisJob(
+        UUID.randomUUID().toString(),
+        method,
+        url,
+        status,
+        result,
+        errorMessage,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        selectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError,
+        commandInjectionActive,
+        xxeActive,
+        preliminary);
   }
 
   public AnalysisJob withCapturedMessages(String requestText, String responseText) {
@@ -167,7 +252,8 @@ public record AnalysisJob(
         authorizationActive,
         authorizationError,
         commandInjectionActive,
-        xxeActive);
+        xxeActive,
+        preliminary);
   }
 
   public AnalysisJob withTransaction(HttpTransaction transaction) {
@@ -324,7 +410,8 @@ public record AnalysisJob(
         authorizationActive,
         authorizationError,
         commandInjectionActive,
-        nextXxeActive);
+        nextXxeActive,
+        preliminary);
   }
 
   public AnalysisJob sstiChosen() {
@@ -635,7 +722,8 @@ public record AnalysisJob(
         authorizationActive,
         authorizationError,
         nextCommandInjectionActive,
-        xxeActive);
+        xxeActive,
+        preliminary);
   }
 
   public AnalysisJob browserVerificationStarting() {
@@ -865,7 +953,8 @@ public record AnalysisJob(
         authorizationActive,
         authorizationError,
         commandInjectionActive,
-        xxeActive);
+        xxeActive,
+        preliminary);
   }
 
   private AnalysisJob copyAuthenticationActive(
@@ -898,7 +987,8 @@ public record AnalysisJob(
         authorizationActive,
         authorizationError,
         commandInjectionActive,
-        xxeActive);
+        xxeActive,
+        preliminary);
   }
 
   public AnalysisJob authorizationAnalyzing() {
@@ -993,7 +1083,8 @@ public record AnalysisJob(
         authorizationActive,
         nextError,
         commandInjectionActive,
-        xxeActive);
+        xxeActive,
+        preliminary);
   }
 
   private AnalysisJob copyAuthorizationActive(
@@ -1026,6 +1117,7 @@ public record AnalysisJob(
         nextActive,
         authorizationError,
         commandInjectionActive,
-        xxeActive);
+        xxeActive,
+        preliminary);
   }
 }

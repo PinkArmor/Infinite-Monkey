@@ -1108,7 +1108,7 @@ final class XssReport {
         : normalized.substring(0, limit).stripTrailing() + "...";
   }
 
-  private static String authenticationImpact(String bugType) {
+  static String authenticationImpact(String bugType) {
     return switch (bugType == null ? "" : bugType) {
       case "missing_field_loose_comparison", "loose_equality_coercion" ->
           "Impact: omitted or type-confused credentials can satisfy an authentication check, "
@@ -1134,7 +1134,7 @@ final class XssReport {
     };
   }
 
-  private static String authenticationRecommendations(String bugType) {
+  static String authenticationRecommendations(String bugType) {
     String common =
         "Validate presence and type at the HTTP boundary before authorization, reject "
             + "collection shapes for scalar fields, and fail closed when a required guard is "

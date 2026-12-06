@@ -48,12 +48,13 @@ class InfiniteMonkeyTabTest {
             assertTrue(tab.isShowing());
             var table = find(tab, JTable.class);
             assertEquals(UiPalette.LIGHT.surface(), table.getBackground());
-            assertEquals(14, table.getFont().getSize());
-            assertTrue(table.getRowHeight() >= 30);
+            assertEquals(13, table.getFont().getSize());
+            assertTrue(table.getRowHeight() < 30, "rows stay compact");
             var planner = find(find(tab, BugBoundaryPanel.class), JTextPane.class);
-            assertEquals(14, planner.getFont().getSize());
+            assertEquals(13, planner.getFont().getSize());
             assertTrue(planner.getText().contains(UiPalette.hex(UiPalette.LIGHT.surface())));
-            assertTrue(planner.getText().replaceAll("\\s+", " ").contains("Routing preview"));
+            assertTrue(
+                planner.getText().replaceAll("\\s+", " ").contains("Select a transaction"));
             tab.addJob(job);
             table.setRowSelectionInterval(0, 0);
             var response = responsePane(tab);
@@ -74,13 +75,13 @@ class InfiniteMonkeyTabTest {
             assertEquals(0, table.getSelectedRow());
             assertEquals(1, table.getRowCount());
             assertEquals(UiPalette.DARK.surface(), table.getBackground());
-            assertEquals(14, table.getFont().getSize());
+            assertEquals(13, table.getFont().getSize());
             var response = responsePane(tab);
             assertEquals("HTTP/1.1", response.getSelectedText());
             assertEquals(UiPalette.DARK.success(), firstTextColor(response));
-            assertEquals(13, response.getFont().getSize());
+            assertEquals(12, response.getFont().getSize());
             assertEquals(
-                14,
+                13,
                 StyleConstants.getFontSize(
                     response.getStyledDocument().getCharacterElement(0).getAttributes()));
             var planner = find(find(tab, BugBoundaryPanel.class), JTextPane.class);
@@ -203,7 +204,7 @@ class InfiniteMonkeyTabTest {
           var panel = (JPanel) pane.getMessage();
           var run = (JButton) pane.getOptions()[1];
           assertFalse(run.isEnabled());
-          findRadio(panel, "Authentication Logic Review").doClick();
+          findOption(panel, "Authentication Logic Review").doClick();
           assertTrue(run.isEnabled());
           run.doClick();
           assertSame(run, pane.getValue());
@@ -245,9 +246,9 @@ class InfiniteMonkeyTabTest {
           assertTrue(findButton(tab, "Run Security Test...").isEnabled());
           assertNull(findButton(tab, "Analyze XSS anyway"));
           assertFalse(
-              findRadio(SecurityTestDialog.createPanel(job.waiting(triage)), "XSS").isSelected());
+              findOption(SecurityTestDialog.createPanel(job.waiting(triage)), "XSS").isSelected());
           var dialog = SecurityTestDialog.createOptionPane(job.waiting(triage));
-          var xssOption = findRadio((JPanel) dialog.getMessage(), "XSS");
+          var xssOption = findOption((JPanel) dialog.getMessage(), "XSS");
           var runOption = (JButton) dialog.getOptions()[1];
           xssOption.doClick();
           assertTrue(runOption.isEnabled());
@@ -313,14 +314,14 @@ class InfiniteMonkeyTabTest {
           chooser.doClick();
           assertEquals(List.of(JobAction.RUN_XSS), actions);
           var panel = SecurityTestDialog.createPanel(job.waiting(triage));
-          assertTrue(findRadio(panel, "XSS").isEnabled());
-          assertTrue(findRadio(panel, "XSS").isSelected());
-          assertFalse(findRadio(panel, "SQL Injection").isEnabled());
-          var auth = findRadio(panel, "Authentication Logic Review");
+          assertTrue(findOption(panel, "XSS").isEnabled());
+          assertTrue(findOption(panel, "XSS").isSelected());
+          assertFalse(findOption(panel, "SQL Injection").isEnabled());
+          var auth = findOption(panel, "Authentication Logic Review");
           assertTrue(auth.isEnabled());
           assertFalse(auth.isSelected());
-          assertTrue(findRadio(panel, "MFA / 2FA").isEnabled());
-          assertFalse(findRadio(panel, "Login flow review").isEnabled());
+          assertTrue(findOption(panel, "MFA / 2FA").isEnabled());
+          assertFalse(findOption(panel, "Login flow review").isEnabled());
           var dialog = SecurityTestDialog.createOptionPane(job.waiting(triage));
           var runOption = (JButton) dialog.getOptions()[1];
           assertTrue(runOption.isEnabled());
@@ -337,7 +338,7 @@ class InfiniteMonkeyTabTest {
           find(tab, JTable.class).setRowSelectionInterval(1, 1);
           assertFalse(findButton(tab, "Run Security Test...").isEnabled());
           assertFalse(
-              findRadio(SecurityTestDialog.createPanel(requestOnly.waiting(triage)), "XSS")
+              findOption(SecurityTestDialog.createPanel(requestOnly.waiting(triage)), "XSS")
                   .isEnabled());
         });
     tab.close();
@@ -353,10 +354,14 @@ class InfiniteMonkeyTabTest {
     tab.addJob(job);
     tab.addJob(other);
     SwingUtilities.invokeAndWait(
-        () -> assertEquals("Queued", find(tab, JTable.class).getValueAt(0, 2)));
+        () ->
+            assertEquals(
+                "Queued", find(tab, JTable.class).getValueAt(0, AnalysisTableModel.STATUS)));
     tab.updateJob(job.analyzing());
     SwingUtilities.invokeAndWait(
-        () -> assertEquals("Analyzing", find(tab, JTable.class).getValueAt(0, 2)));
+        () ->
+            assertEquals(
+                "Analyzing", find(tab, JTable.class).getValueAt(0, AnalysisTableModel.STATUS)));
     var finding =
         new Finding(
             "Reflection",
@@ -371,13 +376,13 @@ class InfiniteMonkeyTabTest {
     SwingUtilities.invokeAndWait(
         () -> {
           var table = find(tab, JTable.class);
-          table.getRowSorter().toggleSortOrder(1);
+          table.getRowSorter().toggleSortOrder(AnalysisTableModel.ENDPOINT);
           table.setRowSelectionInterval(0, 0);
           assertTrue(
               find(tab, FindingDetailPanel.class).detailText().contains("Backend unavailable"));
           table.setRowSelectionInterval(1, 1);
-          assertEquals("2", table.getValueAt(1, 3));
-          assertEquals(2, find(tab, JList.class).getModel().getSize());
+          assertEquals(2, table.getValueAt(1, AnalysisTableModel.FINDINGS));
+          assertEquals(2, find(tab, FindingsPanel.class).findingRowCount());
           assertTrue(
               find(tab, FindingDetailPanel.class).detailText().contains("<html>literal</html>"));
         });
@@ -400,173 +405,82 @@ class InfiniteMonkeyTabTest {
           model.add(first);
           model.add(second);
           model.update(first.failed("error"));
-          assertEquals("Failed", model.getValueAt(0, 2));
-          assertEquals("Queued", model.getValueAt(1, 2));
+          assertEquals("Failed", model.getValueAt(0, AnalysisTableModel.STATUS));
+          assertEquals("Queued", model.getValueAt(1, AnalysisTableModel.STATUS));
         });
   }
 
   @Test
-  void emptyWorkspaceShowsLabelledMockupsWithoutFakeJobs() throws Exception {
+  void emptyWorkspaceShowsNeutralEmptyStatesAndNoSampleData() throws Exception {
     AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
     SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
     var tab = ref.get();
     SwingUtilities.invokeAndWait(
         () -> {
           assertEquals(0, find(tab, JTable.class).getRowCount());
-          assertTrue(viewer(tab, "Request").getText().contains("MOCKUP PREVIEW"));
-          assertTrue(viewer(tab, "Request").getText().contains("php/login"));
-          assertTrue(viewer(tab, "Response").getText().contains("MOCKUP PREVIEW"));
-          assertTrue(viewer(tab, "Response").getText().contains("Unauthorized"));
-          assertTrue(viewer(tab, "Technology").getText().contains("authentication.faiss"));
-          assertTrue(find(tab, FindingDetailPanel.class).detailText().contains("MOCKUP PREVIEW"));
-          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("TRIGGER"));
-          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("MOCKUP PREVIEW"));
+          for (String title : List.of("Request", "Response")) {
+            String text = viewer(tab, title).getText();
+            assertTrue(text.contains("Select a transaction"), title);
+            assertFalse(text.contains("MOCKUP"), title);
+            assertFalse(text.contains("php/login"), title);
+          }
+          assertTrue(find(tab, TechnologyPanel.class).text().contains("Select a transaction"));
+          String analysis = find(tab, FindingDetailPanel.class).detailText();
+          assertTrue(analysis.contains("Select a transaction"));
+          assertEquals(0, find(tab, FindingsPanel.class).findingRowCount());
+          String active = find(activePanel(tab), JTextPane.class).getText();
+          assertTrue(active.contains("Select a transaction"));
+          assertTrue(active.contains("No request is sent until you start a run"));
+          assertFalse(active.contains("Confirmed"));
         });
     tab.close();
   }
 
   @Test
-  void mockActiveButtonsDriveAnimatedPreviewWithoutCallingTheRealFlow() throws Exception {
+  void emptyWorkspaceDisablesEveryJobActionAndForwardsNothing() throws Exception {
     AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
     SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
     var tab = ref.get();
     var actions = new java.util.ArrayList<JobAction>();
     var runs = new java.util.ArrayList<String>();
+    var chooserCalls = new java.util.ArrayList<AnalysisJob>();
     tab.setJobActionListener((id, action) -> actions.add(action));
     tab.setActiveRunListener((id, candidateId) -> runs.add(candidateId));
-    SwingUtilities.invokeAndWait(
-        () -> {
-          assertEquals(0, find(tab, JTable.class).getRowCount());
-          assertTrue(findButton(tab, "Create Active Plan").isEnabled());
-          assertFalse(findButton(tab, "Run Active Agent").isEnabled());
-          assertFalse(findButton(tab, "Confirm Execution").isEnabled());
-          findButton(tab, "Create Active Plan").doClick();
-          assertFalse(findButton(tab, "Create Active Plan").isEnabled());
-          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-        });
-    Thread.sleep(1250);
-    SwingUtilities.invokeAndWait(
-        () -> {
-          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-          assertTrue(findButton(tab, "Run Active Agent").isEnabled());
-          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("preview-7d2f"));
-          findButton(tab, "Run Active Agent").doClick();
-          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-          assertFalse(findButton(tab, "Confirm Execution").isEnabled());
-        });
-    Thread.sleep(1550);
-    SwingUtilities.invokeAndWait(
-        () -> {
-          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-          assertTrue(findButton(tab, "Confirm Execution").isEnabled());
-          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("Access token"));
-          findButton(tab, "Confirm Execution").doClick();
-          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-        });
-    Thread.sleep(1150);
-    SwingUtilities.invokeAndWait(
-        () -> {
-          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("Confirmed"));
-          assertTrue(actions.isEmpty());
-          assertTrue(runs.isEmpty());
-          assertEquals(0, find(tab, JTable.class).getRowCount());
-        });
-    tab.close();
-  }
-
-  @Test
-  void mockBypassAndCancelButtonsStayInsideThePreview() throws Exception {
-    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
-    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
-    var tab = ref.get();
-    var actions = new java.util.ArrayList<JobAction>();
-    tab.setJobActionListener((id, action) -> actions.add(action));
-    SwingUtilities.invokeAndWait(() -> findButton(tab, "Create Active Plan").doClick());
-    Thread.sleep(1250);
-    SwingUtilities.invokeAndWait(
-        () -> {
-          assertTrue(findButton(tab, "Try Bypass Payloads").isEnabled());
-          findButton(tab, "Try Bypass Payloads").doClick();
-          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-        });
-    Thread.sleep(1000);
-    SwingUtilities.invokeAndWait(
-        () -> {
-          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("v3"));
-          assertTrue(findButton(tab, "Run Active Agent").isEnabled());
-          findButton(tab, "Run Active Agent").doClick();
-          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-          findButton(tab, "Cancel Active").doClick();
-          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-          assertTrue(find(activePanel(tab), JTextPane.class).getText().contains("CANCELLED"));
-          assertTrue(actions.isEmpty());
-          assertEquals(0, find(tab, JTable.class).getRowCount());
-        });
-    tab.close();
-  }
-
-  @Test
-  void mockBypassAfterACompletedRunKeepsConfirmAndExportAvailable() throws Exception {
-    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
-    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
-    var tab = ref.get();
-    SwingUtilities.invokeAndWait(() -> findButton(tab, "Create Active Plan").doClick());
-    Thread.sleep(1250);
-    SwingUtilities.invokeAndWait(() -> findButton(tab, "Run Active Agent").doClick());
-    Thread.sleep(1550);
-    SwingUtilities.invokeAndWait(
-        () -> {
-          assertTrue(findButton(tab, "Confirm Execution").isEnabled());
-          assertTrue(findButton(tab, "Export Report").isEnabled());
-          findButton(tab, "Try Bypass Payloads").doClick();
-          assertTrue(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-        });
-    Thread.sleep(1000);
-    SwingUtilities.invokeAndWait(
-        () -> {
-          assertFalse(find(activePanel(tab), ActivitySpinner.class).isSpinning());
-          assertTrue(findButton(tab, "Confirm Execution").isEnabled());
-          assertTrue(findButton(tab, "Export Report").isEnabled());
-        });
-    tab.close();
-  }
-
-  @Test
-  void securityTestPlannerPreviewUsesTheRealChooserShapeWithoutExtraRetryButtons()
-      throws Exception {
-    AtomicReference<InfiniteMonkeyTab> ref = new AtomicReference<>();
-    SwingUtilities.invokeAndWait(() -> ref.set(new InfiniteMonkeyTab()));
-    var tab = ref.get();
-    var actions = new java.util.ArrayList<JobAction>();
-    var chosenJob = new AtomicReference<AnalysisJob>();
-    tab.setJobActionListener((id, action) -> actions.add(action));
     tab.setSecurityTestChooser(
         job -> {
-          chosenJob.set(job);
+          chooserCalls.add(job);
           return JobAction.RUN_XSS;
         });
-    SecurityTestDialog.consumeChoice();
     SwingUtilities.invokeAndWait(
         () -> {
+          for (String title :
+              List.of(
+                  "Run Security Test...",
+                  "Cancel",
+                  "Clear",
+                  "Clear History",
+                  "Create Active Plan",
+                  "Run Active Agent",
+                  "Try Bypass Payloads",
+                  "Confirm Execution",
+                  "Cancel Active",
+                  "Copy Markdown",
+                  "Export Markdown",
+                  "Export PDF")) {
+            JButton button = findButton(tab, title);
+            assertNotNull(button, title);
+            assertFalse(button.isEnabled(), title);
+            button.doClick();
+          }
+          assertTrue(findButton(tab, "Settings").isEnabled());
           assertNull(findButton(tab, "Retry Horizontal IDOR"));
           assertFalse(findButton(tab, "Retry Triage").isVisible());
           assertFalse(findButton(tab, "Retry XSS").isVisible());
           assertFalse(findButton(tab, "Retry Authentication Logic").isVisible());
-          JButton choose = findButton(tab, "Run Security Test...");
-          assertTrue(choose.isVisible());
-          assertTrue(choose.isEnabled());
-          choose.doClick();
-          assertNotNull(chosenJob.get());
-          assertSame(AnalysisStatus.WAITING_CONFIRMATION, chosenJob.get().status());
-          assertTrue(find(tab, BugBoundaryPanel.class).summaryText().contains("Mockup selection"));
           assertTrue(actions.isEmpty());
-
-          var chooser =
-              SecurityTestDialog.createOptionPane(MockReportFactory.plannerSelectionJob());
-          var panel = (JPanel) chooser.getMessage();
-          assertNotNull(findRadio(panel, "Authentication Logic Review"));
+          assertTrue(runs.isEmpty());
+          assertTrue(chooserCalls.isEmpty());
+          assertEquals(0, find(tab, JTable.class).getRowCount());
         });
     tab.close();
   }
@@ -664,15 +578,15 @@ class InfiniteMonkeyTabTest {
     SwingUtilities.invokeAndWait(
         () -> {
           find(tab, JTable.class).setRowSelectionInterval(0, 0);
-          String text = viewer(tab, "Technology").getText();
+          String text = find(tab, TechnologyPanel.class).text();
           assertTrue(text.contains("nginx"));
           assertTrue(text.contains("1.24.0"));
           assertTrue(text.contains("Version evidence: nginx.server"));
           assertTrue(text.contains("HTTP request/response metadata"));
           assertTrue(text.contains("- Captured response time: 231 ms"));
           findButton(tab, "Clear").doClick();
-          assertTrue(viewer(tab, "Technology").getText().contains("MOCKUP PREVIEW"));
-          assertTrue(viewer(tab, "Technology").getText().contains("authentication.faiss"));
+          assertTrue(find(tab, TechnologyPanel.class).text().contains("Select a transaction"));
+          assertFalse(find(tab, TechnologyPanel.class).text().contains("nginx"));
         });
     tab.close();
   }
@@ -720,7 +634,7 @@ class InfiniteMonkeyTabTest {
           var tabs = find(tab, JTabbedPane.class);
           assertTrue(tabs.indexOfTab("Security Test Planner") >= 0);
           assertEquals(-1, tabs.indexOfTab("Bug Boundary"));
-          String text = viewer(tab, "Technology").getText();
+          String text = find(tab, TechnologyPanel.class).text();
           assertTrue(text.contains("HTTP request/response metadata"));
           assertTrue(text.contains("The LLM could not identify the web technologies"));
           assertTrue(text.contains("- Request method: POST"));
@@ -1296,9 +1210,10 @@ class InfiniteMonkeyTabTest {
           assertEquals(List.of(first.id()), deletedIds);
           assertEquals(1, table.getRowCount());
           assertEquals(-1, table.getSelectedRow());
-          assertTrue(viewer(tab, "Request").getText().contains("MOCKUP PREVIEW"));
-          assertTrue(viewer(tab, "Response").getText().contains("MOCKUP PREVIEW"));
-          assertTrue(find(tab, FindingDetailPanel.class).detailText().contains("MOCKUP PREVIEW"));
+          assertTrue(viewer(tab, "Request").getText().contains("Select a transaction"));
+          assertTrue(viewer(tab, "Response").getText().contains("Select a transaction"));
+          assertTrue(
+              find(tab, FindingDetailPanel.class).detailText().contains("Select a transaction"));
           findButton(tab, "Clear History").doClick();
           assertEquals(1, table.getRowCount());
           confirm.set(true);
@@ -1306,8 +1221,8 @@ class InfiniteMonkeyTabTest {
           assertEquals(0, table.getRowCount());
           assertEquals(List.of(first.id(), second.id()), deletedIds);
           assertFalse(findButton(tab, "Clear History").isEnabled());
-          assertTrue(viewer(tab, "Request").getText().contains("MOCKUP PREVIEW"));
-          assertTrue(viewer(tab, "Response").getText().contains("MOCKUP PREVIEW"));
+          assertTrue(viewer(tab, "Request").getText().contains("Select a transaction"));
+          assertTrue(viewer(tab, "Response").getText().contains("Select a transaction"));
         });
     tab.updateJob(first.completed(new AnalysisResponse("success", List.of())));
     SwingUtilities.invokeAndWait(() -> assertEquals(0, find(tab, JTable.class).getRowCount()));
@@ -1328,7 +1243,7 @@ class InfiniteMonkeyTabTest {
         () -> {
           var table = find(tab, JTable.class);
           table.setSize(800, 100);
-          table.getRowSorter().toggleSortOrder(1);
+          table.getRowSorter().toggleSortOrder(AnalysisTableModel.ENDPOINT);
           table.setRowSelectionInterval(1, 1);
           var target = table.getCellRect(0, 0, true);
           table.dispatchEvent(
@@ -1343,12 +1258,15 @@ class InfiniteMonkeyTabTest {
                   false,
                   MouseEvent.BUTTON3));
           assertEquals(0, table.getSelectedRow());
-          var item = (JMenuItem) table.getComponentPopupMenu().getComponent(0);
-          assertEquals("Delete selected", item.getText());
+          JMenuItem item = null;
+          for (Component entry : table.getComponentPopupMenu().getComponents())
+            if (entry instanceof JMenuItem candidate
+                && "Delete selected".equals(candidate.getText())) item = candidate;
+          assertNotNull(item);
           item.doClick();
           assertEquals(1, table.getRowCount());
-          assertEquals("/z", table.getValueAt(0, 1));
-          assertTrue(viewer(tab, "Request").getText().contains("MOCKUP PREVIEW"));
+          assertEquals("/z", table.getValueAt(0, AnalysisTableModel.ENDPOINT));
+          assertTrue(viewer(tab, "Request").getText().contains("Select a transaction"));
         });
     tab.updateJob(second.completed(new AnalysisResponse("success", List.of())));
     SwingUtilities.invokeAndWait(() -> assertEquals(1, find(tab, JTable.class).getRowCount()));
@@ -1357,8 +1275,7 @@ class InfiniteMonkeyTabTest {
 
   private static JTextPane viewer(InfiniteMonkeyTab tab, String title) {
     var tabs = find(tab, JTabbedPane.class);
-    var pane = (JScrollPane) tabs.getComponentAt(tabs.indexOfTab(title));
-    return (JTextPane) pane.getViewport().getView();
+    return find((Container) tabs.getComponentAt(tabs.indexOfTab(title)), JTextPane.class);
   }
 
   private static Container activePanel(InfiniteMonkeyTab tab) {
@@ -1696,7 +1613,7 @@ class InfiniteMonkeyTabTest {
     var job = AnalysisJob.queued("GET", tx.request().url()).withTransaction(tx).waiting(triage);
     assertTrue(SecurityTestDialog.isJwtOauthRunnable(job));
     JPanel panel = SecurityTestDialog.createPanel(job);
-    JRadioButton radio = findRadio(panel, "JWT & OAuth Review");
+    JCheckBox radio = findOption(panel, "JWT & OAuth Review");
     assertNotNull(radio);
     assertTrue(radio.isEnabled());
     assertTrue(radio.isSelected());
@@ -1778,7 +1695,7 @@ class InfiniteMonkeyTabTest {
     var job = AnalysisJob.queued("POST", tx.request().url()).withTransaction(tx).waiting(triage);
     assertTrue(SecurityTestDialog.isContextAccessRunnable(job));
     JPanel panel = SecurityTestDialog.createPanel(job);
-    JRadioButton radio = findRadio(panel, "Context-Dependent Access Control");
+    JCheckBox radio = findOption(panel, "Context-Dependent Access Control");
     assertNotNull(radio);
     assertTrue(radio.isEnabled());
     assertTrue(radio.isSelected());
@@ -1833,11 +1750,11 @@ class InfiniteMonkeyTabTest {
     assertTrue(pdf.contains("Context-Dependent Access Control"));
   }
 
-  private static JRadioButton findRadio(Container parent, String prefix) {
+  private static JCheckBox findOption(Container parent, String prefix) {
     for (Component child : parent.getComponents()) {
-      if (child instanceof JRadioButton radio && radio.getText().startsWith(prefix)) return radio;
+      if (child instanceof JCheckBox radio && radio.getText().startsWith(prefix)) return radio;
       if (child instanceof Container container) {
-        JRadioButton result = findRadio(container, prefix);
+        JCheckBox result = findOption(container, prefix);
         if (result != null) return result;
       }
     }

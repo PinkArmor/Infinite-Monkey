@@ -1,5 +1,7 @@
 package service;
 
+import burp.api.montoya.core.Annotations;
+import burp.api.montoya.core.HighlightColor;
 import burp.api.montoya.http.handler.TimingData;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.http.message.requests.HttpRequest;
@@ -21,6 +23,10 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import model.AnalysisJob;
 import model.AnalysisStatus;
+import model.InputSurface;
+import model.PreliminarySelection;
+import model.PreliminaryStartRequest;
+import model.PreliminaryState;
 import model.SequenceAnalysisRequest;
 import model.SequenceItem;
 import ui.InfiniteMonkeyTab;
@@ -39,6 +45,9 @@ public final class AnalysisSubmissionService implements AutoCloseable {
   private final Map<String, FutureTask<Void>> tasks = new ConcurrentHashMap<>();
   private final Map<String, FutureTask<Void>> ragTasks = new ConcurrentHashMap<>();
   private final Map<String, AnalysisJob> states = new ConcurrentHashMap<>();
+  // The Burp item each job was sent from, kept so a confirmed job can be highlighted in Burp.
+  private final Map<String, HttpRequestResponse> sources = new ConcurrentHashMap<>();
+  private final java.util.Set<String> highlighted = ConcurrentHashMap.newKeySet();
 
   public AnalysisSubmissionService(
       HttpTransactionExtractor extractor,
@@ -62,6 +71,8 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     tab.setJobDeletionListener(this::cancelJobs);
     tab.setJobActionListener(this::handleAction);
     tab.setActiveRunListener(this::runActiveAgent);
+    tab.setJobDuplicator(this::duplicate);
+    tab.setPreliminaryListener(this::runPreliminary);
     worker =
         new ThreadPoolExecutor(
             1,
@@ -101,6 +112,7 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         AnalysisJob.queued(
             request == null ? "?" : request.method(), request == null ? "?" : request.url());
     states.put(job.id(), job);
+    sources.put(job.id(), pair);
     tab.addJob(job);
     if (!enqueue(job.id(), () -> triage(job.id(), pair))) {
       publish(job.triageFailed("Queue full or extension unloaded; send again later."));
@@ -206,6 +218,24 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     }
   }
 
+  /**
+   * Adds a second row for the same captured exchange, so another test can run next to the first.
+   * Only a job that is still waiting for a test choice can be copied.
+   */
+  private String duplicate(String id) {
+    AnalysisJob job = states.get(id);
+    if (job == null
+        || job.transaction() == null
+        || job.status() != AnalysisStatus.WAITING_CONFIRMATION
+            && job.status() != AnalysisStatus.TRIAGE_FAILED) return null;
+    AnalysisJob copy = job.duplicate();
+    states.put(copy.id(), copy);
+    HttpRequestResponse source = sources.get(id);
+    if (source != null) sources.put(copy.id(), source);
+    tab.addJob(copy);
+    return copy.id();
+  }
+
   private boolean enqueue(String id, Runnable operation) {
     FutureTask<Void> task =
         new FutureTask<>(
@@ -251,7 +281,7 @@ public final class AnalysisSubmissionService implements AutoCloseable {
       }
       publish(job.triageRunning());
       var result = client.triage(job.transaction(), id);
-      publish(job.waiting(result));
+      publish(job.waiting(result).withPreliminary(mapInputs(job, id)));
       logging.logToOutput(
           "[Infinite Monkey] Triage completed; job_id="
               + id
@@ -272,6 +302,137 @@ public final class AnalysisSubmissionService implements AutoCloseable {
       publish(job.triageFailed("Triage failed: " + e.getClass().getSimpleName()));
       report("Triage failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
     }
+  }
+
+  /**
+   * Asks the backend which inputs of the request can be tested. Nothing is sent to the target, and
+   * a failure here only leaves the Preliminary Test tab without inputs; triage still stands.
+   */
+  private PreliminaryState mapInputs(AnalysisJob job, String id) throws InterruptedException {
+    try {
+      InputSurface surface = client.inputSurface(job.transaction(), id);
+      return surface == null ? null : new PreliminaryState(surface, null, null);
+    } catch (BackendAnalysisException e) {
+      report("Input mapping failed; job_id=" + id + " error_code=" + e.code());
+      return new PreliminaryState(null, null, e.userMessage());
+    } catch (IOException | RuntimeException e) {
+      report("Input mapping failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
+      return new PreliminaryState(
+          null, null, "The backend could not map the inputs of this request.");
+    }
+  }
+
+  /** Starts the preliminary test the user configured and confirmed on the tab. */
+  private void runPreliminary(String id, PreliminarySelection selection) {
+    AnalysisJob job = states.get(id);
+    if (job == null
+        || selection == null
+        || job.transaction() == null
+        || job.transaction().request() == null
+        || job.status() != AnalysisStatus.WAITING_CONFIRMATION
+            && job.status() != AnalysisStatus.TRIAGE_FAILED) return;
+    PreliminaryState before =
+        job.preliminary() == null ? new PreliminaryState(null, null, null) : job.preliminary();
+    publish(job.preliminaryRunning(before.withRun(null)));
+    if (!enqueue(id, () -> preliminaryRun(id, selection))) {
+      AnalysisJob current = states.get(id);
+      if (current != null)
+        publish(
+            current.preliminaryFinished(
+                before.withError("Queue full or extension unloaded; retry later.")));
+    }
+  }
+
+  private void preliminaryRun(String id, PreliminarySelection selection) {
+    AnalysisJob job = states.get(id);
+    if (job == null) return;
+    PreliminaryState state = job.preliminary();
+    String runId = null;
+    try {
+      var run =
+          client.startPreliminaryRun(
+              new PreliminaryStartRequest(
+                  job.transaction(),
+                  selection.inputIds(),
+                  selection.profiles(),
+                  selection.customPayloads(),
+                  selection.customMode(),
+                  selection.requestBudget(),
+                  true),
+              id);
+      runId = run.runId();
+      state = state.withRun(run);
+      publish(job.preliminaryRunning(state));
+      while (!run.terminal()) {
+        Thread.sleep(400);
+        job = states.get(id);
+        if (job == null) {
+          cancelPreliminaryRunId(runId);
+          return;
+        }
+        run = client.getPreliminaryRun(runId);
+        state = state.withRun(run);
+        publish(run.terminal() ? job.preliminaryFinished(state) : job.preliminaryRunning(state));
+      }
+      job = states.get(id);
+      if (job != null && job.status() == AnalysisStatus.PRELIMINARY_RUNNING)
+        publish(job.preliminaryFinished(state));
+      logging.logToOutput(
+          "[Infinite Monkey] Preliminary test finished; job_id="
+              + id
+              + " state="
+              + run.state()
+              + " requests="
+              + run.requestBudgetUsed()
+              + "/"
+              + run.requestBudgetTotal());
+    } catch (InterruptedException e) {
+      if (runId != null) cancelPreliminaryRunId(runId);
+      finishPreliminary(id, state, "Preliminary test interrupted.");
+      Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      finishPreliminary(id, state, e.userMessage());
+      report("Preliminary test failed; job_id=" + id + " error_code=" + e.code());
+    } catch (IOException e) {
+      finishPreliminary(
+          id, state, "Backend unavailable, timed out, or returned an invalid preliminary run.");
+      report(
+          "Preliminary test failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
+    } catch (RuntimeException e) {
+      finishPreliminary(id, state, "Preliminary test failed: " + e.getClass().getSimpleName());
+      report(
+          "Preliminary test failed; job_id=" + id + " error_type=" + e.getClass().getSimpleName());
+    }
+  }
+
+  private void finishPreliminary(String id, PreliminaryState state, String error) {
+    AnalysisJob job = states.get(id);
+    if (job == null) return;
+    PreliminaryState base = state == null ? new PreliminaryState(null, null, null) : state;
+    publish(job.preliminaryFinished(base.withError(error)));
+  }
+
+  private void cancelPreliminary(AnalysisJob job) {
+    var state = job.preliminary();
+    if (state == null || state.run() == null || state.run().terminal()) return;
+    cancelPreliminaryRunId(state.run().runId());
+  }
+
+  private void cancelPreliminaryRunId(String runId) {
+    Thread thread =
+        new Thread(
+            () -> {
+              try {
+                client.cancelPreliminaryRun(runId);
+              } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+              } catch (IOException | RuntimeException ignored) {
+                // Best-effort cancellation; the run stops at its budget anyway.
+              }
+            },
+            "infinite-monkey-preliminary-cancel");
+    thread.setDaemon(true);
+    thread.start();
   }
 
   private Optional<TimingData> replayTimingData(HttpRequestResponse pair) {
@@ -386,6 +547,21 @@ public final class AnalysisSubmissionService implements AutoCloseable {
           || job.status() != AnalysisStatus.AUTHENTICATION_ACTIVE_COMPLETED) return;
       if (!enqueueRag(job.id(), () -> confirmAuthenticationActive(job.id())))
         publish(job.authenticationActiveFailed("Queue full or extension unloaded; retry later."));
+      return;
+    }
+    if (action == JobAction.CANCEL_PRELIMINARY) {
+      if (job.status() == AnalysisStatus.PRELIMINARY_RUNNING) cancelPreliminary(job);
+      return;
+    }
+    if (action == JobAction.PROBE_SQL_INJECTION || action == JobAction.PROBE_NOSQL_INJECTION) {
+      if (job.transaction() == null
+          || job.transaction().request() == null
+          || job.status() != AnalysisStatus.WAITING_CONFIRMATION) return;
+      String family =
+          action == JobAction.PROBE_SQL_INJECTION ? "sql_injection" : "nosql_injection";
+      publish(job.analyzing());
+      if (!enqueue(id, () -> probeFamily(id, family)))
+        publish(job.failed("Queue full or extension unloaded; retry later."));
       return;
     }
     if (action == JobAction.RETRY_TRIAGE) {
@@ -1711,6 +1887,64 @@ public final class AnalysisSubmissionService implements AutoCloseable {
     }
   }
 
+  /**
+   * Specialised active probes of one family. They go to the inputs the preliminary test covered,
+   * or to the inputs the backend suggests when no preliminary test ran.
+   */
+  private void probeFamily(String id, String family) {
+    AnalysisJob job = states.get(id);
+    if (job == null) return;
+    try {
+      var result = client.probeFamily(job.transaction(), id, family, probedInputs(job));
+      publish(job.completed(result));
+      logging.logToOutput(
+          "[Infinite Monkey] Family probe completed; job_id="
+              + id
+              + " family="
+              + family
+              + " findings="
+              + result.findings().size());
+    } catch (InterruptedException e) {
+      publish(job.failed("Family probe interrupted."));
+      Thread.currentThread().interrupt();
+    } catch (BackendAnalysisException e) {
+      publish(job.failed(e.userMessage()));
+      report("Family probe failed; job_id=" + id + " family=" + family + " error_code=" + e.code());
+    } catch (IOException e) {
+      publish(job.failed("Backend unavailable, timed out, or returned an invalid response."));
+      report(
+          "Family probe failed; job_id="
+              + id
+              + " family="
+              + family
+              + " error_type="
+              + e.getClass().getSimpleName());
+    } catch (RuntimeException e) {
+      publish(job.failed("Family probe failed: " + e.getClass().getSimpleName()));
+      report(
+          "Family probe failed; job_id="
+              + id
+              + " family="
+              + family
+              + " error_type="
+              + e.getClass().getSimpleName());
+    }
+  }
+
+  /** Inputs the preliminary run sent variants to, in first-seen order; null when none. */
+  private static List<String> probedInputs(AnalysisJob job) {
+    var state = job.preliminary();
+    if (state == null || state.run() == null || state.run().exchanges() == null) return null;
+    var known = new java.util.HashSet<String>();
+    if (state.surface() != null && state.surface().inputs() != null)
+      for (var input : state.surface().inputs()) if (input.testable()) known.add(input.inputId());
+    var ids = new java.util.LinkedHashSet<String>();
+    for (var exchange : state.run().exchanges())
+      if (exchange.inputId() != null && known.contains(exchange.inputId()))
+        ids.add(exchange.inputId());
+    return ids.isEmpty() ? null : List.copyOf(ids);
+  }
+
   private String familyFor(JobAction action) {
     return switch (action) {
       case RUN_SQL_INJECTION -> "sql_injection";
@@ -1749,13 +1983,36 @@ public final class AnalysisSubmissionService implements AutoCloseable {
   }
 
   private void publish(AnalysisJob job) {
-    if (states.computeIfPresent(job.id(), (id, previous) -> job) != null) tab.updateJob(job);
+    if (states.computeIfPresent(job.id(), (id, previous) -> job) == null) return;
+    tab.updateJob(job);
+    if (InfiniteMonkeyTab.isConfirmed(job)) highlightSource(job.id());
+  }
+
+  /**
+   * Marks the Burp item a confirmed job came from: red highlight, and a note when the item has
+   * none. Done once per job; a failure here never affects the job.
+   */
+  private void highlightSource(String id) {
+    HttpRequestResponse source = sources.get(id);
+    if (source == null || !highlighted.add(id)) return;
+    try {
+      Annotations annotations = source.annotations();
+      if (annotations == null) return;
+      annotations.setHighlightColor(HighlightColor.RED);
+      if (!annotations.hasNotes()) annotations.setNotes("Infinite Monkey: confirmed");
+    } catch (RuntimeException e) {
+      logging.logToError(
+          "[Infinite Monkey] Could not highlight the confirmed request in Burp: "
+              + e.getClass().getSimpleName());
+    }
   }
 
   private void cancelJobs(List<String> ids) {
     for (String id : ids) {
       AnalysisJob job = states.get(id);
       states.remove(id);
+      sources.remove(id);
+      highlighted.remove(id);
       FutureTask<Void> task = tasks.remove(id);
       if (task != null) {
         task.cancel(true);
@@ -1766,7 +2023,10 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         ragTask.cancel(true);
         ragReviewWorker.remove(ragTask);
       }
-      if (job != null) cancelActiveRun(job);
+      if (job != null) {
+        cancelActiveRun(job);
+        cancelPreliminary(job);
+      }
     }
   }
 

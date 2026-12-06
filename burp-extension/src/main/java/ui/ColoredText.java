@@ -2,57 +2,92 @@ package ui;
 
 import java.awt.Color;
 import java.awt.Font;
+import javax.swing.text.AttributeSet;
 import javax.swing.text.BadLocationException;
+import javax.swing.text.DefaultStyledDocument;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
-import javax.swing.text.StyledDocument;
 
 /** Colors result and evidence lines without interpreting the text as HTML. */
 final class ColoredText {
   private ColoredText() {}
 
+  /** What a pane shows; equal keys mean the pane does not need to be rendered again. */
+  private record Content(String text, boolean http, boolean response) {}
+
   static void show(ThemedTextPane pane, String text) {
-    pane.show(palette -> paint(pane, text, false, false, palette));
+    String body = text == null ? "" : text;
+    pane.showIfChanged(
+        new Content(body, false, false), palette -> paint(pane, body, false, false, palette));
   }
 
   static void showHttp(ThemedTextPane pane, String text, boolean response) {
-    pane.show(palette -> paint(pane, text, true, response, palette));
+    String body = text == null ? "" : text;
+    pane.showIfChanged(
+        new Content(body, true, response), palette -> paint(pane, body, true, response, palette));
   }
 
+  /**
+   * Builds the styled text in a document that is not attached to the pane and installs it in one
+   * step, so the pane lays the text out once instead of once per line. Consecutive lines with the
+   * same style are inserted together.
+   */
   private static void paint(
       ThemedTextPane pane, String text, boolean http, boolean response, UiPalette palette) {
-    pane.setContentType("text/plain");
-    StyledDocument document = pane.getStyledDocument();
+    if (!"text/plain".equals(pane.getContentType())) pane.setContentType("text/plain");
+    var document = new DefaultStyledDocument();
     Font font = pane.editorFont();
+    var run = new StringBuilder();
+    AttributeSet runStyle = null;
     try {
-      document.remove(0, document.getLength());
       String body = text == null ? "" : text;
-      if (body.isEmpty()) return;
-      String[] lines = body.split("\n", -1);
-      boolean headers = http;
-      for (int index = 0; index < lines.length; index++) {
-        String line = lines[index];
-        if (http && headers && line.isBlank() && index > 0) {
-          headers = false;
-          document.insertString(document.getLength(), "\n", style(line, palette, font));
-          continue;
+      if (!body.isEmpty()) {
+        String[] lines = body.split("\n", -1);
+        boolean headers = http;
+        for (int index = 0; index < lines.length; index++) {
+          String line = lines[index];
+          String piece = line + "\n";
+          AttributeSet style;
+          if (http && headers && line.isBlank() && index > 0) {
+            headers = false;
+            piece = "\n";
+            style = style(line, palette, font);
+          } else if (http && index == 0) {
+            style = httpStatus(line, response, palette, font);
+          } else if (http && headers && line.contains(":")) {
+            int split = line.indexOf(':');
+            runStyle =
+                append(
+                    document, run, runStyle, line.substring(0, split), headerName(palette, font));
+            piece = line.substring(split) + "\n";
+            style = style(line, palette, font);
+          } else {
+            style = style(line, palette, font);
+          }
+          runStyle = append(document, run, runStyle, piece, style);
         }
-        if (http && index == 0) {
-          document.insertString(
-              document.getLength(), line + "\n", httpStatus(line, response, palette, font));
-        } else if (http && headers && line.contains(":")) {
-          int split = line.indexOf(':');
-          document.insertString(
-              document.getLength(), line.substring(0, split), headerName(palette, font));
-          document.insertString(
-              document.getLength(), line.substring(split) + "\n", style(line, palette, font));
-        } else {
-          document.insertString(document.getLength(), line + "\n", style(line, palette, font));
-        }
+        if (run.length() > 0) document.insertString(document.getLength(), run.toString(), runStyle);
       }
+      pane.setStyledDocument(document);
     } catch (BadLocationException ignored) {
       pane.setText(text == null ? "" : text);
     }
+  }
+
+  /** Adds text to the pending run, flushing the run first when the style changes. */
+  private static AttributeSet append(
+      DefaultStyledDocument document,
+      StringBuilder run,
+      AttributeSet runStyle,
+      String text,
+      AttributeSet style)
+      throws BadLocationException {
+    if (runStyle != null && !runStyle.isEqual(style)) {
+      document.insertString(document.getLength(), run.toString(), runStyle);
+      run.setLength(0);
+    }
+    run.append(text);
+    return style;
   }
 
   private static SimpleAttributeSet headerName(UiPalette palette, Font font) {

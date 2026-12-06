@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import burp.api.montoya.core.Annotations;
+import burp.api.montoya.core.HighlightColor;
 import burp.api.montoya.http.message.HttpRequestResponse;
 import burp.api.montoya.http.message.requests.HttpRequest;
 import burp.api.montoya.http.message.responses.HttpResponse;
@@ -21,6 +23,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
+import java.util.function.UnaryOperator;
 import javax.swing.JButton;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
@@ -943,6 +946,327 @@ class AnalysisSubmissionServiceTest {
       verify(client, never()).analyze(any(), anyString());
       verify(tab, timeout(3000))
           .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private static AtomicReference<UnaryOperator<String>> captureDuplicator(InfiniteMonkeyTab tab) {
+    var duplicator = new AtomicReference<UnaryOperator<String>>();
+    doAnswer(
+            call -> {
+              duplicator.set(call.getArgument(0));
+              return null;
+            })
+        .when(tab)
+        .setJobDuplicator(any());
+    return duplicator;
+  }
+
+  @Test
+  void copyOfAWaitingJobIsANewRowThatRunsItsOwnTest() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    var triage =
+        new TriageResponse(
+            "success",
+            List.of(),
+            List.of(
+                new FamilyCapability("authentication", "mfa", "supported_now"),
+                new FamilyCapability("authentication", "password_reset", "supported_now")),
+            new BugBoundaryResult(
+                List.of(),
+                List.of(),
+                new BugBoundaryResult.Actions(
+                    new TriageActionState("disabled", "none", "", false, List.of()),
+                    new TriageActionState("enabled", "manual", "", true, List.of())),
+                null),
+            new TriageResponse.BackendCapabilities("rule", true, true, true));
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triage);
+    when(client.analyzeFamily(eq(transaction), anyString(), anyString()))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    var actions = captureActions(tab);
+    var duplicator = captureDuplicator(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+
+      String copyId = duplicator.get().apply(id);
+      assertNotNull(copyId);
+      assertNotEquals(id, copyId);
+      verify(tab, times(2)).addJob(added.capture());
+      AnalysisJob copy = added.getValue();
+      assertEquals(copyId, copy.id());
+      assertEquals(AnalysisStatus.WAITING_CONFIRMATION, copy.status());
+      assertSame(transaction, copy.transaction());
+      assertSame(triage, copy.triage());
+      // Triage ran once: the copy reuses it instead of asking the backend again.
+      verify(client, times(1)).triage(any(), anyString());
+
+      actions.get().accept(id, JobAction.RUN_MFA);
+      actions.get().accept(copyId, JobAction.RUN_PASSWORD_RESET);
+      verify(client, timeout(3000)).analyzeFamily(eq(transaction), eq(id), eq("mfa"));
+      verify(client, timeout(3000))
+          .analyzeFamily(eq(transaction), eq(copyId), eq("password_reset"));
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(job -> job.id().equals(copyId) && job.status() == AnalysisStatus.COMPLETED));
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(job -> job.id().equals(id) && job.status() == AnalysisStatus.COMPLETED));
+      assertNull(duplicator.get().apply(id), "a job that already ran a test cannot be copied");
+      assertNull(duplicator.get().apply("no-such-job"));
+    }
+  }
+
+  @Test
+  void confirmedJobHighlightsItsBurpItemOnceAndKeepsAnExistingNote() throws Exception {
+    for (boolean hasNotes : List.of(false, true)) {
+      var extractor = mock(HttpTransactionExtractor.class);
+      var client = mock(AiHttpClient.class);
+      var tab = mock(InfiniteMonkeyTab.class);
+      var logging = mock(Logging.class);
+      var pair = pair(true);
+      var annotations = mock(Annotations.class);
+      when(pair.annotations()).thenReturn(annotations);
+      when(annotations.hasNotes()).thenReturn(hasNotes);
+      var transaction = transaction(true);
+      var candidate = activeCandidate();
+      var observed = browserVerification("completed");
+      var confirmed =
+          new BrowserVerificationResponse(
+              observed.status(),
+              observed.verificationId(),
+              observed.sourceActiveRunId(),
+              observed.sourcePlanId(),
+              observed.candidateId(),
+              observed.state(),
+              observed.mode(),
+              observed.targetParameter(),
+              observed.payloadAttempts(),
+              observed.baselineSignals(),
+              observed.attackSignals(),
+              "confirmed_xss",
+              observed.confidence(),
+              observed.evidence(),
+              observed.limitations(),
+              observed.error(),
+              observed.createdAt(),
+              observed.updatedAt());
+      when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+      when(client.triage(eq(transaction), anyString())).thenReturn(triageResponse(true));
+      when(client.analyze(eq(transaction), anyString()))
+          .thenReturn(new AnalysisResponse("success", List.of()));
+      when(client.createXssActivePlan(eq(transaction), anyString()))
+          .thenReturn(activePlan(candidate));
+      when(client.startXssActiveRun(eq("plan-1"), eq("cand-1"), anyString()))
+          .thenReturn(eligibleActiveRun(candidate));
+      when(client.startXssBrowserVerification(eq("run-1"), eq("cand-1"), anyString()))
+          .thenReturn(confirmed);
+      var actions = captureActions(tab);
+      var activeRuns = captureActiveRuns(tab);
+      try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+        service.submit(List.of(pair));
+        var added = ArgumentCaptor.forClass(AnalysisJob.class);
+        verify(tab).addJob(added.capture());
+        String id = added.getValue().id();
+        verify(tab, timeout(3000))
+            .updateJob(argThat(job -> job.status() == AnalysisStatus.WAITING_CONFIRMATION));
+        actions.get().accept(id, JobAction.RUN_XSS);
+        verify(tab, timeout(3000))
+            .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
+        actions.get().accept(id, JobAction.CREATE_ACTIVE_PLAN);
+        verify(tab, timeout(3000))
+            .updateJob(argThat(job -> job.status() == AnalysisStatus.ACTIVE_READY));
+        activeRuns.get().accept(id, "cand-1");
+        verify(tab, timeout(3000))
+            .updateJob(argThat(job -> job.status() == AnalysisStatus.ACTIVE_COMPLETED));
+        // Nothing is confirmed yet, so the Burp item is still untouched.
+        verify(annotations, never()).setHighlightColor(any());
+        actions.get().accept(id, JobAction.VERIFY_IN_BROWSER);
+        verify(tab, timeout(3000))
+            .updateJob(
+                argThat(
+                    job ->
+                        job.status() == AnalysisStatus.BROWSER_VERIFY_COMPLETED
+                            && InfiniteMonkeyTab.isConfirmed(job)));
+        verify(annotations, timeout(3000).times(1)).setHighlightColor(HighlightColor.RED);
+        if (hasNotes) verify(annotations, after(200).never()).setNotes(anyString());
+        else verify(annotations, timeout(3000).times(1)).setNotes("Infinite Monkey: confirmed");
+      }
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private static AtomicReference<BiConsumer<String, PreliminarySelection>> capturePreliminary(
+      InfiniteMonkeyTab tab) {
+    var listener = new AtomicReference<BiConsumer<String, PreliminarySelection>>();
+    doAnswer(
+            call -> {
+              listener.set(call.getArgument(0));
+              return null;
+            })
+        .when(tab)
+        .setPreliminaryListener(any());
+    return listener;
+  }
+
+  private static InputSurface surface() {
+    return new InputSurface(
+        "success",
+        List.of(
+            new PreliminaryInput("query:q:1", "query", "q", "monkey", "string", 1, true, true, null),
+            new PreliminaryInput(
+                "cookie:sid:1", "cookie", "sid", "abc", "string", 1, true, false, null)),
+        List.of(new ProbeProfile("reflection", "Unique marker", "", 1, true)),
+        12,
+        3,
+        40,
+        List.of());
+  }
+
+  private static PreliminaryRun preliminaryRun(String state) {
+    var exchanges =
+        List.of(
+            new ProbeExchange(
+                1, null, "baseline", "baseline", "", "monkey", "GET /search?q=monkey", 200, 13, 2,
+                "Baseline"),
+            new ProbeExchange(
+                2, "query:q:1", "reflection", "marker", "im1", "monkeyim1",
+                "GET /search?q=monkeyim1", 200, 16, 2, "Marker reflected"));
+    return new PreliminaryRun(
+        "success",
+        "prelim-1",
+        state,
+        12,
+        state.equals("RUNNING") ? 1 : 2,
+        null,
+        state.equals("RUNNING") ? exchanges.subList(0, 1) : exchanges,
+        List.of(),
+        List.of(),
+        List.of(),
+        null);
+  }
+
+  @Test
+  void preliminaryRunStartsOnlyOnRequestAndReturnsTheJobToTheChooser() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triageResponse(false));
+    when(client.inputSurface(eq(transaction), anyString())).thenReturn(surface());
+    when(client.startPreliminaryRun(any(), anyString())).thenReturn(preliminaryRun("RUNNING"));
+    when(client.getPreliminaryRun("prelim-1")).thenReturn(preliminaryRun("COMPLETED"));
+    when(client.probeFamily(eq(transaction), anyString(), eq("sql_injection"), any()))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    var actions = captureActions(tab);
+    var preliminary = capturePreliminary(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      // Triage maps the inputs and stops there: no run is started for the user.
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.WAITING_CONFIRMATION
+                          && job.preliminary() != null
+                          && job.preliminary().surface().inputs().size() == 2
+                          && job.preliminary().run() == null));
+      verify(client, never()).startPreliminaryRun(any(), anyString());
+
+      var selection =
+          new PreliminarySelection(
+              List.of("query:q:1"), List.of("reflection"), List.of("'%{}<>"), "append", 9);
+      preliminary.get().accept(id, selection);
+      var request = ArgumentCaptor.forClass(PreliminaryStartRequest.class);
+      verify(client, timeout(3000)).startPreliminaryRun(request.capture(), eq(id));
+      assertSame(transaction, request.getValue().transaction());
+      assertEquals(List.of("query:q:1"), request.getValue().inputIds());
+      assertEquals(List.of("'%{}<>"), request.getValue().customPayloads());
+      assertEquals(9, request.getValue().requestBudget());
+      assertTrue(request.getValue().userConfirmed());
+      verify(tab, timeout(3000).atLeastOnce())
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.PRELIMINARY_RUNNING));
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.WAITING_CONFIRMATION
+                          && job.preliminary() != null
+                          && job.preliminary().run() != null
+                          && "COMPLETED".equals(job.preliminary().run().state())
+                          && job.preliminary().error() == null));
+
+      // The specialised probes go to the inputs the preliminary test covered, not to all inputs.
+      actions.get().accept(id, JobAction.PROBE_SQL_INJECTION);
+      verify(client, timeout(3000))
+          .probeFamily(eq(transaction), eq(id), eq("sql_injection"), eq(List.of("query:q:1")));
+      verify(client, never()).analyzeFamily(any(), anyString(), anyString());
+      verify(tab, timeout(3000))
+          .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
+    }
+  }
+
+  @Test
+  void failedPreliminaryRunKeepsTheJobUsableAndShowsTheError() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var pair = pair(true);
+    var transaction = transaction(true);
+    when(extractor.extractForTriage(pair)).thenReturn(Optional.of(transaction));
+    when(client.triage(eq(transaction), anyString())).thenReturn(triageResponse(false));
+    // Mapping fails: triage still completes, and the tab can say why no input is listed.
+    when(client.inputSurface(eq(transaction), anyString())).thenThrow(new IOException("down"));
+    when(client.startPreliminaryRun(any(), anyString()))
+        .thenThrow(
+            new BackendAnalysisException(
+                "PRELIMINARY_INPUT_INVALID", "A selected input is not part of this request."));
+    var preliminary = capturePreliminary(tab);
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      service.submit(List.of(pair));
+      var added = ArgumentCaptor.forClass(AnalysisJob.class);
+      verify(tab).addJob(added.capture());
+      String id = added.getValue().id();
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.WAITING_CONFIRMATION
+                          && job.preliminary() != null
+                          && job.preliminary().surface() == null
+                          && job.preliminary().error() != null));
+      preliminary
+          .get()
+          .accept(
+              id,
+              new PreliminarySelection(
+                  List.of("query:gone:1"), List.of("reflection"), List.of(), "append", 12));
+      verify(tab, timeout(3000))
+          .updateJob(
+              argThat(
+                  job ->
+                      job.status() == AnalysisStatus.WAITING_CONFIRMATION
+                          && job.preliminary() != null
+                          && "A selected input is not part of this request."
+                              .equals(job.preliminary().error())));
+      verify(client, never()).getPreliminaryRun(anyString());
     }
   }
 

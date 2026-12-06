@@ -173,4 +173,112 @@ class BackendIntegrationTest {
       assertEquals(1, response.findings().size());
     }
   }
+
+  /**
+   * The behavior-driven workflow against the real backend and the SQLite lab: a clean product
+   * request is mapped, surveyed and probed. Needs `labs.sql_injection` on 127.0.0.1:9009.
+   */
+  @Test
+  void cleanRequestIsMappedSurveyedAndProbedThroughJavaAndFastApi() throws Exception {
+    String lab = System.getProperty("sqli.lab.url", "http://127.0.0.1:9009");
+    var probeClient = java.net.http.HttpClient.newHttpClient();
+    String url = lab + "/vulnerable/product?productId=1";
+    java.net.http.HttpResponse<String> baseline;
+    try {
+      baseline =
+          probeClient.send(
+              java.net.http.HttpRequest.newBuilder(URI.create(url)).GET().build(),
+              java.net.http.HttpResponse.BodyHandlers.ofString());
+    } catch (java.io.IOException e) {
+      Assumptions.abort("SQLite lab is not running on " + lab);
+      return;
+    }
+    var transaction =
+        new HttpTransaction(
+            new HttpRequestData("GET", url, Map.of("Host", "127.0.0.1:9009"), null, Map.of()),
+            new HttpResponseData(
+                baseline.statusCode(), Map.of("Content-Type", "text/html"), baseline.body()));
+    var config =
+        new ExtensionConfig(
+            URI.create(System.getProperty("backend.url", "http://127.0.0.1:8000/api/v1/analyze")),
+            Duration.ofSeconds(60),
+            100000);
+    try (var client = new AiHttpClient(config)) {
+      // The captured request is clean: the passive analyzer has nothing to report.
+      assertTrue(client.analyzeFamily(transaction, null, "sql_injection").findings().isEmpty());
+
+      var surface = client.inputSurface(transaction, null);
+      var input =
+          surface.inputs().stream()
+              .filter(item -> item.name().equals("productId"))
+              .findFirst()
+              .orElseThrow();
+      assertEquals("query", input.location());
+      assertEquals("integer", input.dataType());
+      assertTrue(input.testable());
+      assertTrue(input.suggested());
+      assertFalse(surface.profiles().isEmpty());
+
+      var profiles =
+          surface.profiles().stream()
+              .filter(model.ProbeProfile::enabledByDefault)
+              .map(model.ProbeProfile::profileId)
+              .toList();
+      var run =
+          client.startPreliminaryRun(
+              new model.PreliminaryStartRequest(
+                  transaction, List.of(input.inputId()), profiles, List.of(), "append", 12, true),
+              null);
+      for (int tries = 0; tries < 200 && !run.terminal(); tries++) {
+        Thread.sleep(150);
+        run = client.getPreliminaryRun(run.runId());
+      }
+      assertEquals("COMPLETED", run.state(), String.valueOf(run.error()));
+      assertTrue(run.requestBudgetUsed() <= 12);
+      assertEquals(run.requestBudgetUsed(), run.exchanges().size());
+      assertTrue(
+          run.observations().stream()
+              .anyMatch(
+                  item ->
+                      item.kind().equals("error_signature")
+                          && item.possibleFamilies().contains("sql_injection")),
+          "a quote on the vulnerable route must be observed as a database error");
+      var sql =
+          run.recommendations().stream()
+              .filter(item -> item.family().equals("sql_injection"))
+              .findFirst()
+              .orElseThrow();
+      assertEquals("recommended", sql.priority());
+      assertEquals(13, run.recommendations().size());
+
+      var probed = client.probeFamily(transaction, null, "sql_injection", List.of(input.inputId()));
+      assertNotNull(probed.probe());
+      assertTrue(probed.probe().requestsUsed() <= probed.probe().requestBudget());
+      assertTrue(
+          probed.findings().stream()
+              .anyMatch(
+                  finding ->
+                      finding.evidence().stream()
+                          .anyMatch(item -> item.location().equals("probe.confirmation"))),
+          "the numeric route must be confirmed by a control check");
+
+      // Same flow on the parameterised route: probes run, nothing is reported.
+      String patchedUrl = lab + "/patched/product?productId=1";
+      var patchedBaseline =
+          probeClient.send(
+              java.net.http.HttpRequest.newBuilder(URI.create(patchedUrl)).GET().build(),
+              java.net.http.HttpResponse.BodyHandlers.ofString());
+      var patched =
+          new HttpTransaction(
+              new HttpRequestData(
+                  "GET", patchedUrl, Map.of("Host", "127.0.0.1:9009"), null, Map.of()),
+              new HttpResponseData(
+                  patchedBaseline.statusCode(),
+                  Map.of("Content-Type", "text/html"),
+                  patchedBaseline.body()));
+      var clean = client.probeFamily(patched, null, "sql_injection", null);
+      assertTrue(clean.findings().isEmpty(), "the patched route must give no finding");
+      assertTrue(clean.probe().requestsUsed() > 1, "the probes were actually sent");
+    }
+  }
 }

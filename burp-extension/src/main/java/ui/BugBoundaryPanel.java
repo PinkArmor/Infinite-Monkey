@@ -16,24 +16,22 @@ import model.ReviewHint;
 public final class BugBoundaryPanel extends JPanel {
   private final ThemedTextPane content = new ThemedTextPane();
   private final JButton retryTriage = new JButton("Retry Triage");
-  private final JButton chooseTest = new JButton("Run Security Test...");
   private final JButton retryXss = new JButton("Retry XSS");
   private final JButton retryAuthentication = new JButton("Retry Authentication Logic");
   private Consumer<JobAction> listener = ignored -> {};
-  private Runnable chooseTestListener = () -> {};
+  private final JPanel actions;
   private String summary = "";
 
   public BugBoundaryPanel() {
     super(new BorderLayout(9, 9));
     add(new JScrollPane(content), BorderLayout.CENTER);
     var actions = new JPanel(new FlowLayout(FlowLayout.LEFT));
-    for (var button : List.of(retryTriage, chooseTest, retryXss, retryAuthentication))
-      actions.add(button);
+    for (var button : List.of(retryTriage, retryXss, retryAuthentication)) actions.add(button);
     retryTriage.addActionListener(ignored -> listener.accept(JobAction.RETRY_TRIAGE));
-    chooseTest.addActionListener(ignored -> chooseTestListener.run());
     retryXss.addActionListener(ignored -> listener.accept(JobAction.RETRY_XSS));
     retryAuthentication.addActionListener(
         ignored -> listener.accept(JobAction.RETRY_AUTHENTICATION_LOGIC));
+    this.actions = actions;
     add(actions, BorderLayout.SOUTH);
     showJob(null);
   }
@@ -42,8 +40,12 @@ public final class BugBoundaryPanel extends JPanel {
     this.listener = listener;
   }
 
-  public void setChooseTestListener(Runnable listener) {
-    chooseTestListener = listener;
+  /** The chooser is offered once triage has finished or failed and a test can start. */
+  static boolean canChooseTest(AnalysisJob job) {
+    return job != null
+        && (job.status() == AnalysisStatus.WAITING_CONFIRMATION
+            || job.status() == AnalysisStatus.TRIAGE_FAILED)
+        && SecurityTestDialog.isSecurityTestRunnable(job);
   }
 
   void applyAppearance(UiPalette palette, UiFonts fonts) {
@@ -60,30 +62,19 @@ public final class BugBoundaryPanel extends JPanel {
     var boundary = triage == null ? null : triage.bugBoundary();
     boolean hasResponse =
         job != null && job.transaction() != null && job.transaction().response() != null;
-    boolean mayChoose =
-        job != null
-            && (job.status() == AnalysisStatus.WAITING_CONFIRMATION
-                || job.status() == AnalysisStatus.TRIAGE_FAILED);
-    retryTriage.setEnabled(
-        job != null && job.status() == AnalysisStatus.TRIAGE_FAILED && job.transaction() != null);
-    chooseTest.setEnabled(mayChoose && SecurityTestDialog.isSecurityTestRunnable(job));
-    chooseTest.setToolTipText(
-        hasResponse
-            ? "Choose an available security test"
-            : "Capture a response before XSS analysis");
+    boolean triageFailed = job != null && job.status() == AnalysisStatus.TRIAGE_FAILED;
+    retryTriage.setVisible(triageFailed);
+    retryTriage.setEnabled(triageFailed && job.transaction() != null);
     retryXss.setVisible(job != null && job.status() == AnalysisStatus.XSS_FAILED);
     retryXss.setEnabled(job != null && job.status() == AnalysisStatus.XSS_FAILED && hasResponse);
     boolean authFailed = job != null && job.status() == AnalysisStatus.AUTHENTICATION_FAILED;
     retryAuthentication.setVisible(authFailed);
     retryAuthentication.setEnabled(authFailed && hasResponse);
+    actions.setVisible(
+        retryTriage.isVisible() || retryXss.isVisible() || retryAuthentication.isVisible());
     if (job == null) {
-      summary = "Select an analysis job to view Security Test Planner. Mockup preview is active.";
-      WorkspacePreview.show(content, WorkspacePreview::planner);
-      retryTriage.setVisible(false);
-      retryXss.setVisible(false);
-      retryAuthentication.setVisible(false);
-      chooseTest.setVisible(true);
-      chooseTest.setEnabled(true);
+      summary = "Select a transaction to view the Security Test Planner.";
+      content.showHtmlIfChanged("empty", BugBoundaryPanel::renderEmpty);
       return;
     }
     String mode = triage == null ? "unknown" : triage.backendCapabilities().analyzerMode();
@@ -91,8 +82,26 @@ public final class BugBoundaryPanel extends JPanel {
     String suggestedFamily =
         primary == null ? "No strong suggestion" : SecurityTestDialog.familyLabel(primary);
     summary = "Backend analyzer mode: " + mode + "; suggested: " + suggestedFamily;
-    content.showHtml(palette -> renderJob(job, mode, suggestedFamily, hasResponse, palette));
+    // Everything the page is built from; a polling update that changes none of it is skipped.
+    var shown =
+        new Shown(
+            job.status(),
+            triage,
+            job.triageError(),
+            job.authenticationError(),
+            job.xssError(),
+            hasResponse);
+    content.showHtmlIfChanged(
+        shown, palette -> renderJob(job, mode, suggestedFamily, hasResponse, palette));
   }
+
+  private record Shown(
+      AnalysisStatus status,
+      model.TriageResponse triage,
+      String triageError,
+      String authenticationError,
+      String xssError,
+      boolean hasResponse) {}
 
   private static String renderJob(
       AnalysisJob job,
@@ -111,9 +120,6 @@ public final class BugBoundaryPanel extends JPanel {
             .append("' text='")
             .append(UiPalette.hex(ink))
             .append("'>")
-            .append("<h2>")
-            .append(colored(accent, "Security Test Planner"))
-            .append("</h2>")
             .append("<p>")
             .append(bold(accent, "Backend analyzer mode:"))
             .append(' ')
@@ -124,7 +130,10 @@ public final class BugBoundaryPanel extends JPanel {
             .append(bold(ink, escape(job.status().toString().replace('_', ' '))));
     if (job.status() == AnalysisStatus.WAITING_CONFIRMATION)
       out.append("<br>")
-          .append(colored(palette.success(), "Triage finished. Choose a security test."));
+          .append(
+              colored(
+                  palette.success(),
+                  "Triage finished. Choose a test with Run Security Test... in the toolbar."));
     out.append("<br>")
         .append(bold(accent, "Primary suggestion:"))
         .append(' ')
@@ -212,14 +221,13 @@ public final class BugBoundaryPanel extends JPanel {
         .toString();
   }
 
-  void showMockSelection(String family) {
-    summary = "Mockup selection: " + family;
-    WorkspacePreview.show(
-        content,
-        preview ->
-            preview.plannerMessage(
-                "Security test selected",
-                family + " chosen from the preview Security Test dialog."));
+  private static String renderEmpty(UiPalette palette) {
+    return "<html><body bgcolor='"
+        + UiPalette.hex(palette.surface())
+        + "' text='"
+        + UiPalette.hex(palette.muted())
+        + "'><p>Select a transaction to see its triage result: suggested family, available"
+        + " tests and review hints.</p></body></html>";
   }
 
   private static String domainTable(String domain, String title, UiPalette palette) {

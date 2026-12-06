@@ -148,3 +148,39 @@ Rate limit, dùng lại/hết hạn code và token, nội dung e-mail, kiểm tr
 HTTP method và các workflow nhiều bước khác vẫn chưa đánh giá được. Đề xuất xử lý:
 [ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
 Tiêu chí gán nhãn testcase: [`backend/tests/fixtures/cases/README.md`](../backend/tests/fixtures/cases/README.md).
+
+## 6. Phép thử chủ động cho SQL Injection và NoSQL Injection (2026-12-06)
+
+Các analyzer ở mục 4 vẫn thụ động và không đổi. Từ ngày 2026-12-06 có thêm một lớp nằm
+ngoài analyzer, `app/services/family_probe_service.py`, tự gửi phép thử từ một request
+sạch rồi đưa từng response qua chính các analyzer đó. Route:
+`POST /api/v1/family/{sql_injection|nosql_injection}/probe`, yêu cầu `user_confirmed=true`,
+ngân sách mặc định 12 request. Thiết kế đầy đủ: [`workflow-redesign.md`](workflow-redesign.md)
+mục 8, [ADR 005](adr/005-behavior-driven-workflow.md).
+
+Lớp này chỉ dùng dấu nháy và cặp điều kiện đúng/sai. Nó không dùng `UNION`, không dùng hàm
+trễ thời gian và không ghi dữ liệu.
+
+Điều kiện để một finding được ghi Confirmed (bằng chứng `probe.confirmation`):
+
+- **Tính chẵn lẻ của dấu nháy:** `v'` cho chữ ký lỗi DBMS mà baseline không có, và `v''` không còn lỗi.
+- **Cặp boolean:** biến thể đúng trả trang giống baseline, biến thể sai trả trang khác, và baseline mới giống response đã chụp.
+
+Không đạt điều kiện nào thì finding ở mức Needs verification, kèm bằng chứng `probe.control`
+nêu phép đối chứng nào không đạt.
+
+Kết quả đo ngày 2026-12-06 trên lab SQLite thật (`backend/labs/sql_injection.py`, cổng 9009)
+và trang giả lập cũ (`scripts/tai_demo_target.py`, cổng 9000). Mỗi dòng là một lần chạy
+qua lớp giao diện, service và client của extension tới backend và lab; riêng phép thử
+chuyên sâu trên route đã vá được gọi thẳng qua API vì hộp thoại không đề xuất nó:
+
+- **`/vulnerable/product?productId=1` (ngữ cảnh số):** khảo sát sơ bộ 9 request, phép thử chuyên sâu 5 request. Confirmed theo cặp boolean số; nháy đôi vẫn lỗi nên phép chẵn lẻ không đạt.
+- **`/vulnerable/search?category=Gifts` (ngữ cảnh chuỗi):** khảo sát 7 request, phép thử 3 request. Confirmed theo tính chẵn lẻ của dấu nháy.
+- **`/patched/product?productId=1` (truy vấn tham số hoá):** khảo sát 9 request, không có đề xuất SQL Injection; phép thử chuyên sâu 6 request, 0 finding.
+- **Trang giả lập `:9000/product?productId=1`:** khảo sát 9 request, phép thử 7 request. Needs verification: trang trả lỗi với mọi dấu nháy và không thực thi điều kiện, nên cả ba phép đối chứng đều không đạt.
+
+Đây là bốn lần chạy trên lab tự dựng, chưa phải đánh giá độ chính xác. Lớp chủ động cần một
+bộ cặp vulnerable/patched có nhãn riêng trước khi báo cáo precision hay recall. Phép thử
+NoSQL mới chỉ được kiểm trên một endpoint mô phỏng `$where` trong test, chưa chạy trên
+MongoDB thật.
+

@@ -16,6 +16,7 @@ from app.api.command_injection_active import router as command_injection_active_
 from app.api.context_access import router as context_access_router
 from app.api.family import router as family_router
 from app.api.jwt_oauth import router as jwt_oauth_router
+from app.api.preliminary import router as preliminary_router
 from app.api.sequence import router as sequence_router
 from app.api.ssti_active import router as ssti_active_router
 from app.api.triage import router as triage_router
@@ -72,8 +73,13 @@ from app.services.command_injection_active_service import (
 )
 from app.services.context_access_active_service import ContextAccessActiveService
 from app.services.error_codes import error_code
+from app.services.family_probe_service import FamilyProbeError, FamilyProbeService
 from app.services.http_normalizer import HttpNormalizer
 from app.services.jwt_oauth_active_service import JwtOauthActiveService
+from app.services.preliminary_test_service import (
+    PreliminaryError,
+    PreliminaryTestService,
+)
 from app.services.sequence_analysis_service import SequenceAnalysisService
 from app.services.ssti_active_service import SstiActiveError, SstiActiveService
 from app.services.xss_active_service import XssActiveError, XssActiveService
@@ -110,6 +116,8 @@ def completion_stage(request: Request) -> str:
         return "authentication_retrieve_complete"
     if request.url.path.startswith("/api/v1/family/"):
         return "family_analysis_complete"
+    if request.url.path.startswith("/api/v1/preliminary/"):
+        return "preliminary_test_complete"
     if request.url.path == "/api/v1/sequence/analyze":
         return "sequence_analysis_complete"
     if request.url.path.startswith("/api/v1/jwt-oauth/active"):
@@ -310,6 +318,12 @@ def create_app(
         )
     )
     application.include_router(context_access_router)
+    # Behaviour-driven workflow: input surface, preliminary test, SQLi/NoSQLi probes.
+    application.state.preliminary_test_service = PreliminaryTestService(
+        application.state.triage_service, configured_mode
+    )
+    application.state.family_probe_service = FamilyProbeService()
+    application.include_router(preliminary_router)
 
     @application.middleware("http")
     async def analysis_trace(request: Request, call_next):
@@ -329,6 +343,7 @@ def create_app(
             and not request.url.path.startswith("/api/v1/authorization/")
             and not request.url.path.startswith("/api/v1/jwt-oauth/")
             and not request.url.path.startswith("/api/v1/context-access/")
+            and not request.url.path.startswith("/api/v1/preliminary/")
         ):
             return await call_next(request)
         candidate = request.headers.get("X-Infinite-Monkey-Job-Id")
@@ -416,6 +431,26 @@ def create_app(
         )
         return JSONResponse(
             status_code=422,
+            content={
+                "status": "error",
+                "error": {"code": exc.code, "message": str(exc)},
+            },
+        )
+
+    @application.exception_handler(PreliminaryError)
+    @application.exception_handler(FamilyProbeError)
+    async def behavior_workflow_failed(
+        request: Request, exc: PreliminaryError | FamilyProbeError
+    ) -> JSONResponse:
+        logger.error("behavior_workflow_failed error_code=%s", exc.code)
+        stage_event(
+            completion_stage(request),
+            "failed",
+            request.state.analysis_started,
+            error_code=exc.code,
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
             content={
                 "status": "error",
                 "error": {"code": exc.code, "message": str(exc)},

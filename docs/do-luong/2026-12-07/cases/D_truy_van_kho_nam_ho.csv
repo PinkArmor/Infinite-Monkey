@@ -1,0 +1,35 @@
+ma_truy_van,ho,loai,truy_van,chunk_mong_doi,ca_am
+D-01,mfa,weakness,MFA code disclosed in response,mfa/mfa-logic-flaws#code-returned-to-the-client,khong
+D-02,mfa,weakness,MFA state controlled by client,mfa/mfa-logic-flaws#client-side-mfa-state-and-response-manipulation,khong
+D-03,mfa,weakness,MFA step trusts client-supplied account identifier,mfa/mfa-logic-flaws#account-to-verify-chosen-by-the-client,khong
+D-04,mfa,weakness,Low-entropy MFA code (brute-force risk),mfa/mfa-logic-flaws#brute-forcing-short-codes,khong
+D-05,mfa,weakness,MFA code sent in URL,mfa/mfa-logic-flaws#codes-in-urls,khong
+D-06,mfa,weakness,Session issued before second factor (verify enforcement),mfa/mfa-logic-flaws#skipping-the-second-factor-partially-authenticated-session,khong
+D-07,password_reset,weakness,Password reset poisoning via host header (unverified),password_reset/password-reset-flaws#password-reset-poisoning-through-the-host-header,khong
+D-08,password_reset,weakness,Password reset link built from attacker-controlled host,password_reset/password-reset-flaws#password-reset-poisoning-through-the-host-header,khong
+D-09,password_reset,weakness,Password reset token disclosed in response,password_reset/password-reset-flaws#token-disclosure-and-weak-tokens,khong
+D-10,password_reset,weakness,Password reset accepted without a token,password_reset/password-reset-flaws#token-not-checked-on-submission,khong
+D-11,password_reset,weakness,Password reset trusts client-supplied account identifier,password_reset/password-reset-flaws#account-chosen-by-the-client-on-submission,khong
+D-12,password_reset,weakness,Low-entropy password reset token,password_reset/password-reset-flaws#token-disclosure-and-weak-tokens,khong
+D-13,password_reset,weakness,Password reset token may leak via Referer,password_reset/password-reset-flaws#token-disclosure-and-weak-tokens,khong
+D-14,password_reset,weakness,Account enumeration via password reset response,password_reset/password-reset-flaws#user-enumeration-in-recovery,khong
+D-15,password_reset,weakness,Password change without current password,password_reset/password-reset-flaws#password-change-without-the-current-password,khong
+D-16,vertical_access_control,weakness,Privilege level controlled by client-supplied value,vertical_access_control/vertical-access-control#role-carried-in-client-controlled-data,khong
+D-17,vertical_access_control,weakness,Role attribute accepted in account update (mass assignment),vertical_access_control/vertical-access-control#mass-assignment-of-role-attributes,khong
+D-18,vertical_access_control,weakness,Role attribute returned by account update (mass assignment candidate),vertical_access_control/vertical-access-control#mass-assignment-of-role-attributes,khong
+D-19,vertical_access_control,weakness,Administrative interface path disclosed,vertical_access_control/vertical-access-control#unprotected-administrative-functionality,khong
+D-20,vertical_access_control,weakness,Access control bypass via URL override header (unverified),vertical_access_control/vertical-access-control#url-based-bypass-with-override-headers,khong
+D-21,vertical_access_control,weakness,Administrative function reachable without admin credentials,vertical_access_control/vertical-access-control#unprotected-administrative-functionality,khong
+D-22,mfa,question,can I skip the 2FA page and open my-account directly after the password,mfa/mfa-logic-flaws#skipping-the-second-factor-partially-authenticated-session,khong
+D-23,mfa,question,change the verify cookie to another username to generate their code,mfa/mfa-logic-flaws#account-to-verify-chosen-by-the-client,khong
+D-24,mfa,question,how many digits should an OTP have and how many attempts are allowed,mfa/mfa-logic-flaws#brute-forcing-short-codes,khong
+D-25,mfa,question,mfa_verified=true flag sent by the browser,mfa/mfa-logic-flaws#client-side-mfa-state-and-response-manipulation,khong
+D-26,password_reset,question,X-Forwarded-Host changes the link in the reset email,password_reset/password-reset-flaws#password-reset-poisoning-through-the-host-header,khong
+D-27,password_reset,question,deleted the temp-forgot-password-token value and changed the username,password_reset/password-reset-flaws#token-not-checked-on-submission | password_reset/password-reset-flaws#account-chosen-by-the-client-on-submission,khong
+D-28,password_reset,question,inject markup after the port in the Host header of the email,password_reset/password-reset-flaws#dangling-markup-and-port-based-poisoning,khong
+D-29,password_reset,question,forgot password says invalid username for unknown users,password_reset/password-reset-flaws#user-enumeration-in-recovery,khong
+D-30,vertical_access_control,question,Admin=false cookie set at login,vertical_access_control/vertical-access-control#role-carried-in-client-controlled-data,khong
+D-31,vertical_access_control,question,robots.txt lists the administrator-panel,vertical_access_control/vertical-access-control#unprotected-administrative-functionality,khong
+D-32,vertical_access_control,question,X-Original-URL header routes GET / to /admin,vertical_access_control/vertical-access-control#url-based-bypass-with-override-headers,khong
+D-33,vertical_access_control,question,switch POST to GET to bypass the admin-roles check,vertical_access_control/vertical-access-control#method-based-and-referer-based-checks,khong
+D-34,vertical_access_control,question,replay admin requests with a low-privileged session to compare,vertical_access_control/vertical-access-control#testing-approach,khong

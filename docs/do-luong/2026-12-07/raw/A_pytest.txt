@@ -1,0 +1,44 @@
+2026-12-07T01:33:57+07:00
+59b119b36e951f71ae69ca10f87e72aa34e7f807
+cmd: ../.venv/bin/python -m pytest tests -q
+....login_empty_form: LOGIC-PARSER-001 0.717, LOGIC-PARSER-002 0.690, LOGIC-ENUM-002 0.669, LOGIC-COMPARE-001 0.658, LOGIC-FLOW-001 0.651
+.reset_content_type_mismatch: LOGIC-PARSER-002 0.824, LOGIC-PARSER-001 0.766, LOGIC-ENUM-001 0.710, LOGIC-ENUM-002 0.687, LOGIC-COMPARE-002 0.683
+.otp_missing_code: LOGIC-FLOW-001 0.725, LOGIC-COMPARE-001 0.691, LOGIC-ZERO-001 0.680, LOGIC-DEFAULT-001 0.672, LOGIC-COMPARE-002 0.661
+.login_username_enumeration: LOGIC-ENUM-001 0.799, LOGIC-ENUM-002 0.755, LOGIC-ENUM-003 0.731, LOGIC-COMPARE-001 0.708, LOGIC-SESSION-001 0.671
+.transaction login_empty_form: POST /login. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200.
+transaction login_empty_form: LOGIC-PARSER-001 0.717, LOGIC-PARSER-002 0.690, LOGIC-ENUM-002 0.669, LOGIC-COMPARE-001 0.658, LOGIC-FLOW-001 0.651
+.transaction reset_content_type_mismatch: POST /reset-password. Content-Type: application/x-www-form-urlencoded. Body is JSON, so the header and the body disagree. Request fields: email: string. Status 200.
+transaction reset_content_type_mismatch: LOGIC-PARSER-002 0.793, LOGIC-PARSER-001 0.751, LOGIC-ENUM-001 0.729, LOGIC-ENUM-002 0.725, LOGIC-EQUAL-001 0.708
+.transaction otp_missing_code: POST /otp/verify. Content-Type: application/x-www-form-urlencoded. Empty body. Status 200.
+transaction otp_missing_code: LOGIC-PARSER-001 0.747, LOGIC-PARSER-002 0.732, LOGIC-COMPARE-002 0.677, LOGIC-FLOW-001 0.675, LOGIC-COMPARE-001 0.669
+.transaction login_username_enumeration: POST /login. Content-Type: application/x-www-form-urlencoded. Body fields: username, password. Request fields: username: string; password: string [redacted]. Status 401. Set-Cookie attributes: none. Response: a username that does not exist. a username that exists with a wrong password. [redacted]
+transaction login_username_enumeration: LOGIC-ENUM-001 0.758, LOGIC-FLOW-001 0.702, LOGIC-COMPARE-001 0.702, LOGIC-PARSER-002 0.701, LOGIC-ENUM-002 0.700
+............................................................. [  9%]
+........................................................................ [ 14%]
+........................................................................ [ 19%]
+........................................................................ [ 23%]
+...................sssssssssssssssss.................................... [ 28%]
+....................s................................................... [ 33%]
+........................................................................ [ 38%]
+........................................................................ [ 42%]
+........................................................................ [ 47%]
+........................................................................ [ 52%]
+........................................................................ [ 57%]
+........................................................................ [ 61%]
+.......................................s................................ [ 66%]
+........................................................................ [ 71%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 85%]
+........................................................................ [ 90%]
+........................................................................ [ 95%]
+........................................................................ [ 99%]
+..                                                                       [100%]
+=============================== warnings summary ===============================
+../.venv/lib/python3.12/site-packages/starlette/testclient.py:37
+  /home/jayce/Infinite-Monkey/.venv/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1495 passed, 19 skipped, 1 warning in 41.59s
+2026-12-07T01:34:42+07:00

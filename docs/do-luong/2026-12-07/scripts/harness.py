@@ -111,10 +111,17 @@ class Context:
         except httpx.HTTPError as exc:
             status, payload = 0, {"_transport_error": type(exc).__name__, "_detail": str(exc)}
         elapsed = int((time.perf_counter() - started) * 1000)
-        self.record["backend_calls"].append({
-            "at": now(), "method": method, "path": path, "request": body,
-            "status_code": status, "response": payload, "elapsed_ms": elapsed,
-        })
+        calls = self.record["backend_calls"]
+        last = calls[-1] if calls else None
+        if (method == "GET" and last and last["method"] == "GET" and last["path"] == path
+                and last["status_code"] == status and last["response"] == payload):
+            # Lần hỏi lại trả đúng nội dung lần trước: chỉ đếm, không chép lại vào log.
+            last["lap_lai"] = last.get("lap_lai", 0) + 1
+        else:
+            calls.append({
+                "at": now(), "method": method, "path": path, "request": body,
+                "status_code": status, "response": payload, "elapsed_ms": elapsed,
+            })
         return status, payload
 
     def poll(self, path: str, done, interval: float, limit_s: float = 600.0) -> tuple[int, dict]:
@@ -126,7 +133,8 @@ class Context:
             if status == 200 and done(payload):
                 return status, payload
             failures = failures + 1 if status != 200 else 0
-            # Extension dừng theo dõi sau bốn lần hỏi thất bại liên tiếp.
+            # Vòng hỏi của XSS và SSTI dừng sau bốn lần thất bại liên tiếp; họ nào Extension
+            # xử lý khác (Command Injection dừng ngay ở lần đầu) thì adapter tự viết vòng hỏi.
             if failures >= 4 or time.monotonic() > deadline:
                 return status, payload
             time.sleep(interval)
@@ -245,8 +253,7 @@ def run_case(adapter, case: dict, log_name: str) -> tuple[dict, dict]:
         ctx.triage = triage if status == 200 else None
         ctx.call("POST", "preliminary/inputs", {"transaction": transaction})
         # Adapter không nhận nhãn: chỉ nhận những gì Extension có.
-        visible = {k: v for k, v in case.items() if k not in {"nhan", "mau", "can_cu_nhan",
-                                                               "ghi_chu"}}
+        visible = {"ho": case["ho"]}
         outcome = adapter.run(ctx, visible, transaction) or {}
     except Exception as exc:  # ghi lại, không che: một ca lỗi là một ca không đo được
         outcome = {"ket_luan_goc": "", "nhan_ui": "Failed", "loi": f"{type(exc).__name__}: {exc}"}

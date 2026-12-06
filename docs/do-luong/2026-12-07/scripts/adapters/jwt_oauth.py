@@ -7,7 +7,8 @@ GET run (Extension không gọi hai tuyến đó).
 
   0. Cổng RUN_JWT_OAUTH: triage thành công, có response đã chụp, backend_capabilities.
      authentication_analysis_supported, family_catalog có jwt_oauth ở supported_now
-     (ASS:1619-1630, ui/SecurityTestDialog.java:343-356).
+     (ASS:1619-1630, ui/SecurityTestDialog.java:343-356). Không qua cổng thì không gọi gì:
+     `loi` = JWT_OAUTH_NOT_RUNNABLE:TRIAGE_FAILED (nhãn Failed) hoặc :GATE (nhãn "—").
   1. POST jwt-oauth/analyze, thân là transaction trần (AHC:404-415).
   2. "Create Active Plan" -> POST jwt-oauth/active/plan {"transaction", "hypothesis_types"};
      hypothesis_types = `type` của MỌI giả thuyết bước 1, giữ thứ tự, không khử trùng, [] khi
@@ -36,8 +37,8 @@ Chỗ "mặc định của người dùng" không hiển nhiên và cách đã c
   f. `loi` giữ mã gốc error.code; Extension đổi mã ngoài danh sách thành UNKNOWN_BACKEND_ERROR
      (AHC:1232-1392), việc đó chỉ đổi câu thông báo. Lỗi vận chuyển/timeout và response không
      hợp lệ không có mã Backend: ghi BACKEND_UNAVAILABLE:<bước>:<loại> và
-     INVALID_BACKEND_RESPONSE:<bước> (tên do adapter đặt).
-  g. Trong ket_luan_goc, `plan=` là candidate_id đã gửi đi; "-" nghĩa là chưa tới bước đó.
+     INVALID_BACKEND_RESPONSE:<bước> (tên do adapter đặt). Trong ket_luan_goc, `plan=` là
+     candidate_id đã gửi đi; "-" nghĩa là chưa tới bước đó.
 
 nhan_ui theo thứ tự của JobSummary.verification (JS:307-310, 336-342, 361-363, 368): có
 confirmation -> Confirmed / Not confirmed; có run.result -> Needs verification
@@ -61,57 +62,54 @@ REPLAY = "__REPLAY_TWICE__"
 BEFORE_SEND = ("JWT_OAUTH_ACTIVE_", "INVALID_HTTP_TRANSACTION")
 
 
-def _text(obj, name: str, limit: int) -> bool:
-    """boundedString của AHC: chuỗi không trắng, dài không quá `limit` đơn vị UTF-16."""
-    value = obj.get(name) if isinstance(obj, dict) else None
-    return (isinstance(value, str) and bool(value.strip())
-            and len(value.encode("utf-16-le", "surrogatepass")) // 2 <= limit)
+def _bounded(obj, **limits: int) -> bool:
+    """boundedString của AHC cho từng trường: chuỗi không trắng, không quá giới hạn (UTF-16)."""
+    return isinstance(obj, dict) and all(
+        isinstance(obj.get(name), str) and obj[name].strip()
+        and len(obj[name].encode("utf-16-le", "surrogatepass")) // 2 <= limit
+        for name, limit in limits.items())
 
 
 def _texts(values, maximum: int) -> bool:
     """validateStringList của AHC: tối đa `maximum` chuỗi, mỗi chuỗi không trắng và <= 200."""
     return (isinstance(values, list) and len(values) <= maximum
-            and all(_text({"v": v}, "v", 200) for v in values))
+            and all(_bounded({"v": v}, v=200) for v in values))
 
 
-def _valid_analysis(body: dict) -> bool:
-    hypotheses, sources = body.get("hypotheses"), body.get("retrieved_sources")
-    return (body.get("category") == "jwt_oauth" and _text(body, "observed", 4000)
-            and _text(body, "endpoint_function", 240)
+def _valid_analysis(b: dict) -> bool:
+    hypotheses, sources = b.get("hypotheses"), b.get("retrieved_sources")
+    return (b.get("category") == "jwt_oauth" and _bounded(b, observed=4000, endpoint_function=240)
             and isinstance(hypotheses, list) and len(hypotheses) <= 3
-            and all(_text(h, "type", 80) and _text(h, "reason", 240)
-                    and _texts(h.get("evidence"), 8) and _texts(h.get("missing_information"), 4)
+            and all(_bounded(h, type=80, reason=240) and _texts(h.get("evidence"), 8)
+                    and _texts(h.get("missing_information"), 4)
                     and _texts(h.get("recommended_checks"), 3) for h in hypotheses)
             and isinstance(sources, list) and len(sources) <= 5
-            and all(_text(s, "logic_id", 64) and _text(s, "category", 80)
-                    and _text(s, "source_url", 300) and isinstance(s.get("score"), (int, float))
-                    and not isinstance(s.get("score"), bool) and math.isfinite(s["score"])
+            and all(_bounded(s, logic_id=64, category=80, source_url=300)
+                    and type(s.get("score")) in (int, float) and math.isfinite(s["score"])
                     for s in sources)
-            and body.get("needs_verification") is True)
+            and b.get("needs_verification") is True)
 
 
-def _valid_plan(body: dict) -> bool:
-    candidates = body.get("candidates")
-    return (body.get("status") == "success" and _text(body, "plan_id", 64)
-            and isinstance(candidates, list) and 1 <= len(candidates) <= 16
-            and all(isinstance(c, dict) for c in candidates)
-            and _text(body, "selected_candidate_id", 128) and _text(body, "decision_reason", 240)
-            and isinstance(body.get("retrieved_sources"), list))
+def _valid_plan(b: dict) -> bool:
+    candidates = b.get("candidates")
+    return (b.get("status") == "success" and isinstance(candidates, list)
+            and 1 <= len(candidates) <= 16 and all(isinstance(c, dict) for c in candidates)
+            and _bounded(b, plan_id=64, selected_candidate_id=128, decision_reason=240)
+            and isinstance(b.get("retrieved_sources"), list))
 
 
-def _valid_run(body: dict) -> bool:
-    return (body.get("status") == "success" and _text(body, "run_id", 64)
-            and _text(body, "plan_id", 64) and body.get("state") in {"COMPLETED", "FAILED"}
-            and isinstance(body.get("selected_candidate"), dict))
+def _valid_run(b: dict) -> bool:
+    return (b.get("status") == "success" and _bounded(b, run_id=64, plan_id=64)
+            and b.get("state") in {"COMPLETED", "FAILED"}
+            and isinstance(b.get("selected_candidate"), dict))
 
 
-def _valid_confirm(body: dict) -> bool:
-    return (body.get("status") == "success" and _text(body, "run_id", 64)
-            and _text(body, "classification", 64) and _text(body, "bug_type", 64))
+def _valid_confirm(b: dict) -> bool:
+    return b.get("status") == "success" and _bounded(b, run_id=64, classification=64, bug_type=64)
 
 
 def _step(ctx, name: str, path: str, body, valid) -> tuple[dict | None, str]:
-    """Một lời gọi của Extension: (response, "") hoặc (None, mã lỗi) như backendError/IOException."""
+    """Một lời gọi của Extension: (response, "") hoặc (None, mã lỗi) như backendError của AHC."""
     status, payload = ctx.call("POST", path, body)
     payload = payload if isinstance(payload, dict) else {}
     if status == 200 and valid(payload):
@@ -134,19 +132,21 @@ def _sent(part: dict) -> int:
         1 for m in part.get("mutations") or [] if m.get("value_preview") == REPLAY)
 
 
-def _outcome(s: dict, error: str = "", failed: bool | None = None) -> dict:
+def _outcome(ctx, s: dict, error: str = "", failed: bool | None = None) -> dict:
     """Dòng kết quả; nhan_ui theo JobSummary.verification. `failed`: job ở trạng thái hỏng."""
     hypotheses, result, confirmation = s["hypotheses"], s["result"], s["confirmation"]
     types = [h["type"] for h in hypotheses or []]
+    failed = bool(error) if failed is None else failed
+    if not s["exact"]:
+        ctx.note(f"so_request >={s['sent']} là CẬN DƯỚI: bước run/confirm lỗi ({error}), "
+                 "Backend không báo số request đã gửi tới đích trước khi lỗi")
     if confirmation is not None:
         label = "Confirmed" if confirmation.get("confirmed") is True else "Not confirmed"
     elif result is not None:
         bypass = result.get("final_classification") == "confirmed_bypass"
         label = "Needs verification" if bypass else "Not confirmed"
-    elif types:
-        label = "Needs verification"
     else:
-        label = "Failed" if (bool(error) if failed is None else failed) else "—"
+        label = "Needs verification" if types else "Failed" if failed else "—"
     raw = "hypotheses={}; plan={}; run={}; confirm={}".format(
         "-" if hypotheses is None else f"{len(types)}:{','.join(types)}", s["plan"], s["run"],
         "-" if confirmation is None else str(confirmation.get("confirmed")).lower())
@@ -160,17 +160,18 @@ def run(ctx, case, transaction) -> dict:
          "sent": 0, "exact": True}
     triage = ctx.triage
     if triage is None:  # job đứng ở TRIAGE_FAILED: ô "JWT & OAuth Review" không tick được
-        return _outcome(s, "JWT_OAUTH_NOT_RUNNABLE:TRIAGE_FAILED")
+        return _outcome(ctx, s, "JWT_OAUTH_NOT_RUNNABLE:TRIAGE_FAILED")
     supported = (triage.get("backend_capabilities") or {}).get("authentication_analysis_supported")
     if not (transaction.get("response") is not None and supported is True
             and any(isinstance(f, dict) and f.get("family") == "jwt_oauth"
                     and f.get("support_status") == "supported_now"
                     for f in triage.get("family_catalog") or [])):
-        return _outcome(s, "JWT_OAUTH_NOT_RUNNABLE:GATE", failed=False)  # vẫn WAITING_CONFIRMATION
+        # Job vẫn ở WAITING_CONFIRMATION (không hỏng) nhưng ô chọn không tick được.
+        return _outcome(ctx, s, "JWT_OAUTH_NOT_RUNNABLE:GATE", failed=False)
 
     analysis, error = _step(ctx, "analyze", "jwt-oauth/analyze", transaction, _valid_analysis)
     if analysis is None:  # AUTHENTICATION_FAILED: authenticationResult == null, Create Plan tắt
-        return _outcome(s, error)
+        return _outcome(ctx, s, error)
     s["hypotheses"] = analysis["hypotheses"]
     types = [h["type"] for h in analysis["hypotheses"]]
     retrieved = [x["logic_id"] for x in analysis["retrieved_sources"]]
@@ -180,15 +181,16 @@ def run(ctx, case, transaction) -> dict:
     plan, error = _step(ctx, "plan", "jwt-oauth/active/plan",
                         {"transaction": transaction, "hypothesis_types": types}, _valid_plan)
     if plan is None:  # AUTHENTICATION_ACTIVE_FAILED, không có ứng viên: Run Active Agent tắt
-        return _outcome(s, error)
-    chosen = next((c for c in plan["candidates"]
-                   if c.get("candidate_id") == plan["selected_candidate_id"]), plan["candidates"][0])
+        return _outcome(ctx, s, error)
+    offered = plan["candidates"]
+    chosen = next((c for c in offered if c.get("candidate_id") == plan["selected_candidate_id"]),
+                  offered[0])
     s["plan"] = str(chosen.get("candidate_id"))
     ctx.note(f"plan: retrieved_logic_ids={[x.get('logic_id') for x in plan['retrieved_sources']]}"
-             f" candidates={[c.get('candidate_id') for c in plan['candidates']]}"
+             f" candidates={[c.get('candidate_id') for c in offered]}"
              f" selected_candidate={s['plan']} mechanism={chosen.get('bug_type')}"
-             f" selected_variant_ids={plan.get('selected_variant_ids')}"
              f" used_logic_ids={plan.get('used_logic_ids')}"
+             f" selected_variant_ids={plan.get('selected_variant_ids')}"
              f" decision_reason={plan['decision_reason']!r}")
 
     started, error = _step(ctx, "run", "jwt-oauth/active/runs",
@@ -196,31 +198,30 @@ def run(ctx, case, transaction) -> dict:
                             "user_confirmed": True}, _valid_run)
     if started is None:
         s["exact"] = error.startswith(BEFORE_SEND)
-        return _outcome(s, error)
+        return _outcome(ctx, s, error)
     if started["state"] != "COMPLETED":  # authenticationActiveFailed(run.error); không có result
         s["run"], s["exact"] = f"FAILED:{started.get('error')}", False
-        return _outcome(s, f"RUN_FAILED:{started.get('error')}")
+        return _outcome(ctx, s, f"RUN_FAILED:{started.get('error')}")
     result = started.get("result") if isinstance(started.get("result"), dict) else None
     s["result"], s["run"] = result, "COMPLETED:no_result"
     if result is not None:
         s["run"], s["sent"] = str(result.get("final_classification")), _sent(result)
-        ctx.note(f"run: mechanism={result.get('bug_type')} tested={result.get('tested_variant_ids')}"
+        ctx.note(f"run: mechanism={result.get('bug_type')}"
+                 f" tested={result.get('tested_variant_ids')}"
                  f" winning={result.get('winning_variant_id')}"
-                 f" untested={result.get('untested_variant_ids')}"
-                 f" signals={[e.get('observed_signals') for e in result.get('evidence') or []]}"
-                 f" so_request_run={s['sent']}")
+                 f" untested={result.get('untested_variant_ids')} so_request_run={s['sent']}"
+                 f" signals={[e.get('observed_signals') for e in result.get('evidence') or []]}")
     if result is None or result.get("final_classification") != "confirmed_bypass":
-        return _outcome(s)  # Confirm Execution không bật: người dùng dừng ở đây
+        return _outcome(ctx, s)  # Confirm Execution không bật: người dùng dừng ở đây
 
-    confirmation, error = _step(ctx, "confirm",
-                                f"jwt-oauth/active/runs/{started['run_id']}/confirm", None,
-                                _valid_confirm)
+    confirm_path = f"jwt-oauth/active/runs/{started['run_id']}/confirm"
+    confirmation, error = _step(ctx, "confirm", confirm_path, None, _valid_confirm)
     if confirmation is None:  # AUTHENTICATION_ACTIVE_FAILED; run.result vẫn còn trên job
         s["exact"] = error.startswith(BEFORE_SEND)
-        return _outcome(s, error)
+        return _outcome(ctx, s, error)
     s["confirmation"], s["sent"] = confirmation, s["sent"] + _sent(confirmation)
     ctx.note(f"confirm: confirmed={confirmation.get('confirmed')}"
-             f" classification={confirmation['classification']}"
-             f" replayed={[m.get('variant_id') for m in confirmation.get('mutations') or []]}"
-             f" so_request_confirm={_sent(confirmation)}")
-    return _outcome(s)
+             f" classification={confirmation['classification']} so_request_confirm="
+             f"{_sent(confirmation)} replayed="
+             f"{[m.get('variant_id') for m in confirmation.get('mutations') or []]}")
+    return _outcome(ctx, s)

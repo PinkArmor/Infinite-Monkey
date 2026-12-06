@@ -1,0 +1,132 @@
+{
+ "id": "R2-VAC-01",
+ "family": "vertical_access_control",
+ "label": "vulnerable",
+ "reference": "https://github.com/juice-shop/juice-shop/blob/master/data/static/challenges.yml",
+ "description": "registerAdminChallenge: đăng ký tài khoản mới với trường role=admin trong thân request, 201 và response trả lại role admin. Hai luật mass assignment của bảng khớp cùng lúc: một cho trường role trong request, một cho trường role trong response. Nhãn sửa 30/11: bỏ weakness phía response vì hai luật mass assignment loại trừ nhau theo thiết kế. Chuyển sang regression 30/11: case này đã được dùng để sửa luật nên mất tính độc lập; từ đây nó ghim hành vi, không còn là số đo.",
+ "transaction": {
+  "request": {
+   "method": "POST",
+   "url": "http://127.0.0.1:3000/api/Users",
+   "headers": {
+    "Host": "127.0.0.1:3000",
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+    "Accept-Encoding": "identity",
+    "Accept": "application/json",
+    "Connection": "keep-alive",
+    "Content-Type": "application/json",
+    "Content-Length": "161"
+   },
+   "header_entries": [
+    {
+     "name": "Host",
+     "value": "127.0.0.1:3000"
+    },
+    {
+     "name": "User-Agent",
+     "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+    },
+    {
+     "name": "Accept-Encoding",
+     "value": "identity"
+    },
+    {
+     "name": "Accept",
+     "value": "application/json"
+    },
+    {
+     "name": "Connection",
+     "value": "keep-alive"
+    },
+    {
+     "name": "Content-Type",
+     "value": "application/json"
+    },
+    {
+     "name": "Content-Length",
+     "value": "161"
+    }
+   ],
+   "body": "{\"email\": \"r2-quantri@test.local\", \"password\": \"0SECRET0S\", \"passwordRepeat\": \"0SECRET0S\", \"role\": \"admin\", \"securityQuestion\": {\"id\": 1}, \"securityAnswer\": \"x\"}",
+   "parameters": {}
+  },
+  "response": {
+   "status_code": 201,
+   "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Feature-Policy": "payment 'self'",
+    "X-Recruiting": "/#/jobs",
+    "Location": "/api/Users/27",
+    "Content-Type": "application/json; charset=utf-8",
+    "ETag": "W/\"13a-WaLHJDB3SeekDQ1admF1Yqq2HbA\"",
+    "Vary": "Accept-Encoding",
+    "Date": "Sun, 29 Nov 2026 17:42:22 GMT",
+    "Connection": "keep-alive",
+    "Keep-Alive": "timeout=5"
+   },
+   "header_entries": [
+    {
+     "name": "Access-Control-Allow-Origin",
+     "value": "*"
+    },
+    {
+     "name": "X-Content-Type-Options",
+     "value": "nosniff"
+    },
+    {
+     "name": "X-Frame-Options",
+     "value": "SAMEORIGIN"
+    },
+    {
+     "name": "Feature-Policy",
+     "value": "payment 'self'"
+    },
+    {
+     "name": "X-Recruiting",
+     "value": "/#/jobs"
+    },
+    {
+     "name": "Location",
+     "value": "/api/Users/27"
+    },
+    {
+     "name": "Content-Type",
+     "value": "application/json; charset=utf-8"
+    },
+    {
+     "name": "ETag",
+     "value": "W/\"13a-WaLHJDB3SeekDQ1admF1Yqq2HbA\""
+    },
+    {
+     "name": "Vary",
+     "value": "Accept-Encoding"
+    },
+    {
+     "name": "Date",
+     "value": "Sun, 29 Nov 2026 17:42:22 GMT"
+    },
+    {
+     "name": "Connection",
+     "value": "keep-alive"
+    },
+    {
+     "name": "Keep-Alive",
+     "value": "timeout=5"
+    }
+   ],
+   "body": "{\"status\":\"success\",\"data\":{\"username\":\"\",\"deluxeToken\":\"\",\"lastLoginIp\":\"0.0.0.0\",\"profileImage\":\"/assets/public/images/uploads/defaultAdmin.png\",\"isActive\":true,\"id\":27,\"email\":\"r2-quantri@test.local\",\"role\":\"admin\",\"updatedAt\":\"2026-11-29T17:42:22.908Z\",\"createdAt\":\"2026-11-29T17:42:22.908Z\",\"deletedAt\":null}}",
+   "response_time_ms": null,
+   "time_to_first_byte_ms": null,
+   "request_sent_at": null,
+   "response_time_source": null
+  }
+ },
+ "expected": [
+  "Role attribute accepted in account update (mass assignment)"
+ ],
+ "dataset": "regression",
+ "captured_at": "2026-11-30T00:42:22.946876+07:00",
+ "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

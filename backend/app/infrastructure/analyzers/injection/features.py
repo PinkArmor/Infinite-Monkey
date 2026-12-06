@@ -60,7 +60,10 @@ SQL_PAYLOAD_PATTERNS: dict[str, re.Pattern[str]] = {
         r"\bcase\s+when\b.{0,80}\bthen\b|\bto_char\s*\(\s*\d+\s*/\s*0\s*\)",
         re.IGNORECASE | re.DOTALL,
     ),
-    "trailing-quote": re.compile(r"^[^'\"]*['\"]$"),
+    # Dấu nháy lẻ ở cuối giá trị, có thể kèm ngoặc/semicolon đóng cho khớp cú
+    # pháp truy vấn: qwert')) — vẫn đòi không có dấu nháy nào trước đó nên
+    # "it's" hay "O'Brien'" không khớp.
+    "trailing-quote": re.compile(r"^[^'\"]*['\"][)\];\s]*$"),
 }
 
 NOSQL_OPERATORS = (
@@ -85,6 +88,14 @@ NOSQL_VALUE_PATTERNS: dict[str, re.Pattern[str]] = {
     # this.password.length == 20 / this.passwordResetToken.match('^a')
     "js-this-property": re.compile(
         r"\bthis\.\w+(?:\.\w+)*\s*(?:\.match\(|={2,3}|!=|<|>|\[)"
+    ),
+    # sleep(100) ở chỗ chờ một id: một lời gọi JavaScript được $where đánh giá.
+    # Danh sách đóng, chỉ các primitive dùng để kéo dài hoặc thực thi, nên một
+    # giá trị văn bản như "apple (2020)" không khớp.
+    "js-call": re.compile(
+        r"\b(?:sleep|usleep|eval|while|for|setTimeout|setInterval|Function|"
+        r"require|process)\s*\(",
+        re.IGNORECASE,
     ),
 }
 

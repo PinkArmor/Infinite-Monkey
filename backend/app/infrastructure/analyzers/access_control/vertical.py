@@ -108,8 +108,13 @@ def _role_inputs(inputs: list[InputValue]) -> list[InputValue]:
     ]
 
 
-def _json_role_keys(body: str) -> list[str]:
-    """Role-like keys anywhere in a JSON body ("roleid": 1)."""
+def _json_role_keys(body: str, privileged_only: bool = False) -> list[str]:
+    """Role-like keys anywhere in a JSON body ("roleid": 1).
+
+    ``privileged_only`` bỏ qua role mà chính server tự đặt cho người dùng thường
+    ("role": "customer" trong response đăng ký): giá trị không đặc quyền thì
+    không phải ứng viên mass assignment, chỉ là tiếng ồn.
+    """
     try:
         data = json.loads(body)
     except ValueError:
@@ -121,7 +126,10 @@ def _json_role_keys(body: str) -> list[str]:
             for key, child in value.items():
                 child_path = f"{path}.{key}" if path else str(key)
                 if ROLE_NAME.match(str(key)) and not isinstance(child, (dict, list)):
-                    found.append(f"{child_path}={json.dumps(child)[:40]}")
+                    if not privileged_only or PRIVILEGED_VALUE.match(
+                        str(child).strip()
+                    ):
+                        found.append(f"{child_path}={json.dumps(child)[:40]}")
                 walk(child, child_path)
         elif isinstance(value, list):
             for child in value[:20]:
@@ -134,7 +142,7 @@ def _json_role_keys(body: str) -> list[str]:
 ACCOUNT_FIELD = re.compile(r"^(?:email|username|user_?name|login|password|role|roleid)$", re.I)
 
 
-def _account_records(body: str) -> int:
+def account_records(body: str) -> int:
     """How many distinct account records the response lists.
 
     A customer endpoint returns the caller's own record; a directory of other
@@ -230,7 +238,7 @@ def extract_vertical_features(context: TransactionContext) -> VerticalFeatures:
     if is_update and not mass and 200 <= response.status_code < 400:
         exposed = [
             Marker("response.body", "role-field", key)
-            for key in _json_role_keys(response.body or "")
+            for key in _json_role_keys(response.body or "", privileged_only=True)
         ]
     body = response.body or ""
     admin_path = is_admin_path(context.path)
@@ -250,7 +258,7 @@ def extract_vertical_features(context: TransactionContext) -> VerticalFeatures:
         exposed_roles=exposed,
         disclosed_paths=_disclosed_paths(context),
         url_overrides=overrides,
-        account_records=_account_records(body)
+        account_records=account_records(body)
         if 200 <= response.status_code < 300
         else 0,
         admin_path=admin_path or bool(overrides),

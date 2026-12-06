@@ -7,6 +7,7 @@ from urllib.parse import unquote_plus, urlsplit
 from app.domain.models.finding import Evidence, Finding, Severity
 from app.domain.models.http_transaction import HeaderEntry, HttpTransaction
 from app.domain.models.sequence_analysis import SequenceAnalysisRequest, SequenceItem
+from app.infrastructure.analyzers.access_control.vertical import account_records
 from app.domain.weaknesses import (
     INJECTION_CONDITION_ORACLE,
     INJECTION_TIME_ORACLE,
@@ -28,6 +29,9 @@ _ADMIN_PATH = re.compile(
 _ADMIN_BODY = re.compile(
     r"\b(?:admin(?:istrator)? panel|manage users|admin dashboard)\b", re.I
 )
+# Số bản ghi tài khoản tối thiểu để coi một response là đầu ra quản trị, dùng
+# đúng ngưỡng của luật một-giao-dịch trong access_control/vertical.py.
+_ADMIN_RECORDS = 3
 _DENIED_BODY = re.compile(
     r"\b(?:access denied|forbidden|not authorized|unauthorized)\b", re.I
 )
@@ -351,11 +355,14 @@ class SequenceAnalysisService:
             low_path = _endpoint_key(low_tx)
             low_body = low_tx.response.body or ""
             if (
-                not _ADMIN_PATH.search(low_path)
-                or not 200 <= low_tx.response.status_code < 300
+                not 200 <= low_tx.response.status_code < 300
                 or _DENIED_BODY.search(low_body)
                 or _LOGIN_FORM.search(low_body)
-                or not _ADMIN_BODY.search(low_body)
+                or not _is_administrative(low_body)
+                # Path mang tên admin vẫn đủ một mình như trước; nếu không thì
+                # phải chính nội dung response là đầu ra quản trị.
+                or not (_ADMIN_PATH.search(low_path) or _ADMIN_BODY.search(low_body)
+                        or account_records(low_body) >= _ADMIN_RECORDS)
             ):
                 continue
             for high_index, high in highs:
@@ -378,12 +385,12 @@ class SequenceAnalysisService:
                 if (
                     _DENIED_BODY.search(high_body)
                     or _LOGIN_FORM.search(high_body)
-                    or not _ADMIN_BODY.search(high_body)
+                    or not _is_administrative(high_body)
                 ):
                     continue
                 similarity = _body_similarity(low_body, high_body)
                 if similarity < 0.75 and not (
-                    _ADMIN_BODY.search(low_body) and _ADMIN_BODY.search(high_body)
+                    _is_administrative(low_body) and _is_administrative(high_body)
                 ):
                     continue
                 return Finding(
@@ -480,6 +487,16 @@ def _request_cookies(transaction: HttpTransaction) -> dict[str, str]:
         if separator:
             result[name] = cookie_value
     return result
+
+
+def _is_administrative(body: str) -> bool:
+    """Đầu ra quản trị, theo chữ trong trang hoặc theo dữ liệu trả về.
+
+    Bia JSON không bao giờ in chữ "admin panel": /api/Users của Juice Shop trả
+    danh bạ 24 tài khoản mà path lại không có chữ admin nào. Đếm bản ghi tài
+    khoản là cùng một dấu hiệu mà luật một-giao-dịch đã dùng từ vòng trước.
+    """
+    return bool(_ADMIN_BODY.search(body)) or account_records(body) >= _ADMIN_RECORDS
 
 
 def _endpoint_key(transaction: HttpTransaction) -> str:

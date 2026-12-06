@@ -56,8 +56,11 @@ NEW_PASSWORD_NAME = re.compile(
     re.IGNORECASE,
 )
 CURRENT_PASSWORD_NAME = re.compile(
-    r"^(?:current[-_]?password|old[-_]?password|password[-_]?(?:current|old)|"
-    r"password)$",
+    # Đối xứng với NEW_PASSWORD_NAME: nơi nào nhận `new`/`repeat` thì cũng
+    # nhận `current`/`old` trần, như endpoint change-password của Juice Shop.
+    r"^(?:current[-_]?password|old[-_]?password|existing[-_]?password|"
+    r"password[-_]?(?:current|old)|current[-_]?pass|old[-_]?pass|"
+    r"password|current|old)$",
     re.IGNORECASE,
 )
 ACCOUNT_NAME = re.compile(

@@ -519,3 +519,72 @@ def test_control_bypass_needs_the_same_session_and_a_real_refusal():
         }
     )
     assert both_accepted == []
+
+
+def _directory(count: int) -> str:
+    """A JSON account directory, the shape /api/Users serves."""
+    import json as _json
+
+    rows = [
+        {"id": index, "email": f"nguoi{index}@shop.test", "role": "customer"}
+        for index in range(1, count + 1)
+    ]
+    return _json.dumps({"status": "success", "data": rows})
+
+
+def test_role_comparison_confirms_an_account_directory_without_an_admin_path():
+    """A JSON API never says "admin panel": the records are the signal.
+
+    Juice Shop serves its 24-account directory from /api/Users, so the pair that
+    confirms the crossing has neither an admin-looking path nor admin wording.
+    """
+    findings = analyze(
+        {
+            "family": "vertical_access_control",
+            "items": [
+                {"role": "low", **action("GET", "https://shop.test/api/Users",
+                                         "token=customer1", 200, body=_directory(24))},
+                {"role": "high", **action("GET", "https://shop.test/api/Users",
+                                          "token=admin9", 200, body=_directory(24))},
+            ],
+        }
+    )
+    assert [f.weakness for f in findings] == [VERTICAL_LOW_PRIVILEGE_ACCESS]
+    assert findings[0].confidence == 0.9
+
+
+def test_two_roles_reading_a_public_catalogue_is_not_a_crossing():
+    """Both roles may read a product list; only privileged output counts."""
+    import json as _json
+
+    catalogue = _json.dumps(
+        {"data": [{"id": n, "name": f"san pham {n}", "price": n} for n in range(1, 30)]}
+    )
+    both_read = analyze(
+        {
+            "family": "vertical_access_control",
+            "items": [
+                {"role": "low", **action("GET", "https://shop.test/api/Products",
+                                         "token=customer1", 200, body=catalogue)},
+                {"role": "high", **action("GET", "https://shop.test/api/Products",
+                                          "token=admin9", 200, body=catalogue)},
+            ],
+        }
+    )
+    assert both_read == []
+
+    # The administrator listing the directory twice: no low-privileged item, so
+    # the single-transaction hypothesis stays unconfirmed instead of becoming a
+    # finding about legitimate administrative traffic.
+    admin_only = analyze(
+        {
+            "family": "vertical_access_control",
+            "items": [
+                {"role": "high", **action("GET", "https://shop.test/api/Users",
+                                          "token=admin9", 200, body=_directory(24))},
+                {"role": "high", **action("GET", "https://shop.test/api/Users",
+                                          "token=admin9", 200, body=_directory(24))},
+            ],
+        }
+    )
+    assert admin_only == []

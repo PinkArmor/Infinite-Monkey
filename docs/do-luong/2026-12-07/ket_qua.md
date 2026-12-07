@@ -25,13 +25,16 @@ Tệp này sinh từ `scripts/ket_qua.mau.md` bằng `scripts/viet_bang.py`. M�
 | `pytest` toàn bộ Backend | 1 494 passed, 19 skipped, 1 failed | 1 495 passed, 19 skipped, 0 failed | 1 523 passed, 19 skipped, 0 failed |
 | `tests/test_frozen_contract.py` | 1 failed | passed | passed |
 | Bốn họ OS Command, XXE, JWT/OAuth, Context Access (6 tệp test) | chưa đo riêng | chưa đo riêng | 55 passed, 0 failed |
+| Năm họ phân tích bằng luật (12 tệp test) | chưa đo riêng | chưa đo riêng | 383 passed, 1 skipped, 0 failed |
+| XSS, SSTI, Authentication Logic, Authorization Logic (25 tệp test) | chưa đo riêng | chưa đo riêng | 432 passed, 17 skipped, 0 failed |
+| Phần dùng chung cho mọi họ (phần còn lại của tổng) | chưa đo riêng | chưa đo riêng | 653 passed, 1 skipped, 0 failed |
 | `mvn test` phía Java | chưa đo riêng | chưa đo riêng | 142 tests, 0 failures, 0 errors, 7 skipped |
 
 Nguyên nhân bài kiểm thử hợp đồng không đạt: trường `suggested_family` của response `/api/v1/triage` đã mở từ 4 lên 8 giá trị khi tám họ mới được gộp vào, còn tệp `docs/contracts/analyze-v0.0.openapi.json` vẫn ghi 4 giá trị. Cách sửa: cập nhật tệp hợp đồng và ghi quyết định ở `docs/adr/006-bug-boundary-suggested-family-enum.md`. Bài kiểm thử `backend/tests/test_frozen_contract.py` không bị sửa. Số 1 494 passed, 1 failed ở cột đầu lấy từ Bảng 3.3 của `DATN_Release_1.docx` (lượt chạy ngày 06/12/2026), không chạy lại hôm nay. So với cột giữa, cây mã cuối có thêm 28 ca: 5 bài kiểm thử của các bản sửa ở ADR 007 và 23 ca vòng ba của mục E. 19 ca bỏ qua là bộ lab so sánh runtime cần binary Windows. 7 bài Java bỏ qua là bài tích hợp cần Backend thật.
 
 - Lệnh chạy lại: `cd backend && ../.venv/bin/python -m pytest -q -p no:cacheprovider` và `cd burp-extension && JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -o test`
 - Bốn họ: `cd backend && ../.venv/bin/python -m pytest -q tests/test_command_injection_active.py tests/test_xxe_active.py tests/test_jwt_oauth_active.py tests/test_jwt_oauth_rag.py tests/test_context_access_active.py tests/test_context_access_rag.py`
-- Log: `raw/A_pytest.txt` (656c87e, 01:34), `raw/A_pytest_cuoi.txt`, `raw/A_pytest_bon_ho.txt` và `raw/A_maven_cuoi.txt` (cây mã cuối, 11:05–11:07)
+- Log: `raw/A_pytest.txt` (656c87e, 01:34), `raw/A_pytest_cuoi.txt`, `raw/A_pytest_bon_ho.txt` và `raw/A_maven_cuoi.txt` (cây mã cuối, 11:05–11:07); `raw/A_pytest_nam_ho_luat.txt` và `raw/A_pytest_xss_ssti_authn_authz.txt` (12:24, commit `2f5fbf9`, danh sách tệp test nằm ở dòng `cmd:` của từng log)
 - Mô hình: không dùng. Máy: như bảng thông tin chung.
 
 ## B. Độ khớp theo ca của tám họ trên lab cục bộ
@@ -479,6 +482,24 @@ Cách đọc bảng (chi tiết ở `gioi_han.md`, mục 7):
 - Lệnh chạy lại: bật mọi lab bằng `scripts/start_labs.sh <thư mục log>`, chạy `zaproxy -daemon -silent -host 127.0.0.1 -port 8090 -dir <thư mục tạm> -config api.disablekey=true`, rồi `.venv/bin/python docs/do-luong/2026-12-07/scripts/f_zap.py`.
 - Commit `c62a4b0`, 10:38–11:02, ca quét lại lúc 11:03, WSL 6 GB. Mô hình: không dùng.
 - Dữ liệu thô: `raw/F_zap.jsonl` (mọi alert của từng ca), `raw/F_zap.csv`, `raw/F_zap_lan2.*`, `raw/F_zap_lan3.*`.
+
+## F2. Phần của năm họ phân tích bằng luật trong phép đối chứng với ZAP
+
+Bộ 115 ca của mục B và F chỉ gồm tám họ có luồng kiểm thử chủ động theo kế hoạch. Để bảng đối chứng có đủ mười ba họ, SQL Injection được đo thêm trên lab cục bộ ở cổng 9009, là lab duy nhất của năm họ phân tích bằng luật có cặp tuyến có lỗi và đã vá. Bộ ca `cases/F2_sql_injection.csv` (4 ca, in-sample) và luật tính `cases/F2_quy_tac.md` được commit ở `2f5fbf9` lúc 12:20, trước khi chạy (12:21). NoSQL Injection, MFA/2FA, Account Recovery/Password Reset và Vertical Access Control không có lab như vậy nên không đo được.
+
+| Ca | Tuyến | Nhãn | Nhãn giao diện của hệ thống | Request của hệ thống | ZAP phát hiện | Alert khớp | Request của ZAP |
+|---|---|---|---|---:|---|---|---:|
+| F2-SQLI-P-product | :9009/vulnerable/product?productId=1 | duong | Confirmed | 14 | có | SQL Injection - SQLite (CWE-89, High); SQL Injection - SQLite (Time Based) (CWE-89, High) | 306 |
+| F2-SQLI-P-search | :9009/vulnerable/search?category=Gifts | duong | Confirmed | 10 | có | SQL Injection (CWE-89, High) | 285 |
+| F2-SQLI-N-product | :9009/patched/product?productId=1 | am | Not confirmed | 15 | không | -- | 311 |
+| F2-SQLI-N-search | :9009/patched/search?category=Gifts | am | Not confirmed | 11 | không | -- | 304 |
+
+Hệ thống: TP 2, FN 0, FP 0, TN 2. ZAP: 2 trên 2 tuyến có lỗi, 0 trên 2 tuyến đã vá.
+
+- Lệnh chạy lại hệ thống: `BO=F2 bash docs/do-luong/2026-12-07/scripts/do_mot_ho.sh <thư mục log> sql_injection <tag mới> 9009`. Lệnh chạy lại ZAP: bật lab 9009 và ZAP như mục F, rồi `.venv/bin/python docs/do-luong/2026-12-07/scripts/f_zap.py bo=F2 tag=<tag mới> sql_injection`.
+- Commit `2f5fbf9`, 12:21–12:22, WSL 6 GB. Chế độ `rule`, mô hình không tham gia. ZAP 2.17.0, chính sách quét mặc định.
+- Số request của hệ thống gồm bước khảo sát sơ bộ và phép thử chủ động.
+- Dữ liệu thô: `raw/F2_sql_injection_lan1.{jsonl,csv}`, `raw/F_zap_F2_lan1.{jsonl,csv}`.
 
 ## G. Hướng dẫn chạy tay trên Burp
 

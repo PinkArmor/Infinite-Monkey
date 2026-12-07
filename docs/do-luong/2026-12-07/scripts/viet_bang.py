@@ -268,13 +268,33 @@ def round3() -> list[str]:
     return out
 
 
+def zap_sql() -> list[str]:
+    """Mục F2: bốn tuyến SQL của lab 9009, hệ thống và ZAP."""
+    ours = {r["ma_ca"]: r for r in read("F2_sql_injection_lan1.csv")}
+    theirs = {r["ma_ca"]: r for r in read("F_zap_F2_lan1.csv")}
+    assert set(ours) == set(theirs) and not any(r["loi"] for r in theirs.values())
+    out = ["| Ca | Tuyến | Nhãn | Nhãn giao diện của hệ thống | Request của hệ thống | ZAP phát hiện | "
+           "Alert khớp | Request của ZAP |", "|---|---|---|---|---:|---|---|---:|"]
+    for key, r in ours.items():
+        z = theirs[key]
+        out.append(f"| {key} | :{r['cong']}{r['tuyen']} | {r['nhan']} | {r['nhan_ui']} | {r['so_request']} | "
+                   f"{'có' if z['zap_phat_hien'] == '1' else 'không'} | {z['alert_khop'] or '--'} | "
+                   f"{z['so_request_zap']} |")
+    c = count(list(ours.values()))
+    z_tp = sum(1 for k, z in theirs.items() if z["nhan"] == "duong" and z["zap_phat_hien"] == "1")
+    z_fp = sum(1 for k, z in theirs.items() if z["nhan"] == "am" and z["zap_phat_hien"] == "1")
+    out += ["", f"Hệ thống: TP {c['tp']}, FN {c['fn']}, FP {c['fp']}, TN {c['tn']}. "
+                f"ZAP: {z_tp} trên {c['tp'] + c['fn']} tuyến có lỗi, {z_fp} trên {c['fp'] + c['tn']} tuyến đã vá."]
+    return out
+
+
 def sections() -> dict[str, list[str]]:
     return {
         "B1": table_b(BEFORE, "duong_chat"), "B2": table_b(AFTER, "duong_chat"),
         "B3": table_b(BEFORE, "duong_long"), "B4": table_b(AFTER, "duong_long"),
         "B5": labels(BEFORE), "B6": labels(AFTER), "B7": wrong(BEFORE), "B8": wrong(AFTER),
         "B9": timing(BEFORE), "B10": timing(AFTER), "B11": broken(),
-        "C": scenarios(), "D": retrieval(), "E": round3(), "F": zap(),
+        "C": scenarios(), "D": retrieval(), "E": round3(), "F": zap(), "F2": zap_sql(),
     }
 
 

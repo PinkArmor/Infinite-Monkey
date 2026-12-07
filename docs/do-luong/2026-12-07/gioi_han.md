@@ -74,6 +74,8 @@ Không có ca âm nào bị xác nhận nhầm. Cả 19 ca sai đều là ca dư
 - Hai lab được dựng theo đúng hành vi của hệ thống nên ZAP không thể phát hiện dù có luật tương ứng. Lab SSTI chỉ đánh giá đúng các chuỗi probe cố định mà dịch vụ SSTI gửi. Lab XXE chỉ phân giải thực thể trỏ về địa chỉ callback của Backend (`127.0.0.1:8000/api/v1/xxe/active/callback/...`). Số 0 của ZAP ở SSTI và XXE nói về lab, không nói về ZAP. Cũng vì vậy, số 2 trên 2 và 5 trên 5 của hệ thống ở hai họ này chỉ cho biết luồng chạy thông trên lab được dựng riêng cho nó.
 - Phép so sánh chỉ có nghĩa ở XSS và OS Command Injection, nơi cả hai công cụ đều có cơ hội phát hiện.
 
+- Bộ 115 ca không có năm họ phân tích bằng luật. Mục F2 đo thêm SQL Injection trên 4 tuyến của lab 9009; cả ZAP và hệ thống đúng cả 4 ca, nhưng 4 ca là quá ít và đều in-sample. NoSQL Injection, MFA/2FA, Account Recovery/Password Reset và Vertical Access Control không có lab cục bộ có cặp tuyến có lỗi và đã vá, nên không có dòng số nào trong bảng đối chứng.
+
 ## 8. Sự cố môi trường trong đợt đo
 
 | Giờ | Sự cố | Ảnh hưởng | Xử lý |

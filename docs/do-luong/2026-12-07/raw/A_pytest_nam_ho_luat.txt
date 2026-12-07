@@ -1,0 +1,7 @@
+2026-12-07T12:23:31+07:00
+2f5fbf9539cd65921f766bbe9f264bbba1a98f26
+cmd: ../.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_family_api.py tests/test_family_docs.py tests/test_family_probe.py tests/test_family_review.py tests/test_family_wiring.py tests/test_sequence_analysis_service.py tests/test_sequence_api.py tests/test_sql_injection_lab.py tests/test_case_fixtures.py tests/test_evaluation.py tests/test_rag.py tests/test_dense_rag.py
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+383 passed, 1 skipped, 1 warning in 9.04s
+2026-12-07T12:23:43+07:00

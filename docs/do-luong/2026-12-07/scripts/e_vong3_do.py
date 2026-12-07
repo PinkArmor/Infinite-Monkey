@@ -1,8 +1,9 @@
 """Đo bộ ca vòng ba (mã R3-*) ở mode rule, đếm theo test case như measure.py của vòng hai.
 
-    .venv/bin/python docs/do-luong/2026-12-07/scripts/e_vong3_do.py <tag>
+    .venv/bin/python docs/do-luong/2026-12-07/scripts/e_vong3_do.py <tag> [tiền tố mã ca]
 
-Ghi raw/E_vong3_<tag>.json và in bảng Markdown.
+Ghi raw/E_vong3_<tag>.json và in bảng Markdown. Với tiền tố R2- thì đo lại 20 ca của vòng
+hai trên mã hiện tại và ghi raw/E_vong2_<tag>.json; bộ đó đã dùng để sửa luật nên là in-sample.
 """
 
 import json
@@ -39,10 +40,12 @@ def line(name, c) -> str:
 
 def main() -> None:
     tag = sys.argv[1]
-    out = ROOT / "raw" / f"E_vong3_{tag}.json"
+    prefix = sys.argv[2] if len(sys.argv) > 2 else "R3-"
+    sample = "ngoài mẫu" if prefix == "R3-" else "in-sample"
+    out = ROOT / "raw" / f"E_vong{prefix[1]}_{tag}.json"
     if out.exists():
         raise SystemExit(f"{out.name} đã có; không ghi đè một lượt đã đo")
-    cases = [c for c in load_cases() if c.id.startswith("R3-")]
+    cases = [c for c in load_cases() if c.id.startswith(prefix)]
     analyzers = build_family_analyzers()
     counts = defaultdict(lambda: {"tp": 0, "fn": 0, "fp": 0, "tn": 0})
     rows = []
@@ -69,10 +72,10 @@ def main() -> None:
     total = {"tp": 0, "fn": 0, "fp": 0, "tn": 0}
     for family, name in NAMES.items():
         if family in counts:
-            lines.append(line(name, counts[family]))
+            lines.append(line(name, counts[family]).replace("ngoài mẫu", sample))
             for key in total:
                 total[key] += counts[family][key]
-    lines.append(line(f"Tổng {len(counts)} họ có ca", total))
+    lines.append(line(f"Tổng {len(counts)} họ có ca", total).replace("ngoài mẫu", sample))
     commit = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True).stdout.strip()
     out.write_text(json.dumps({"tag": tag, "mode": "rule", "commit": commit, "cases": rows,

@@ -5,6 +5,10 @@ Trước khi chạy: mọi lab của mục B đang bật (start_labs.sh không n
     zaproxy -daemon -silent -host 127.0.0.1 -port 8090 -dir <thư mục tạm> -config api.disablekey=true
 
     .venv/bin/python docs/do-luong/2026-12-07/scripts/f_zap.py [họ ...]
+    .venv/bin/python docs/do-luong/2026-12-07/scripts/f_zap.py tag=<tag> ca=<mã ca> [ca=<mã ca> ...]
+
+Dạng thứ hai quét lại riêng những ca mà lượt chính gặp lỗi của công cụ (cột `loi`), ghi ra
+raw/F_zap_<tag>.{jsonl,csv}. Lượt chính không bị ghi đè.
 
 Không dùng Backend của hệ thống. ZAP chỉ được trỏ vào URL loopback của từng ca.
 """
@@ -62,6 +66,12 @@ def scan_case(case: dict) -> tuple[dict, dict]:
             seen = through.request(case["phuong_thuc"], harness.loopback(url), headers=headers,
                                    content=body or None)
         record["benign_status"] = seen.status_code
+        # ZAP đưa request vào cây Sites không đồng bộ. Ở request đầu tiên sau khi ZAP khởi động,
+        # lời gọi scan tới trước và bị từ chối với url_not_found (ca B-XSS-P01 của lượt chính).
+        for _ in range(50):
+            if zap("core/view/urls", baseurl=base)["urls"]:
+                break
+            time.sleep(0.2)
         params = {"url": url, "recurse": "false", "inScopeOnly": "false",
                   "method": case["phuong_thuc"]}
         if body:
@@ -107,9 +117,14 @@ def scan_case(case: dict) -> tuple[dict, dict]:
 
 
 def main() -> None:
-    families = sys.argv[1:] or list(CWE)
+    only = {a[3:] for a in sys.argv[1:] if a.startswith("ca=")}
+    tags = [a[4:] for a in sys.argv[1:] if a.startswith("tag=")]
+    suffix = f"_{tags[0]}" if tags else ""
+    if only and not tags:
+        raise SystemExit("quét lại từng ca phải có tag=<tag>")
+    families = [a for a in sys.argv[1:] if "=" not in a] or list(CWE)
     version = zap("core/view/version")["version"]
-    jsonl, table = harness.RAW / "F_zap.jsonl", harness.RAW / "F_zap.csv"
+    jsonl, table = harness.RAW / f"F_zap{suffix}.jsonl", harness.RAW / f"F_zap{suffix}.csv"
     if jsonl.exists():
         raise SystemExit(f"{jsonl.name} đã có; không ghi đè một lượt đã đo")
     with jsonl.open("w", encoding="utf-8") as raw, table.open("w", encoding="utf-8",
@@ -121,6 +136,8 @@ def main() -> None:
             with (harness.CASES / f"B_{family}.csv").open(encoding="utf-8", newline="") as f:
                 cases = list(csv.DictReader(f))
             for case in cases:
+                if only and case["ma_ca"] not in only:
+                    continue
                 row, record = scan_case(case)
                 raw.write(json.dumps(record, ensure_ascii=False) + "\n")
                 raw.flush()

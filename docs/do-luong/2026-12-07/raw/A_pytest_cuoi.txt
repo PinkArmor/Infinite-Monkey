@@ -1,0 +1,10 @@
+2026-12-07T11:05:12+07:00
+c62a4b062ade29f99424a54aa57f375ddeb303e0
+cmd: ../.venv/bin/python -m pytest -q -p no:cacheprovider
+../.venv/lib/python3.12/site-packages/starlette/testclient.py:37
+  /home/jayce/Infinite-Monkey/.venv/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1523 passed, 19 skipped, 1 warning in 62.90s (0:01:02)
+2026-12-07T11:06:20+07:00

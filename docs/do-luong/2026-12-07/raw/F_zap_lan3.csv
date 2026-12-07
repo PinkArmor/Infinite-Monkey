@@ -1,0 +1,2 @@
+ma_ca,ho,cong,tuyen,nhan,mau,zap_phat_hien,alert_khop,alert_khac,so_request_zap,thoi_gian_s,loi
+B-XSS-P01,xss,9001,/xss/html?q=seed,duong,in-sample,1,"Cross Site Scripting (DOM Based) (CWE-79, High); Cross Site Scripting (Reflected) (CWE-79, High)",Content Security Policy (CSP) Header Not Set (CWE-693); Missing Anti-clickjacking Header (CWE-1021); X-Content-Type-Options Header Missing (CWE-693),306,18.2,

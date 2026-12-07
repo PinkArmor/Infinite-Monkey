@@ -1,0 +1,18 @@
+2026-12-07T11:06:59+07:00
+c62a4b062ade29f99424a54aa57f375ddeb303e0
+cmd: JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -o test
+[INFO] Tests run: 11, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.333 s -- in ui.WorkflowUiTest
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.427 s -- in ui.WorkbenchUiTest
+[INFO] Tests run: 28, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.735 s -- in ui.InfiniteMonkeyTabTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.267 s -- in ui.ReportExportTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.186 s -- in ui.WorkbenchResponsivenessTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.414 s -- in service.AnalysisSubmissionServiceTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.667 s -- in contextmenu.InfiniteMonkeyContextMenuTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.015 s -- in config.ExtensionConfigTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.399 s -- in http.HttpTransactionExtractorTest
+[WARNING] Tests run: 7, Failures: 0, Errors: 0, Skipped: 7, Time elapsed: 0.003 s -- in http.BackendIntegrationTest
+[INFO] Tests run: 24, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.529 s -- in http.AiHttpClientTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.634 s -- in extension.BurpExtensionTest
+[WARNING] Tests run: 142, Failures: 0, Errors: 0, Skipped: 7
+[INFO] BUILD SUCCESS
+2026-12-07T11:07:32+07:00

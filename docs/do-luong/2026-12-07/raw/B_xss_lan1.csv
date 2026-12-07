@@ -1,0 +1,3 @@
+ma_ca,ho,lab,cong,tuyen,nhan,mau,ket_luan_goc,nhan_ui,duong_chat,duong_long,confidence,so_request,thoi_gian_s,goi_y_triage,loi,log
+B-XSS-P01,xss,labs.xss.service,9001,/xss/html?q=seed,duong,in-sample,run=possible_xss_needs_browser_verify; verify=confirmed_xss,Confirmed,1,1,1.0,3,44.6,ssti,,B_xss_lan1.jsonl
+B-XSS-P02,xss,labs.xss.service,9001,/xss/attr?q=seed,duong,in-sample,run=active_reflection_evidence,Needs verification,0,1,0.6,2,10.3,ssti,,B_xss_lan1.jsonl

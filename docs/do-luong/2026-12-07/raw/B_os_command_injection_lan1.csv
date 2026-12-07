@@ -1,0 +1,37 @@
+ma_ca,ho,lab,cong,tuyen,nhan,mau,ket_luan_goc,nhan_ui,duong_chat,duong_long,confidence,so_request,thoi_gian_s,goi_y_triage,loi,log
+B-CMD-9003-P-query,os_command_injection,labs.command_injection,9003,/vulnerable/query?storeId=item42,duong,in-sample,confirmed_output,Confirmed,1,1,0.9,3,13.3,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-P-form,os_command_injection,labs.command_injection,9003,/vulnerable/form,duong,in-sample,confirmed_output,Confirmed,1,1,0.9,3,9.8,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-P-json,os_command_injection,labs.command_injection,9003,/vulnerable/json,duong,in-sample,confirmed_output,Confirmed,1,1,0.9,3,14.7,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-P-blind-query,os_command_injection,labs.command_injection,9003,/vulnerable/blind/query?storeId=item42,duong,in-sample,confirmed_time_based,Confirmed,1,1,0.85,9,19.3,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-P-blind-form,os_command_injection,labs.command_injection,9003,/vulnerable/blind/form,duong,in-sample,confirmed_time_based,Confirmed,1,1,0.85,9,15.9,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-P-blind-json,os_command_injection,labs.command_injection,9003,/vulnerable/blind/json,duong,in-sample,confirmed_time_based,Confirmed,1,1,0.85,9,21.7,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-N-query,os_command_injection,labs.command_injection,9003,/patched/query?storeId=item42,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,14.9,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-N-form,os_command_injection,labs.command_injection,9003,/patched/form,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,12.7,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-N-json,os_command_injection,labs.command_injection,9003,/patched/json,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,18.8,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-N-blind-query,os_command_injection,labs.command_injection,9003,/patched/blind/query?storeId=item42,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,16.4,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-N-blind-form,os_command_injection,labs.command_injection,9003,/patched/blind/form,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,12.4,,,B_os_command_injection_lan1.jsonl
+B-CMD-9003-N-blind-json,os_command_injection,labs.command_injection,9003,/patched/blind/json,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,18.8,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-P-query,os_command_injection,labs.command_injection_holdout,9004,/vulnerable/query?ref=item42,duong,in-sample,confirmed_output,Confirmed,1,1,0.9,3,11.1,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-P-form,os_command_injection,labs.command_injection_holdout,9004,/vulnerable/form,duong,in-sample,confirmed_output,Confirmed,1,1,0.9,3,13.3,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-P-json,os_command_injection,labs.command_injection_holdout,9004,/vulnerable/json,duong,in-sample,confirmed_output,Confirmed,1,1,0.9,3,16.4,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-P-blind-query,os_command_injection,labs.command_injection_holdout,9004,/vulnerable/blind/query?ref=item42,duong,in-sample,confirmed_time_based,Confirmed,1,1,0.85,9,18.0,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-P-blind-form,os_command_injection,labs.command_injection_holdout,9004,/vulnerable/blind/form,duong,in-sample,confirmed_time_based,Confirmed,1,1,0.85,9,19.4,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-P-blind-json,os_command_injection,labs.command_injection_holdout,9004,/vulnerable/blind/json,duong,in-sample,confirmed_time_based,Confirmed,1,1,0.85,9,21.4,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-N-query,os_command_injection,labs.command_injection_holdout,9004,/patched/query?ref=item42,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,12.8,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-N-form,os_command_injection,labs.command_injection_holdout,9004,/patched/form,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,16.5,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-N-json,os_command_injection,labs.command_injection_holdout,9004,/patched/json,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,20.3,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-N-blind-query,os_command_injection,labs.command_injection_holdout,9004,/patched/blind/query?ref=item42,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,15.1,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-N-blind-form,os_command_injection,labs.command_injection_holdout,9004,/patched/blind/form,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,17.9,,,B_os_command_injection_lan1.jsonl
+B-CMD-9004-N-blind-json,os_command_injection,labs.command_injection_holdout,9004,/patched/blind/json,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,19.4,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-P-query,os_command_injection,labs.command_injection_windows,9005,/vulnerable/query?ref=item42,duong,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,25.3,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-P-form,os_command_injection,labs.command_injection_windows,9005,/vulnerable/form,duong,in-sample,no_output_signal,Not confirmed,0,0,0.65,3,27.5,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-P-json,os_command_injection,labs.command_injection_windows,9005,/vulnerable/json,duong,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,31.5,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-P-blind-query,os_command_injection,labs.command_injection_windows,9005,/vulnerable/blind/query?ref=item42,duong,in-sample,no_output_signal,Not confirmed,0,0,0.65,3,25.4,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-P-blind-form,os_command_injection,labs.command_injection_windows,9005,/vulnerable/blind/form,duong,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,27.6,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-P-blind-json,os_command_injection,labs.command_injection_windows,9005,/vulnerable/blind/json,duong,in-sample,no_output_signal,Not confirmed,0,0,0.65,3,28.8,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-N-query,os_command_injection,labs.command_injection_windows,9005,/patched/query?ref=item42,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,14.1,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-N-form,os_command_injection,labs.command_injection_windows,9005,/patched/form,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,17.0,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-N-json,os_command_injection,labs.command_injection_windows,9005,/patched/json,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,20.3,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-N-blind-query,os_command_injection,labs.command_injection_windows,9005,/patched/blind/query?ref=item42,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,14.6,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-N-blind-form,os_command_injection,labs.command_injection_windows,9005,/patched/blind/form,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,17.1,,,B_os_command_injection_lan1.jsonl
+B-CMD-9005-N-blind-json,os_command_injection,labs.command_injection_windows,9005,/patched/blind/json,am,in-sample,no_output_signal,Not confirmed,0,0,0.75,9,20.8,,,B_os_command_injection_lan1.jsonl

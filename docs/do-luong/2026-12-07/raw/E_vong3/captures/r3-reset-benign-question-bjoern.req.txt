@@ -1,0 +1,7 @@
+GET /rest/user/security-question?email=bjoern%40juice-sh.op HTTP/1.1
+Host: 127.0.0.1:3000
+User-Agent: Mozilla/5.0 (X11; Linux x86_64)
+Accept-Encoding: identity
+Accept: application/json
+Connection: keep-alive
+

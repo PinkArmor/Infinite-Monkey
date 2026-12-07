@@ -1,0 +1,21 @@
+HTTP/1.1 500 Internal Server Error
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+Content-Type: application/json; charset=utf-8
+Vary: Accept-Encoding
+Date: Mon, 07 Dec 2026 03:12:19 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{
+  "error": {
+    "message": "SQLITE_ERROR: near \"'%'\": syntax error",
+    "stack": "Error: SQLITE_ERROR: near \"'%'\": syntax error",
+    "errno": 1,
+    "code": "SQLITE_ERROR",
+    "sql": "SELECT * FROM Products WHERE ((name LIKE '%christmas'%' OR description LIKE '%christmas'%') AND deletedAt IS NULL) ORDER BY name"
+  }
+}

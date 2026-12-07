@@ -48,10 +48,11 @@ uv lab-9020-authz labs.authorization.service:create_app 9020 --factory
 
 run lab-9112-auth-php "$AUTH/php" php -S 127.0.0.1:9112 router.php
 run lab-9113-auth-node "$AUTH/node" node server.js
-want 9114 && javac -encoding UTF-8 -cp "$AUTH/java/lib/*:$AUTH/java" -d "$LOGS/build/java" \
+# Dựng sẵn một lần: javac và go build tốn vài trăm MB, không nên chạy cùng lúc với mô hình.
+want 9114 && [ ! -f "$LOGS/build/java/AuthLab.class" ] && javac -encoding UTF-8 -cp "$AUTH/java/lib/*:$AUTH/java" -d "$LOGS/build/java" \
   "$AUTH/java/AuthLab.java" > "$LOGS/build/javac.log" 2>&1
-run lab-9114-auth-java "$AUTH/java" java -cp "$AUTH/java/lib/*:$LOGS/build/java" AuthLab
-want 9115 && ( cd "$AUTH/go" && go build -o "$LOGS/build/authlab" . ) > "$LOGS/build/go.log" 2>&1
+run lab-9114-auth-java "$AUTH/java" java -Xmx96m -cp "$AUTH/java/lib/*:$LOGS/build/java" AuthLab
+want 9115 && [ ! -x "$LOGS/build/authlab" ] && ( cd "$AUTH/go" && go build -o "$LOGS/build/authlab" . ) > "$LOGS/build/go.log" 2>&1
 run lab-9115-auth-go "$AUTH/go" "$LOGS/build/authlab"
 run lab-9117-auth-ruby "$AUTH/ruby" ruby server.rb
 echo "đã khởi động, pid ở $LOGS/pids"

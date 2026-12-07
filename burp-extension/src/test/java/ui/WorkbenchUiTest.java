@@ -298,6 +298,23 @@ class WorkbenchUiTest {
   }
 
   @Test
+  void aRunThatEvaluatedNothingIsNotConfirmed() {
+    for (String ended :
+        List.of(
+            "no_active_reflection_signal",
+            "harmless_encoded_reflection",
+            "no_template_signal",
+            "reflected_not_evaluated"))
+      assertEquals(
+          Verification.NOT_CONFIRMED,
+          JobSummary.verification(ReportFixtures.activeRunEnded(ended)),
+          ended);
+    assertEquals(
+        Verification.NEEDS_VERIFICATION,
+        JobSummary.verification(ReportFixtures.activeRunEnded("template_evaluated")));
+  }
+
+  @Test
   void onlyAnExplicitConfirmationCountsAsConfirmed() {
     assertEquals(
         Verification.POTENTIAL, JobSummary.verification(PreviewFixtures.sqlInjectionCompleted()));

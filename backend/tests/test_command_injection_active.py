@@ -630,3 +630,145 @@ def test_posix_ampersand_comment_probe_for_mid_command_injection():
         and ex.marker_is_new_vs_baseline is True
         for ex in run.exchanges
     )
+
+
+def _windows_only_handler(request: httpx.Request) -> httpx.Response:
+    """A target that runs cmd.exe: POSIX payloads come back as literal text."""
+    value = parse_qs(urlsplit(str(request.url)).query, keep_blank_values=True).get(
+        "ref", [""]
+    )[0]
+    markers = _extract_windows_markers(value)
+    if markers:
+        return httpx.Response(
+            200, text=f"one\r\n{markers[0]}\r\n{markers[1]}\r\n", request=request
+        )
+    return httpx.Response(200, text=value + "\r\n", request=request)
+
+
+def _plan_without_platform(service: CommandInjectionActiveService, hint: str | None):
+    return service.create_plan(
+        CommandInjectionPlanRequest(
+            request=HttpRequestData(
+                method="GET", url="http://127.0.0.1:9005/win?ref=one"
+            ),
+            technology_hint=hint,
+        )
+    )
+
+
+def test_unknown_platform_falls_back_to_the_other_platform_output_probes():
+    service = CommandInjectionActiveService(
+        transport=httpx.MockTransport(_windows_only_handler)
+    )
+    # "Uvicorn" is what triage reports for a lab that never names its operating system.
+    plan = _plan_without_platform(service, "Uvicorn")
+    assert plan.recommended_probe_ids == [
+        "posix_semicolon_printf",
+        "posix_pipe_printf",
+    ]
+    assert "names no platform" in plan.preview
+    run = _wait_terminal(
+        service,
+        service.start_run(plan.plan_id, plan.candidates[0].candidate_id, True).run_id,
+    )
+    assert [item.probe_id for item in run.exchanges] == [
+        None,
+        "posix_semicolon_printf",
+        "windows_ampersand_echo",
+        "windows_pipe_echo",
+    ]
+    assert run.request_budget_used == 4
+    assert run.result is not None
+    assert run.result.verdict == CommandInjectionVerdict.CONFIRMED_OUTPUT
+
+
+def test_named_platform_never_sends_the_other_platform_probes():
+    service = CommandInjectionActiveService(
+        transport=httpx.MockTransport(_windows_only_handler)
+    )
+    plan = _plan_without_platform(service, "Linux nginx")
+    assert "names no platform" not in plan.preview
+    run = _wait_terminal(
+        service,
+        service.start_run(plan.plan_id, plan.candidates[0].candidate_id, True).run_id,
+    )
+    assert run.request_budget_used == 9
+    assert all(
+        not (item.probe_id or "").startswith("windows") for item in run.exchanges
+    )
+    assert run.result is not None
+    assert run.result.verdict == CommandInjectionVerdict.NO_OUTPUT_SIGNAL
+
+
+def test_unverified_fallback_marker_is_inconclusive_within_budget():
+    def one_marker_handler(request: httpx.Request) -> httpx.Response:
+        value = parse_qs(urlsplit(str(request.url)).query, keep_blank_values=True).get(
+            "ref", [""]
+        )[0]
+        markers = _extract_windows_markers(value)
+        if markers and value.startswith("&echo"):
+            return httpx.Response(
+                200, text=f"{markers[0]}\r\n{markers[1]}\r\n", request=request
+            )
+        return httpx.Response(200, text="one", request=request)
+
+    service = CommandInjectionActiveService(
+        transport=httpx.MockTransport(one_marker_handler)
+    )
+    plan = _plan_without_platform(service, None)
+    run = _wait_terminal(
+        service,
+        service.start_run(plan.plan_id, plan.candidates[0].candidate_id, True).run_id,
+    )
+    assert run.request_budget_used == 4
+    assert run.result is not None
+    assert run.result.verdict == CommandInjectionVerdict.INCONCLUSIVE
+    assert not any(item.kind == "timing_probe" for item in run.exchanges)
+
+
+def test_unknown_platform_blind_delay_is_found_with_the_fallback_delay(monkeypatch):
+    clock = {"now": 100.0}
+    monkeypatch.setattr(
+        "app.services.command_injection_active_service.time.perf_counter",
+        lambda: clock["now"],
+    )
+
+    def blind_windows_handler(request: httpx.Request) -> httpx.Response:
+        value = parse_qs(urlsplit(str(request.url)).query, keep_blank_values=True).get(
+            "ref", [""]
+        )[0]
+        clock["now"] += 1.05 if "&waitfor /t 1" in value else 0.01
+        return httpx.Response(200, text="completed", request=request)
+
+    service = CommandInjectionActiveService(
+        transport=httpx.MockTransport(blind_windows_handler)
+    )
+    plan = _plan_without_platform(service, "Uvicorn")
+    run = _wait_terminal(
+        service,
+        service.start_run(plan.plan_id, plan.candidates[0].candidate_id, True).run_id,
+    )
+    assert run.request_budget_used == 9
+    timing = [item.probe_id for item in run.exchanges if item.kind == "timing_probe"]
+    assert timing == ["posix_sleep_1s", "windows_waitfor_1s", "windows_waitfor_1s"]
+    assert run.result is not None
+    assert run.result.verdict == CommandInjectionVerdict.CONFIRMED_TIME
+    assert run.result.confidence == 0.8
+    assert any(item.stage == "timing_platform" for item in run.decision_trace)
+
+    # A patched target shows no delay with either platform's probe.
+    quiet = CommandInjectionActiveService(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, text="completed", request=request)
+        )
+    )
+    quiet_plan = _plan_without_platform(quiet, "Uvicorn")
+    quiet_run = _wait_terminal(
+        quiet,
+        quiet.start_run(
+            quiet_plan.plan_id, quiet_plan.candidates[0].candidate_id, True
+        ).run_id,
+    )
+    assert quiet_run.request_budget_used == 9
+    assert quiet_run.result is not None
+    assert quiet_run.result.verdict == CommandInjectionVerdict.NO_OUTPUT_SIGNAL

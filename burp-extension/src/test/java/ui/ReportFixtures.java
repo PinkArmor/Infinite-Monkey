@@ -188,6 +188,11 @@ final class ReportFixtures {
         "cand-1", "query", "q", 1, null, "seed", "hash", List.of("html_text"), "observed");
   }
 
+  /** Active run that ended with the given classification; no browser check has run. */
+  static AnalysisJob activeRunEnded(String classification) {
+    return xssBase().activeUpdated(xssRun(classification));
+  }
+
   private static XssActiveRun xssRun(String classification) {
     var summary =
         new XssEvidenceSummary(

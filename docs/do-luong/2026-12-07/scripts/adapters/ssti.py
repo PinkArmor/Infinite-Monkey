@@ -129,7 +129,10 @@ def ui_label(job: dict) -> str:
         return "Cancelled"
     result = (job["run"] or {}).get("result")
     if result:
-        harmless = {"no_active_reflection_signal", "harmless_encoded_reflection"}
+        # Hai mã cuối là kết cục âm của lượt chạy SSTI; JobSummary nhận chúng từ bản sửa
+        # sau lượt đo gốc (lan1 đo với bản chỉ có hai mã đầu).
+        harmless = {"no_active_reflection_signal", "harmless_encoded_reflection",
+                    "no_template_signal", "reflected_not_evaluated"}
         return ("Not confirmed" if result.get("final_classification") in harmless
                 else "Needs verification")
     findings = (job["result"] or {}).get("findings")

@@ -111,6 +111,25 @@ TIMING_CATALOG = {
 }
 
 
+# When the technology hint names no platform, the plan starts with POSIX probes and falls
+# back to these. The Windows delay and its control are inert in a POSIX shell (an unknown
+# command, no redirection), so a fallback sent to the wrong platform leaves nothing behind.
+FALLBACK_OUTPUT_PROBES = {
+    "posix": ("windows_ampersand_echo", "windows_pipe_echo"),
+    "windows": ("posix_semicolon_printf", "posix_pipe_printf"),
+}
+FALLBACK_TIMING = {
+    "posix": (
+        "windows_waitfor_1s",
+        "&waitfor /t 1 imciwait",
+        "windows_ver_inert_control",
+        "&ver",
+    ),
+    "windows": TIMING_CATALOG["posix"],
+}
+FALLBACK_TIMING_PAIRS = TIMING_PAIR_COUNT - 1
+
+
 class CommandInjectionActiveError(RuntimeError):
     def __init__(self, code: str, message: str):
         self.code = code
@@ -135,6 +154,7 @@ class _Plan:
     planner_source: str
     created_at: float
     expires_at: float
+    platform_explicit: bool = True
 
 
 class CommandInjectionActiveService:
@@ -184,6 +204,7 @@ class CommandInjectionActiveService:
             candidates, request.technology_hint
         )
         platform = PROBES[probe_ids[0]][0]
+        platform_explicit = self._explicit_platform(request.technology_hint) is not None
         (
             timing_probe_id,
             timing_probe_payload,
@@ -205,6 +226,7 @@ class CommandInjectionActiveService:
             planner_source=planner_source,
             created_at=now,
             expires_at=now + self.plan_ttl_seconds,
+            platform_explicit=platform_explicit,
         )
         with self._lock:
             self._expire_plans_locked(now)
@@ -229,6 +251,13 @@ class CommandInjectionActiveService:
                 "A fresh baseline and two independent output probes are sent first. "
                 "If output checks do not confirm the issue, three interleaved 1-second "
                 "delay/control pairs are sent to the same selected input."
+                + (
+                    ""
+                    if platform_explicit
+                    else " The technology hint names no platform, so a silent first "
+                    "probe is followed by the other platform's probe within the same "
+                    "nine-request budget."
+                )
             ),
         )
 
@@ -395,7 +424,12 @@ class CommandInjectionActiveService:
             positives = 0
             errors = 0
             baseline_body = baseline.text
-            for index, probe_id in enumerate(plan.probe_ids, start=2):
+            primary_platform = PROBES[plan.probe_ids[0]][0]
+            queue = list(plan.probe_ids)
+            index = 1
+            while queue:
+                probe_id = queue.pop(0)
+                index += 1
                 if self._is_cancelled(run_id):
                     return
                 stage = (
@@ -450,6 +484,10 @@ class CommandInjectionActiveService:
                     )
                     if session_lost:
                         break
+                    if not plan.platform_explicit:
+                        queue = self._next_output_probes(
+                            index, platform, primary_platform, new_signal, queue
+                        )
                 except CommandInjectionActiveError as exc:
                     errors += 1
                     self._append_exchange(
@@ -489,10 +527,26 @@ class CommandInjectionActiveService:
                     "Both independent benign output markers appeared in responses and were absent from the fresh baseline.",
                     "This confirms command evaluation with output in the response; it does not test blind or time-based injection.",
                 )
+            elif index > OUTPUT_REQUEST_BUDGET:
+                self._finish(
+                    run_id,
+                    CommandInjectionVerdict.INCONCLUSIVE,
+                    0.55,
+                    "One fallback-platform output marker appeared, but its verification probe did not confirm it.",
+                    "The remaining budget is too small for three timing pairs; repeat the check with a technology hint that names the platform.",
+                    evidence_summary=(
+                        f"Output markers: {positives}/2 after trying both platforms; "
+                        f"{index} of {REQUEST_BUDGET} requests used."
+                    ),
+                )
             else:
                 if self._assess_next_step(run_id, plan, positives):
                     self._run_timing_verification(
-                        run_id, plan, source, output_positives=positives
+                        run_id,
+                        plan,
+                        source,
+                        output_positives=positives,
+                        try_fallback=not plan.platform_explicit and positives == 0,
                     )
                 else:
                     self._finish(
@@ -516,6 +570,20 @@ class CommandInjectionActiveService:
             self._request_context.client = None
             self._request_context.cookies_initialized = False
             client.close()
+
+    @staticmethod
+    def _next_output_probes(index, platform, primary_platform, new_signal, queue):
+        """Probe order when the hint names no platform: baseline plus at most three.
+
+        A silent first probe is followed by the first probe of the other platform; only a
+        marker from that platform earns its second, confirming probe.
+        """
+        fallback = FALLBACK_OUTPUT_PROBES[primary_platform]
+        if index == 2 and not new_signal:
+            return [fallback[0]]
+        if index == 3 and platform != primary_platform:
+            return [fallback[1]] if new_signal else []
+        return queue
 
     def _assess_next_step(self, run_id, plan, output_positives):
         if self._is_cancelled(run_id):
@@ -604,16 +672,24 @@ class CommandInjectionActiveService:
             if run and run.state != CommandInjectionState.CANCELLED:
                 run.decision_trace.append(decision)
 
-    def _run_timing_verification(self, run_id, plan, source, *, output_positives):
+    def _run_timing_verification(
+        self, run_id, plan, source, *, output_positives, try_fallback=False
+    ):
         deltas = []
         request_number = OUTPUT_REQUEST_BUDGET + 1
         control_first = True
+        delay_id, delay_payload = plan.timing_probe_id, plan.timing_probe_payload
+        control_id, control_payload = (
+            plan.timing_control_id,
+            plan.timing_control_payload,
+        )
+        primary_delta = None
         for pair_index in range(TIMING_PAIR_COUNT):
             if self._is_cancelled(run_id):
                 return
             actions = [
-                ("control", plan.timing_control_id, plan.timing_control_payload),
-                ("timing_probe", plan.timing_probe_id, plan.timing_probe_payload),
+                ("control", control_id, control_payload),
+                ("timing_probe", delay_id, delay_payload),
             ]
             if not control_first:
                 actions.reverse()
@@ -683,7 +759,31 @@ class CommandInjectionActiveService:
                 return
             deltas.append(timing_ms - control_ms)
             control_first = not control_first
+            if try_fallback and pair_index == 0 and deltas[0] < MIN_PAIR_DELTA_MS:
+                # The platform is unknown and the first platform's delay did nothing:
+                # the two remaining pairs go to the other platform's delay.
+                primary_delta = deltas.pop()
+                platform = PROBES[plan.probe_ids[0]][0]
+                delay_id, delay_payload, control_id, control_payload = FALLBACK_TIMING[
+                    platform
+                ]
+                self._append_decision(
+                    run_id,
+                    CommandInjectionDecisionTrace(
+                        source="rule",
+                        stage="timing_platform",
+                        reason=(
+                            f"The {platform} delay added {primary_delta} ms and the hint names "
+                            "no platform; the two remaining pairs use the other platform's delay."
+                        ),
+                    ),
+                )
 
+        if primary_delta is not None:
+            self._finish_fallback_timing(
+                run_id, deltas, primary_delta, output_positives
+            )
+            return
         median_delta = statistics.median(deltas)
         mad = statistics.median(abs(delta - median_delta) for delta in deltas)
         consistent_pairs = sum(delta >= MIN_PAIR_DELTA_MS for delta in deltas)
@@ -723,6 +823,34 @@ class CommandInjectionActiveService:
                     f"{consistent_pairs}/3 pairs exceeded the control threshold."
                 ),
             )
+
+    def _finish_fallback_timing(self, run_id, deltas, primary_delta, output_positives):
+        """Verdict after the fallback platform's two pairs: both must show the delay."""
+        spread = max(deltas) - min(deltas)
+        summary = (
+            f"Output markers: {output_positives}/2. First-platform delay delta: "
+            f"{primary_delta} ms. Fallback-platform delay deltas: {deltas} ms; "
+            f"{sum(delta >= MIN_TIMING_DELTA_MS for delta in deltas)}/"
+            f"{FALLBACK_TIMING_PAIRS} pairs exceeded the control threshold."
+        )
+        if min(deltas) >= MIN_TIMING_DELTA_MS and spread <= 2 * MAX_TIMING_MAD_MS:
+            self._finish(
+                run_id,
+                CommandInjectionVerdict.CONFIRMED_TIME,
+                0.8,
+                "Both interleaved timing/control pairs of the fallback platform showed a repeatable delay consistent with the fixed one-second probe.",
+                "This is a timing-based signal from two pairs, not proof of the exact command path; retest under stable network conditions.",
+                evidence_summary=summary,
+            )
+            return
+        self._finish(
+            run_id,
+            CommandInjectionVerdict.NO_OUTPUT_SIGNAL,
+            0.7,
+            "No output marker or repeatable timing difference was observed with the probes of either platform.",
+            "Timing signals are affected by network and server load; this check does not rule out other command-injection behavior.",
+            evidence_summary=summary,
+        )
 
     def _send(self, method: str, url: str, body: str | None, request) -> httpx.Response:
         self._validate_target(url)
@@ -873,20 +1001,19 @@ class CommandInjectionActiveService:
             ),
         )
 
+    @staticmethod
+    def _explicit_platform(technology_hint) -> str | None:
+        hint = (technology_hint or "").strip()[:200]
+        if re.search(r"windows|iis|asp\.net|\.net framework", hint, re.I):
+            return "windows"
+        if re.search(r"linux|unix|posix|macos|darwin", hint, re.I):
+            return "posix"
+        return None
+
     def _plan_with_qwen(self, candidates, technology_hint):
         hint = (technology_hint or "").strip()[:200]
-        default_platform = (
-            "windows"
-            if re.search(r"windows|iis|asp\.net|\.net framework", hint, re.I)
-            else "posix"
-        )
-        explicit_platform = (
-            "windows"
-            if re.search(r"windows|iis|asp\.net|\.net framework", hint, re.I)
-            else "posix"
-            if re.search(r"linux|unix|posix|macos|darwin", hint, re.I)
-            else None
-        )
+        explicit_platform = self._explicit_platform(hint)
+        default_platform = "windows" if explicit_platform == "windows" else "posix"
         fallback_probes = (
             ("windows_ampersand_echo", "windows_pipe_echo")
             if default_platform == "windows"

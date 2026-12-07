@@ -495,9 +495,12 @@ class AuthorizationActiveService:
                 record.hits,
             )
         except AuthorizationActiveError as exc:
+            # A wrong candidate id is the same kind of mismatch: the plan has a single
+            # candidate, so the model answered but named something that is not on offer.
             if exc.code in {
                 "AUTHORIZATION_ACTIVE_CITATION",
                 "AUTHORIZATION_VARIANT_REJECTED",
+                "AUTHORIZATION_CANDIDATE_MISMATCH",
             }:
                 record.selected_variant_ids = tuple(
                     item.variant.variant_id for item in record.prepared
@@ -554,11 +557,19 @@ class AuthorizationActiveService:
             TypeError,
             KeyError,
         ):
+            # No usable judgment came back. A judgment that says "not a bug" still
+            # rejects the result below; a missing one must not erase what the replay
+            # showed, so the replay alone decides.
             return _confirm_body(
                 run,
-                confirmed=False,
+                confirmed=bool(foreign),
                 evidence=[evidence],
-                explanation="Qwen did not judge whether this replay is a real bug.",
+                explanation=(
+                    "The replay returned another user's object. Qwen did not return a "
+                    "usable context judgment, so the result rests on the replay alone."
+                    if foreign
+                    else "Qwen did not judge whether this replay is a real bug."
+                ),
             )
         confirmed = bool(foreign and verdict["real_bug"])
         notes = ", ".join(_variant_notes(prepared))

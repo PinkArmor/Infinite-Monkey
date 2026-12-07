@@ -189,6 +189,9 @@ MAX_BODY_CHARS = 256 * 1024
 MAX_REDIRECT_HOPS = 5
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _GET_REDIRECT_STATUSES = frozenset({301, 302, 303})
+# A bypass request rejected for one of these reasons says nothing about the target, so the
+# run continues with the deterministic verification instead of stopping without a next step.
+_VERIFY_AFTER_REJECTION = frozenset({"BYPASS_NOT_GROUNDED", "EVIDENCE_ID_NOT_FOUND"})
 
 
 def stored_render_url(run: XssActiveRunResponse) -> str | None:
@@ -965,7 +968,11 @@ class XssActiveService:
                 self._complete_from_evidence(run_id)
                 return
             if decision.action == XssActiveAction.REQUEST_BYPASS:
-                self._finish_bypass_decision(run_id, plan, decision)
+                if self._finish_bypass_decision(
+                    run_id, plan, decision, verify_when_ungrounded=True
+                ):
+                    return
+                self._verify(run_id, plan, target, strongest_payload)
                 return
             if decision.action == XssActiveAction.REQUEST_VERIFICATION:
                 self._verify(run_id, plan, target, strongest_payload)
@@ -982,7 +989,11 @@ class XssActiveService:
                 self._complete_from_evidence(run_id)
                 return
             if decision.action == XssActiveAction.REQUEST_BYPASS:
-                self._finish_bypass_decision(run_id, plan, decision)
+                if self._finish_bypass_decision(
+                    run_id, plan, decision, verify_when_ungrounded=True
+                ):
+                    return
+                self._verify(run_id, plan, target, strongest_payload)
                 return
             if (
                 decision is not None
@@ -1461,8 +1472,20 @@ class XssActiveService:
         return None
 
     def _finish_bypass_decision(
-        self, run_id: str, plan: _PlanRecord, decision: _ModelDecision
-    ) -> None:
+        self,
+        run_id: str,
+        plan: _PlanRecord,
+        decision: _ModelDecision,
+        *,
+        verify_when_ungrounded: bool = False,
+    ) -> bool:
+        """Close the run on a bypass request; False means the caller must verify.
+
+        The model may ask for bypass before any evidence supports it. That request is
+        rejected, but a rejected choice must not end the run with no next step: with
+        ``verify_when_ungrounded`` the caller continues with the deterministic
+        fresh-token verification, the same path REQUEST_VERIFICATION takes.
+        """
         if self._dom_source_excerpt(
             run_id, plan, self.get_run(run_id).selected_candidate.name
         ):
@@ -1478,7 +1501,7 @@ class XssActiveService:
                 "A page script already writes this parameter, so browser confirm stays the next step.",
             )
             self._complete_from_evidence(run_id)
-            return
+            return True
         rejection = self._policy_rejection(run_id, decision)
         if rejection:
             self._trace(
@@ -1492,8 +1515,10 @@ class XssActiveService:
                 rejection,
                 "Rejected bypass because the evidence does not show a characteristic filter.",
             )
+            if verify_when_ungrounded and rejection in _VERIFY_AFTER_REJECTION:
+                return False
             self._complete_from_evidence(run_id)
-            return
+            return True
         self._trace(
             run_id,
             "policy",
@@ -1511,6 +1536,7 @@ class XssActiveService:
         )
         self._llm_bypass_ready.add(run_id)
         self._complete_from_evidence(run_id)
+        return True
 
     def _complete_from_evidence(self, run_id: str) -> None:
         run = self.get_run(run_id)

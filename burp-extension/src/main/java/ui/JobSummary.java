@@ -327,8 +327,11 @@ final class JobSummary {
       return findingVerification(job, job.result().findings().get(0));
     if (job.activeRun() != null && job.activeRun().result() != null) {
       String classification = job.activeRun().result().finalClassification();
+      // The last two are the SSTI run's negative outcomes: nothing evaluated the probe.
       return "no_active_reflection_signal".equals(classification)
               || "harmless_encoded_reflection".equals(classification)
+              || "no_template_signal".equals(classification)
+              || "reflected_not_evaluated".equals(classification)
           ? Verification.NOT_CONFIRMED
           : Verification.NEEDS_VERIFICATION;
     }

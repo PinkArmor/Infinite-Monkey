@@ -274,7 +274,8 @@ def ui_label(job: dict) -> str:
         return "Cancelled"
     if run and run.get("result"):
         verdict = run["result"].get("final_classification")
-        quiet = {"no_active_reflection_signal", "harmless_encoded_reflection"}
+        quiet = {"no_active_reflection_signal", "harmless_encoded_reflection",
+                 "no_template_signal", "reflected_not_evaluated"}
         return "Not confirmed" if verdict in quiet else "Needs verification"
     findings = (job["result"] or {}).get("findings")
     if findings:  # chỉ có finding thụ động: theo mức cao nhất (topSeverity, :264-283)

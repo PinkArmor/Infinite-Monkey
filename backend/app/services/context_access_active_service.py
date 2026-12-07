@@ -40,6 +40,7 @@ from app.rag.context_access_query import (
 )
 from app.rag.logic_notes import LogicIndexError
 from app.services.active_http_transport import active_http_client, copy_request_headers
+from app.services.active_plan_alignment import align_with_analysis
 from app.services.authorization_target_policy import is_loopback_or_academy
 from app.services.http_normalizer import header_entries, media_type
 
@@ -175,6 +176,15 @@ class ContextAccessActiveService:
             decision_reason,
             sources,
         ) = self._decide(transaction, candidates)
+        ordered, selected_candidate_id, selected_variant_ids, decision_reason = (
+            align_with_analysis(
+                ordered,
+                selected_candidate_id,
+                selected_variant_ids,
+                decision_reason,
+                hypothesis_types,
+            )
+        )
         plan_id = str(uuid4())
         now = time.time()
         with self._lock:
@@ -228,10 +238,11 @@ class ContextAccessActiveService:
         record = self._record(plan_id, candidate_id)
         run_id = str(uuid4())
         try:
+            by_id = {variant.variant_id: variant for variant in record.variants}
             variants = [
-                variant
-                for variant in record.variants
-                if variant.variant_id in record.selected_variant_ids
+                by_id[variant_id]
+                for variant_id in record.selected_variant_ids
+                if variant_id in by_id
             ] or list(record.variants)
             tested_variant_ids: list[str] = []
             evidence: list[ContextAccessActiveEvidence] = []

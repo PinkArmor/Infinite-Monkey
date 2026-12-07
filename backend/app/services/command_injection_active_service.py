@@ -586,85 +586,29 @@ class CommandInjectionActiveService:
         return queue
 
     def _assess_next_step(self, run_id, plan, output_positives):
+        """Whether the timing check runs after output probes that confirmed nothing.
+
+        It always does (ADR 007). The model used to be asked and could answer "stop", which
+        ended the run with six of the nine confirmed requests unsent and blind injection
+        untested; on 2026-12-07 that answer came back for vulnerable blind routes as soon as
+        the output evidence looked slightly different. The step sends only fixed delay and
+        control payloads within the budget the user confirmed, so a rule decides it.
+        """
+        del plan
         if self._is_cancelled(run_id):
             return False
-        if self.llm_client_factory is None:
-            self._append_decision(
-                run_id,
-                CommandInjectionDecisionTrace(
-                    source="rule",
-                    stage="next_step",
-                    reason="Output verification was incomplete; policy schedules the bounded timing/control check.",
+        self._append_decision(
+            run_id,
+            CommandInjectionDecisionTrace(
+                source="rule",
+                stage="next_step",
+                reason=(
+                    f"Output markers: {output_positives}/2. Output verification was "
+                    "incomplete; policy schedules the bounded timing/control check."
                 ),
-            )
-            return True
-        try:
-            client = self.llm_client_factory()
-            if not isinstance(client, ConstrainedLLMClient):
-                raise TypeError(
-                    "The planner client does not support constrained output."
-                )
-            run = self.get_run(run_id)
-            output_evidence = [
-                {
-                    "probe_id": exchange.probe_id,
-                    "status": exchange.response_status_code,
-                    "elapsed_ms": exchange.elapsed_ms,
-                    "new_output_marker": exchange.marker_is_new_vs_baseline,
-                }
-                for exchange in run.exchanges
-                if exchange.kind in {"probe", "verification"}
-            ]
-            platform = PROBES[plan.probe_ids[0]][0]
-            prompt = (
-                "Choose the next bounded step after output-based command-injection probes for an authorized test. "
-                "Allowed actions are run_timing or stop. If output has not been confirmed and the session is "
-                "valid, prefer run_timing to check a blind delay with three interleaved control pairs. "
-                "Never claim a vulnerability from technology names or one response. Do not invent payloads.\n"
-                f"platform: {platform}\n"
-                f"independent_output_markers: {output_positives}/2\n"
-                f"output_probe_evidence: {json.dumps(output_evidence, separators=(',', ':'))}\n"
-                "Return only action and a short reason."
-            )
-            schema = {
-                "type": "object",
-                "properties": {
-                    "action": {"type": "string", "enum": ["run_timing", "stop"]},
-                    "reason": {"type": "string", "maxLength": 240},
-                },
-                "required": ["action", "reason"],
-                "additionalProperties": False,
-            }
-            raw = json.loads(client.generate_with_schema(prompt, schema))
-            action = raw.get("action")
-            if action not in {"run_timing", "stop"}:
-                raise ValueError("The model selected an action outside the allowlist.")
-            self._append_decision(
-                run_id,
-                CommandInjectionDecisionTrace(
-                    source="qwen",
-                    stage="next_step",
-                    reason=(
-                        f"Qwen selected the bounded timing follow-up after {output_positives}/2 "
-                        "output markers were observed; the backend will send three "
-                        "interleaved one-second control/probe pairs."
-                        if action == "run_timing"
-                        else f"Qwen selected stop after {output_positives}/2 output markers; "
-                        "no timing requests were sent, and this does not rule out blind injection."
-                    ),
-                ),
-            )
-            return action == "run_timing"
-        except Exception:
-            self._append_decision(
-                run_id,
-                CommandInjectionDecisionTrace(
-                    source="rule",
-                    stage="next_step",
-                    reason="Qwen next-step planning failed; deterministic policy schedules the bounded timing/control check.",
-                ),
-            )
-            return True
+            ),
+        )
+        return True
 
     def _append_decision(self, run_id, decision):
         with self._lock:

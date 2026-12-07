@@ -11,8 +11,10 @@ Nó hỗ trợ query, form-urlencoded và JSON, với giới hạn tối đa ch�
 mỗi input. XXE tạo plan liệt kê XML text/tail/attribute, cho chọn một vị trí text
 rồi mới chạy tối đa bốn request trên target loopback; giữ cookie phiên và hỗ trợ
 **Cancel Active** giữa các request.
-Qwen xếp thứ tự input, chọn probe output và chọn tiếp tục/dừng trước
-bước timing từ các lựa chọn backend cho phép; backend tự dựng payload, đo và kết luận.
+Qwen xếp thứ tự input và chọn probe output từ các lựa chọn backend cho phép; bước timing
+do luật quyết định khi output chưa xác nhận được ([ADR 007](docs/adr/007-deterministic-continuations-for-model-choices.md));
+backend tự dựng payload, đo và kết luận. Khi triage không nêu nền tảng, backend thử
+thêm probe của nền tảng còn lại trong cùng ngân sách chín request.
 XSS/SSTI đi theo rule, prompt và active verification;
 Authentication/Authorization có corpus FAISS riêng, Qwen chọn hypothesis hoặc
 biến thể trong allowlist, backend gửi request bounded và confirmation replay.

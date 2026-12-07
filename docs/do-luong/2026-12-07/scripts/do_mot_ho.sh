@@ -25,6 +25,23 @@ bash "$HERE/start_labs.sh" "$LOGS" "$@" > /dev/null
 for _ in $(seq 60); do
   curl -s -m 2 -o /dev/null http://127.0.0.1:8000/docs && break; sleep 1
 done
+# Hai lần nạp lớn không được trùng nhau: gỡ mô hình khỏi bộ nhớ, cho Backend nạp mô hình
+# embedding và chỉ mục FAISS của họ đang đo (route retrieve, không gửi gì tới lab), rồi mới
+# nạp lại mô hình ngôn ngữ.
+curl -s -m 30 -o /dev/null http://127.0.0.1:11434/api/generate -d '{"model":"qwen3.5:2b","keep_alive":0}'
+case "$FAMILY" in
+  authentication_logic) RETRIEVE=authentication/retrieve ;;
+  authorization_logic) RETRIEVE=authorization/retrieve ;;
+  jwt_oauth) RETRIEVE=jwt-oauth/retrieve ;;
+  context_access_control) RETRIEVE=context-access/retrieve ;;
+  *) RETRIEVE= ;;
+esac
+if [ -n "$RETRIEVE" ]; then
+  sleep 5
+  curl -s -m 180 -o /dev/null -w "nạp kho tri thức: HTTP %{http_code} sau %{time_total}s\n" \
+    -H 'Content-Type: application/json' "http://127.0.0.1:8000/api/v1/$RETRIEVE" \
+    -d '{"request":{"method":"GET","url":"http://127.0.0.1:9/khoi-dong","headers":{},"body":""},"response":{"status_code":200,"headers":{},"body":""}}'
+fi
 # Gọi thử mô hình bằng đúng tham số Backend dùng (num_ctx 4096) để mô hình nằm sẵn trong bộ nhớ.
 curl -s -m 120 -o /dev/null http://127.0.0.1:11434/api/generate \
   -d '{"model":"qwen3.5:2b","prompt":"ok","stream":false,"think":false,"options":{"num_predict":1,"num_ctx":4096,"temperature":0}}'

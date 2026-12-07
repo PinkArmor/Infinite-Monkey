@@ -140,6 +140,32 @@ class Context:
             time.sleep(interval)
 
 
+OLLAMA_GENERATE = "http://127.0.0.1:11434/api/generate"
+MODEL_PING = {"model": "qwen3.5:2b", "prompt": "ok", "stream": False, "think": False,
+              "options": {"num_predict": 1, "num_ctx": 4096, "temperature": 0}}
+
+
+def ensure_model(record: dict) -> None:
+    """Chờ mô hình sẵn sàng trước mỗi ca, như người dùng kiểm tra Ollama trước khi bấm.
+
+    Máy đo có 2,9 GB RAM và nhân Linux đã nhiều lần diệt tiến trình mô hình vì hết bộ nhớ.
+    Không có bước này, mọi ca sau lần diệt đó trả MODEL_UNAVAILABLE trong 0,1 giây và phép
+    đo ghi lại sự cố của máy thay vì hành vi của hệ thống. Bước này không gọi Backend, không
+    gửi gì tới lab và không tính vào thời gian của ca.
+    """
+    for attempt in range(1, 7):
+        try:
+            if httpx.post(OLLAMA_GENERATE, json=MODEL_PING, timeout=180.0).status_code == 200:
+                if attempt > 1:
+                    record["notes"].append({"at": now(), "text":
+                                            f"mô hình chỉ sẵn sàng ở lần gọi thử thứ {attempt}"})
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(10)
+    record["notes"].append({"at": now(), "text": "mô hình không sẵn sàng sau 6 lần gọi thử"})
+
+
 def fill(text: str, values: dict[str, str]) -> str:
     for key, value in values.items():
         text = text.replace("{" + key + "}", value)
@@ -243,6 +269,7 @@ def run_case(adapter, case: dict, log_name: str) -> tuple[dict, dict]:
     outcome: dict = {}
     started = time.perf_counter()
     try:
+        ensure_model(record)
         if hasattr(adapter, "before_case"):
             adapter.before_case(ctx, case)
         common_prepare(ctx, case)

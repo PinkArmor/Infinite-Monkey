@@ -370,7 +370,8 @@ def test_timing_verification_confirmed_and_qwen_stop_and_variance_rejection(
             clock["now"] += 0.01
         return httpx.Response(200, text="completed", request=request)
 
-    # 1. Qwen selects stop -> stops after 3 output requests
+    # 1. The timing check is scheduled by rule (ADR 007): a planner that would answer
+    #    "stop" is not asked, so a blind delay is still found.
     stop_planner = _FakePlanner(
         [
             ValueError("skip planning"),
@@ -394,9 +395,13 @@ def test_timing_verification_confirmed_and_qwen_stop_and_variance_rejection(
             plan_stop.plan_id, plan_stop.candidates[0].candidate_id, True
         ).run_id,
     )
-    assert run_stop.request_budget_used == 3
+    assert run_stop.request_budget_used == 9
     assert run_stop.result is not None
-    assert run_stop.result.verdict == CommandInjectionVerdict.NO_OUTPUT_SIGNAL
+    assert run_stop.result.verdict == CommandInjectionVerdict.CONFIRMED_TIME
+    assert len(stop_planner.prompts) == 1
+    assert [
+        item.source for item in run_stop.decision_trace if item.stage == "next_step"
+    ] == ["rule"]
 
     # 2. Qwen selects run_timing -> 9 requests, confirms blind timing
     time_planner = _FakePlanner(

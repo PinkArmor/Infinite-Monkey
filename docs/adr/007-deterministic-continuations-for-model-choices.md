@@ -46,6 +46,12 @@ its choice cannot be used.
    (`&waitfor /t 1 imciwait`) and its control (`&ver`) are unknown commands in a POSIX shell
    and redirect nothing, so sending them to the wrong platform leaves nothing behind. A hint
    that names a platform behaves exactly as before.
+   The timing check itself is now scheduled by rule. The model used to be asked whether to
+   run it and could answer "stop". With the fallback probe in the output evidence it gave
+   that answer on four vulnerable blind routes of the POSIX labs in the first re-measurement
+   (`raw/B_os_command_injection_sau1.*`), and on three `cmd.exe` routes in the baseline.
+   The check sends fixed delay and control payloads inside the confirmed budget, and it is
+   the only test for blind injection, so the model is no longer consulted at that step.
 4. **JWT/OAuth and context-access plans.** The candidate of the highest-ranked analysis
    hypothesis that has a candidate is the one that runs; without such a hypothesis the
    planner's pick stands. The planner's variants go first and the candidate's remaining
@@ -81,7 +87,10 @@ verification, for the two SSTI outcomes in which nothing evaluated the probe
   made after reading the misses of these exact cases. Both columns are reported in
   `docs/do-luong/2026-12-07/ket_qua.md`; only the "before" column is a measurement of the
   system as it was.
-- Tests: `test_command_injection_active.py` gains four tests for the unnamed platform;
+- A command-injection run without an output marker always sends its six timing requests;
+  before, a "stop" answer from the model ended it after three.
+- Tests: `test_command_injection_active.py` gains four tests for the unnamed platform and
+  the test that pinned the model's "stop" now asserts the timing check runs;
   `test_xss_active_api.py` and `test_xss_browser_verification_api.py` are updated where they
   pinned the old stop and the single fallback.
 

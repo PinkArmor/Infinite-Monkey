@@ -1,0 +1,125 @@
+{
+  "id": "R3-SQLI-05",
+  "family": "sql_injection",
+  "label": "benign",
+  "reference": "https://github.com/juice-shop/juice-shop/blob/master/data/static/challenges.yml",
+  "description": "Đối chứng cho ephemeralAccountantChallenge: đăng nhập tài khoản accountant không tồn tại với mật khẩu sai, 401, không payload.",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://127.0.0.1:3000/rest/user/login",
+      "headers": {
+        "Host": "127.0.0.1:3000",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64)",
+        "Accept-Encoding": "identity",
+        "Accept": "application/json",
+        "Connection": "keep-alive",
+        "Content-Type": "application/json",
+        "Content-Length": "69"
+      },
+      "header_entries": [
+        {
+          "name": "Host",
+          "value": "127.0.0.1:3000"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Mozilla/5.0 (X11; Linux x86_64)"
+        },
+        {
+          "name": "Accept-Encoding",
+          "value": "identity"
+        },
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json"
+        },
+        {
+          "name": "Content-Length",
+          "value": "69"
+        }
+      ],
+      "body": "{\"email\": \"acc0unt4nt@juice-sh.op\", \"password\": \"khong-co-tai-khoan\"}",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 401,
+      "headers": {
+        "Access-Control-Allow-Origin": "*",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Feature-Policy": "payment 'self'",
+        "X-Recruiting": "/#/jobs",
+        "Content-Type": "text/html; charset=utf-8",
+        "ETag": "W/\"1a-ARJvVK+smzAF3QQve2mDSG+3Eus\"",
+        "Vary": "Accept-Encoding",
+        "Date": "Mon, 07 Dec 2026 03:12:20 GMT",
+        "Connection": "keep-alive",
+        "Keep-Alive": "timeout=5"
+      },
+      "header_entries": [
+        {
+          "name": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "name": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "name": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "name": "Feature-Policy",
+          "value": "payment 'self'"
+        },
+        {
+          "name": "X-Recruiting",
+          "value": "/#/jobs"
+        },
+        {
+          "name": "Content-Type",
+          "value": "text/html; charset=utf-8"
+        },
+        {
+          "name": "ETag",
+          "value": "W/\"1a-ARJvVK+smzAF3QQve2mDSG+3Eus\""
+        },
+        {
+          "name": "Vary",
+          "value": "Accept-Encoding"
+        },
+        {
+          "name": "Date",
+          "value": "Mon, 07 Dec 2026 03:12:20 GMT"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Keep-Alive",
+          "value": "timeout=5"
+        }
+      ],
+      "body": "Invalid email or password.",
+      "response_time_ms": null,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": null,
+      "response_time_source": null
+    }
+  },
+  "expected": [],
+  "dataset": "juice_shop",
+  "captured_at": "2026-12-07T10:12:20.147355+07:00",
+  "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

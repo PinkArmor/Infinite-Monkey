@@ -1,0 +1,317 @@
+{
+ "tag": "lan1",
+ "mode": "rule",
+ "commit": "1271ef4",
+ "cases": [
+  {
+   "case_id": "R3-RESET-01",
+   "family": "password_reset",
+   "label": "vulnerable",
+   "expected": [
+    "Password reset accepted without a token"
+   ],
+   "predicted": [
+    "Password reset accepted without a token"
+   ],
+   "dung": true,
+   "ms": 0.66,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-02",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.1,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-03",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.16,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-04",
+   "family": "password_reset",
+   "label": "vulnerable",
+   "expected": [
+    "Password reset accepted without a token"
+   ],
+   "predicted": [
+    "Password reset accepted without a token"
+   ],
+   "dung": true,
+   "ms": 0.11,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-05",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.04,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-06",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.06,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-07",
+   "family": "password_reset",
+   "label": "vulnerable",
+   "expected": [
+    "Password reset accepted without a token"
+   ],
+   "predicted": [
+    "Password reset accepted without a token"
+   ],
+   "dung": true,
+   "ms": 0.09,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-08",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.04,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-09",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.04,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-10",
+   "family": "password_reset",
+   "label": "vulnerable",
+   "expected": [
+    "Password reset accepted without a token"
+   ],
+   "predicted": [
+    "Password reset accepted without a token"
+   ],
+   "dung": true,
+   "ms": 0.09,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-11",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.03,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-12",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.04,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-13",
+   "family": "password_reset",
+   "label": "vulnerable",
+   "expected": [
+    "Password reset accepted without a token"
+   ],
+   "predicted": [
+    "Password reset accepted without a token"
+   ],
+   "dung": true,
+   "ms": 0.09,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-14",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.03,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-15",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.03,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-16",
+   "family": "password_reset",
+   "label": "vulnerable",
+   "expected": [
+    "Password reset accepted without a token"
+   ],
+   "predicted": [
+    "Password reset accepted without a token"
+   ],
+   "dung": true,
+   "ms": 0.09,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-17",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.03,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-RESET-18",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.03,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-SQLI-01",
+   "family": "sql_injection",
+   "label": "vulnerable",
+   "expected": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "predicted": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "dung": true,
+   "ms": 0.26,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-SQLI-02",
+   "family": "sql_injection",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.07,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-SQLI-03",
+   "family": "sql_injection",
+   "label": "vulnerable",
+   "expected": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "predicted": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "dung": true,
+   "ms": 0.58,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-SQLI-04",
+   "family": "sql_injection",
+   "label": "vulnerable",
+   "expected": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "predicted": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "dung": true,
+   "ms": 0.56,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R3-SQLI-05",
+   "family": "sql_injection",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.07,
+   "error": null,
+   "diagnostics": []
+  }
+ ],
+ "counts": {
+  "password_reset": {
+   "tp": 6,
+   "fn": 0,
+   "fp": 0,
+   "tn": 12
+  },
+  "sql_injection": {
+   "tp": 3,
+   "fn": 0,
+   "fp": 0,
+   "tn": 2
+  }
+ },
+ "table": [
+  "| Họ | Ca | TP | FN | FP | TN | TPR | FPR | Youden | Mẫu |",
+  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+  "| SQL Injection | 5 | 3 | 0 | 0 | 2 | 1,000 | 0,000 | 1,000 | ngoài mẫu |",
+  "| Account Recovery/Password Reset | 18 | 6 | 0 | 0 | 12 | 1,000 | 0,000 | 1,000 | ngoài mẫu |",
+  "| Tổng 2 họ có ca | 23 | 9 | 0 | 0 | 14 | 1,000 | 0,000 | 1,000 | ngoài mẫu |"
+ ]
+}

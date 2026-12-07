@@ -1,0 +1,112 @@
+{
+  "id": "R3-SQLI-01",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "https://github.com/juice-shop/juice-shop/blob/master/data/static/challenges.yml",
+  "description": "christmasSpecialChallenge: bước dò điểm chèn. Một dấu nháy sau từ khóa làm SQLite trả 500 kèm 'SQLITE_ERROR: near ...: syntax error' và nguyên câu truy vấn: payload SQL trong query.q cộng chữ ký lỗi DBMS.",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/rest/products/search?q=christmas%27",
+      "headers": {
+        "Host": "127.0.0.1:3000",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64)",
+        "Accept-Encoding": "identity",
+        "Accept": "application/json",
+        "Connection": "keep-alive"
+      },
+      "header_entries": [
+        {
+          "name": "Host",
+          "value": "127.0.0.1:3000"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Mozilla/5.0 (X11; Linux x86_64)"
+        },
+        {
+          "name": "Accept-Encoding",
+          "value": "identity"
+        },
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        }
+      ],
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 500,
+      "headers": {
+        "Access-Control-Allow-Origin": "*",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Feature-Policy": "payment 'self'",
+        "X-Recruiting": "/#/jobs",
+        "Content-Type": "application/json; charset=utf-8",
+        "Vary": "Accept-Encoding",
+        "Date": "Mon, 07 Dec 2026 03:12:19 GMT",
+        "Connection": "keep-alive",
+        "Keep-Alive": "timeout=5"
+      },
+      "header_entries": [
+        {
+          "name": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "name": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "name": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "name": "Feature-Policy",
+          "value": "payment 'self'"
+        },
+        {
+          "name": "X-Recruiting",
+          "value": "/#/jobs"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "name": "Vary",
+          "value": "Accept-Encoding"
+        },
+        {
+          "name": "Date",
+          "value": "Mon, 07 Dec 2026 03:12:19 GMT"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Keep-Alive",
+          "value": "timeout=5"
+        }
+      ],
+      "body": "{\n  \"error\": {\n    \"message\": \"SQLITE_ERROR: near \\\"'%'\\\": syntax error\",\n    \"stack\": \"Error: SQLITE_ERROR: near \\\"'%'\\\": syntax error\",\n    \"errno\": 1,\n    \"code\": \"SQLITE_ERROR\",\n    \"sql\": \"SELECT * FROM Products WHERE ((name LIKE '%christmas'%' OR description LIKE '%christmas'%') AND deletedAt IS NULL) ORDER BY name\"\n  }\n}",
+      "response_time_ms": null,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": null,
+      "response_time_source": null
+    }
+  },
+  "expected": [
+    "SQL Injection (error-based indicator)"
+  ],
+  "dataset": "juice_shop",
+  "captured_at": "2026-12-07T10:12:19.447355+07:00",
+  "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

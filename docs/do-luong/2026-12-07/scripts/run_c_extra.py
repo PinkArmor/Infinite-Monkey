@@ -1,7 +1,11 @@
 """Các kịch bản của mục C không dùng lại ca của mục B: hủy lượt chạy Command Injection và
 năm lớp chặn của XXE. Điều kiện hoàn thành của từng kịch bản nằm ở cases/C_kich_ban.csv.
 
-    .venv/bin/python docs/do-luong/2026-12-07/scripts/run_c_extra.py <tệp log của lab 9006> <tệp log của lab 9003>
+    .venv/bin/python docs/do-luong/2026-12-07/scripts/run_c_extra.py <tệp log của lab 9006> <tệp log của lab 9003> <tag>
+
+Lượt lan1 chạy khi log của lab còn bị đệm (lab chưa bật PYTHONUNBUFFERED), nên phép đếm
+"lab nhận thêm bao nhiêu request" của lượt đó không dùng được; lượt lan2 chạy lại với log
+ghi ngay.
 
 Hai tệp log là log truy cập uvicorn của lab (start_labs.sh ghi), dùng để đếm số request lab
 thật sự nhận trong lúc chạy từng kịch bản.
@@ -113,7 +117,7 @@ def main() -> None:
                   "XXE_TARGET_NOT_LOOPBACK", xxe_log),
         cmdi_cancel(cmdi_log),
     ]
-    out = harness.RAW / "C_kich_ban_bo_sung.jsonl"
+    out = harness.RAW / f"C_kich_ban_bo_sung_{sys.argv[3]}.jsonl"
     if out.exists():
         raise SystemExit(f"{out.name} đã có; không ghi đè một lượt đã đo")
     with out.open("w", encoding="utf-8") as handle:

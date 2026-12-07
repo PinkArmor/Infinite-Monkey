@@ -312,17 +312,18 @@ def main() -> int:
     parser.add_argument("--family", required=True)
     parser.add_argument("--tag", required=True, help="tên lượt chạy, ví dụ lan1")
     parser.add_argument("--only", nargs="*", help="chỉ chạy các mã ca này (kiểm bộ chạy)")
+    parser.add_argument("--set", default="B", help="tiền tố của bộ ca: B (mặc định) hoặc F2")
     args = parser.parse_args()
 
     sys.path.insert(0, str(HERE))
     adapter = importlib.import_module(f"adapters.{args.family}")
-    with (CASES / f"B_{args.family}.csv").open(encoding="utf-8", newline="") as handle:
+    with (CASES / f"{args.set}_{args.family}.csv").open(encoding="utf-8", newline="") as handle:
         cases = list(csv.DictReader(handle))
     if args.only:
         cases = [c for c in cases if c["ma_ca"] in set(args.only)]
     RAW.mkdir(exist_ok=True)
-    jsonl = RAW / f"B_{args.family}_{args.tag}.jsonl"
-    table = RAW / f"B_{args.family}_{args.tag}.csv"
+    jsonl = RAW / f"{args.set}_{args.family}_{args.tag}.jsonl"
+    table = RAW / f"{args.set}_{args.family}_{args.tag}.csv"
     if jsonl.exists() or table.exists():
         parser.error(f"{jsonl.name} đã có; đặt --tag khác, không ghi đè một lượt đã đo")
     with jsonl.open("w", encoding="utf-8") as raw, table.open(

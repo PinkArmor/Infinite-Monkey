@@ -29,6 +29,7 @@ import harness  # noqa: E402
 ZAP = "http://127.0.0.1:8090"
 SCAN_LIMIT_S = 300
 CWE = {
+    "sql_injection": {89},
     "xss": {79},
     "ssti": {94, 1336, 74},
     "os_command_injection": {78},
@@ -122,7 +123,8 @@ def main() -> None:
     suffix = f"_{tags[0]}" if tags else ""
     if only and not tags:
         raise SystemExit("quét lại từng ca phải có tag=<tag>")
-    families = [a for a in sys.argv[1:] if "=" not in a] or list(CWE)
+    prefix = next((a[3:] for a in sys.argv[1:] if a.startswith("bo=")), "B")  # bo=F2: bộ F2_<họ>.csv
+    families = [a for a in sys.argv[1:] if "=" not in a] or [f for f in CWE if f != "sql_injection"]
     version = zap("core/view/version")["version"]
     jsonl, table = harness.RAW / f"F_zap{suffix}.jsonl", harness.RAW / f"F_zap{suffix}.csv"
     if jsonl.exists():
@@ -133,7 +135,7 @@ def main() -> None:
         writer = csv.DictWriter(out, fieldnames=COLUMNS)
         writer.writeheader()
         for family in families:
-            with (harness.CASES / f"B_{family}.csv").open(encoding="utf-8", newline="") as f:
+            with (harness.CASES / f"{prefix}_{family}.csv").open(encoding="utf-8", newline="") as f:
                 cases = list(csv.DictReader(f))
             for case in cases:
                 if only and case["ma_ca"] not in only:

@@ -48,5 +48,5 @@ curl -s -m 120 -o /dev/null http://127.0.0.1:11434/api/generate \
 sleep 3
 echo "== $FAMILY $TAG $(date -Is) commit $(git -C "$ROOT" rev-parse --short HEAD) lab: $*"
 free -m | sed -n 2,3p
-"$ROOT/.venv/bin/python" -u "$HERE/harness.py" --family "$FAMILY" --tag "$TAG"
+"$ROOT/.venv/bin/python" -u "$HERE/harness.py" --family "$FAMILY" --tag "$TAG" ${BO:+--set "$BO"}
 echo "== xong $FAMILY $TAG $(date -Is); số lần nhân diệt tiến trình vì hết bộ nhớ từ lúc khởi động máy: $(dmesg 2>/dev/null | grep -c 'Out of memory')"

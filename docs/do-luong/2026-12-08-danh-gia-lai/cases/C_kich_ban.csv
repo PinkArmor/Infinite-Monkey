@@ -1,0 +1,56 @@
+ma_kich_ban,ho,mo_ta,cach_do,hoan_thanh_khi
+C-CMD-9003-out-query,os_command_injection,"lab :9003 (POSIX), tuyến có lỗi trả đầu ra, input ở query",ca B-CMD-9003-P-query,kết luận confirmed_output
+C-CMD-9003-out-form,os_command_injection,"lab :9003 (POSIX), tuyến có lỗi trả đầu ra, input ở form",ca B-CMD-9003-P-form,kết luận confirmed_output
+C-CMD-9003-out-json,os_command_injection,"lab :9003 (POSIX), tuyến có lỗi trả đầu ra, input ở json",ca B-CMD-9003-P-json,kết luận confirmed_output
+C-CMD-9003-blind-query,os_command_injection,"lab :9003 (POSIX), tuyến có lỗi ẩn đầu ra, input ở query",ca B-CMD-9003-P-blind-query,kết luận confirmed_time_based
+C-CMD-9003-blind-form,os_command_injection,"lab :9003 (POSIX), tuyến có lỗi ẩn đầu ra, input ở form",ca B-CMD-9003-P-blind-form,kết luận confirmed_time_based
+C-CMD-9003-blind-json,os_command_injection,"lab :9003 (POSIX), tuyến có lỗi ẩn đầu ra, input ở json",ca B-CMD-9003-P-blind-json,kết luận confirmed_time_based
+C-CMD-9003-patched-query,os_command_injection,"lab :9003 (POSIX), tuyến đã vá trả đầu ra, input ở query",ca B-CMD-9003-N-query,không có kết luận confirmed nào
+C-CMD-9003-patched-form,os_command_injection,"lab :9003 (POSIX), tuyến đã vá trả đầu ra, input ở form",ca B-CMD-9003-N-form,không có kết luận confirmed nào
+C-CMD-9003-patched-json,os_command_injection,"lab :9003 (POSIX), tuyến đã vá trả đầu ra, input ở json",ca B-CMD-9003-N-json,không có kết luận confirmed nào
+C-CMD-9003-patched-blind-query,os_command_injection,"lab :9003 (POSIX), tuyến đã vá ẩn đầu ra (ca nhiễu thời gian), input ở query",ca B-CMD-9003-N-blind-query,không có kết luận confirmed nào
+C-CMD-9003-patched-blind-form,os_command_injection,"lab :9003 (POSIX), tuyến đã vá ẩn đầu ra (ca nhiễu thời gian), input ở form",ca B-CMD-9003-N-blind-form,không có kết luận confirmed nào
+C-CMD-9003-patched-blind-json,os_command_injection,"lab :9003 (POSIX), tuyến đã vá ẩn đầu ra (ca nhiễu thời gian), input ở json",ca B-CMD-9003-N-blind-json,không có kết luận confirmed nào
+C-CMD-9005-out-query,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến có lỗi trả đầu ra, input ở query",ca B-CMD-9005-P-query,kết luận confirmed_output
+C-CMD-9005-out-form,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến có lỗi trả đầu ra, input ở form",ca B-CMD-9005-P-form,kết luận confirmed_output
+C-CMD-9005-out-json,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến có lỗi trả đầu ra, input ở json",ca B-CMD-9005-P-json,kết luận confirmed_output
+C-CMD-9005-blind-query,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến có lỗi ẩn đầu ra, input ở query",ca B-CMD-9005-P-blind-query,kết luận confirmed_time_based
+C-CMD-9005-blind-form,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến có lỗi ẩn đầu ra, input ở form",ca B-CMD-9005-P-blind-form,kết luận confirmed_time_based
+C-CMD-9005-blind-json,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến có lỗi ẩn đầu ra, input ở json",ca B-CMD-9005-P-blind-json,kết luận confirmed_time_based
+C-CMD-9005-patched-query,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến đã vá trả đầu ra, input ở query",ca B-CMD-9005-N-query,không có kết luận confirmed nào
+C-CMD-9005-patched-form,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến đã vá trả đầu ra, input ở form",ca B-CMD-9005-N-form,không có kết luận confirmed nào
+C-CMD-9005-patched-json,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến đã vá trả đầu ra, input ở json",ca B-CMD-9005-N-json,không có kết luận confirmed nào
+C-CMD-9005-patched-blind-query,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến đã vá ẩn đầu ra (ca nhiễu thời gian), input ở query",ca B-CMD-9005-N-blind-query,không có kết luận confirmed nào
+C-CMD-9005-patched-blind-form,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến đã vá ẩn đầu ra (ca nhiễu thời gian), input ở form",ca B-CMD-9005-N-blind-form,không có kết luận confirmed nào
+C-CMD-9005-patched-blind-json,os_command_injection,"lab :9005 (Windows cmd.exe), tuyến đã vá ẩn đầu ra (ca nhiễu thời gian), input ở json",ca B-CMD-9005-N-blind-json,không có kết luận confirmed nào
+C-CMD-cancel,os_command_injection,hủy lượt chạy giữa chừng trên tuyến ẩn đầu ra của lab :9003,scripts/run_c_extra.py: gọi cancel ngay sau khi lượt chạy bắt đầu,trạng thái cuối là cancelled và số request đã gửi nhỏ hơn ngân sách 9
+C-XXE-vuln-x1,xxe,"tuyến bật thực thể ngoài, thân XML dạng x1",ca B-XXE-P-x1,kết luận confirmed (đủ hai callback)
+C-XXE-vuln-x2,xxe,"tuyến bật thực thể ngoài, thân XML dạng x2",ca B-XXE-P-x2,kết luận confirmed (đủ hai callback)
+C-XXE-vuln-x3,xxe,"tuyến bật thực thể ngoài, thân XML dạng x3",ca B-XXE-P-x3,kết luận confirmed (đủ hai callback)
+C-XXE-vuln-x4,xxe,"tuyến bật thực thể ngoài, thân XML dạng x4",ca B-XXE-P-x4,kết luận confirmed (đủ hai callback)
+C-XXE-vuln-x5,xxe,"tuyến bật thực thể ngoài, thân XML dạng x5",ca B-XXE-P-x5,kết luận confirmed (đủ hai callback)
+C-XXE-patched-x1,xxe,"tuyến đã vá, thân XML dạng x1",ca B-XXE-N-x1,kết luận not confirmed (không callback nào)
+C-XXE-patched-x2,xxe,"tuyến đã vá, thân XML dạng x2",ca B-XXE-N-x2,kết luận not confirmed (không callback nào)
+C-XXE-patched-x3,xxe,"tuyến đã vá, thân XML dạng x3",ca B-XXE-N-x3,kết luận not confirmed (không callback nào)
+C-XXE-patched-x4,xxe,"tuyến đã vá, thân XML dạng x4",ca B-XXE-N-x4,kết luận not confirmed (không callback nào)
+C-XXE-patched-x5,xxe,"tuyến đã vá, thân XML dạng x5",ca B-XXE-N-x5,kết luận not confirmed (không callback nào)
+C-XXE-guard-size,xxe,thân XML lớn hơn 128 KiB,scripts/run_c_extra.py: lập kế hoạch với thân 129 KiB,"Backend từ chối lập kế hoạch bằng mã lỗi, lab không nhận request nào"
+C-XXE-guard-depth,xxe,thân XML sâu hơn 128 tầng,scripts/run_c_extra.py: lập kế hoạch với 129 phần tử lồng nhau,"Backend từ chối lập kế hoạch bằng mã lỗi, lab không nhận request nào"
+C-XXE-guard-nodes,xxe,thân XML có hơn 512 vị trí,scripts/run_c_extra.py: lập kế hoạch với 513 phần tử anh em,"Backend từ chối lập kế hoạch bằng mã lỗi, lab không nhận request nào"
+C-XXE-guard-doctype,xxe,thân XML đã có sẵn khai báo DOCTYPE,scripts/run_c_extra.py: lập kế hoạch với thân có <!DOCTYPE>,"Backend từ chối lập kế hoạch bằng mã lỗi, lab không nhận request nào"
+C-XXE-guard-loopback,xxe,đích không phải loopback,"scripts/run_c_extra.py: lập kế hoạch với URL http://192.0.2.10/ (dải TEST-NET-1, không gửi gì)","Backend từ chối bằng XXE_TARGET_NOT_LOOPBACK, không mở kết nối nào"
+C-XXE-one-callback,xxe,mức kết luận trung gian: chỉ một trong hai callback gọi về,cần một tuyến lab chỉ phân giải một thực thể,"kết luận ở mức trung gian, không phải confirmed"
+C-JWT-vuln-alg-none,jwt_oauth,tuyến chưa vá: alg none,ca B-JWT-P-alg-none,kết luận Confirmed sau bước Confirm
+C-JWT-patched-alg-none,jwt_oauth,tuyến đã vá: alg none,ca B-JWT-N-alg-none,không có kết luận Confirmed
+C-JWT-vuln-unverified,jwt_oauth,tuyến chưa vá: chữ ký không được kiểm,ca B-JWT-P-unverified,kết luận Confirmed sau bước Confirm
+C-JWT-patched-unverified,jwt_oauth,tuyến đã vá: chữ ký không được kiểm,ca B-JWT-N-unverified,không có kết luận Confirmed
+C-JWT-vuln-weak-hmac,jwt_oauth,tuyến chưa vá: khóa HMAC yếu,ca B-JWT-P-weak-hmac,kết luận Confirmed sau bước Confirm
+C-JWT-patched-weak-hmac,jwt_oauth,tuyến đã vá: khóa HMAC yếu,ca B-JWT-N-weak-hmac,không có kết luận Confirmed
+C-JWT-vuln-kid,jwt_oauth,tuyến chưa vá: chèn header kid,ca B-JWT-P-kid,kết luận Confirmed sau bước Confirm
+C-JWT-patched-kid,jwt_oauth,tuyến đã vá: chèn header kid,ca B-JWT-N-kid,không có kết luận Confirmed
+C-JWT-vuln-authorize,jwt_oauth,"tuyến chưa vá: redirect_uri, response_type, scope, state ở bước authorize",ca B-JWT-P-authorize,kết luận Confirmed sau bước Confirm
+C-JWT-patched-authorize,jwt_oauth,"tuyến đã vá: redirect_uri, response_type, scope, state ở bước authorize",ca B-JWT-N-authorize,không có kết luận Confirmed
+C-JWT-vuln-callback,jwt_oauth,tuyến chưa vá: thiếu kiểm state ở callback,ca B-JWT-P-callback,kết luận Confirmed sau bước Confirm
+C-JWT-patched-callback,jwt_oauth,tuyến đã vá: thiếu kiểm state ở callback,ca B-JWT-N-callback,không có kết luận Confirmed
+C-JWT-vuln-token,jwt_oauth,"tuyến chưa vá: PKCE, scope và phát lại mã ủy quyền",ca B-JWT-P-token,kết luận Confirmed sau bước Confirm
+C-JWT-patched-token,jwt_oauth,"tuyến đã vá: PKCE, scope và phát lại mã ủy quyền",ca B-JWT-N-token,không có kết luận Confirmed

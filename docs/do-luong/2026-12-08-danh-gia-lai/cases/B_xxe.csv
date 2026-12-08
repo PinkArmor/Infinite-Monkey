@@ -1,0 +1,25 @@
+ma_ca,ho,lab,cong,phuong_thuc,tuyen,headers,body,chuan_bi,vi_tri_input,nhan,mau,can_cu_nhan,ghi_chu
+B-XXE-P-x1,xxe,labs.xxe,9006,POST,/vulnerable/xml,"{""Content-Type"": ""application/xml""}","<?xml version=""1.0""?>
+<message><text>hello</text></message>",,thân XML,duong,in-sample,labs/xxe.py:80-86 bật thực thể ngoài,lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (mẫu trong docs/xxe_active_testing.md)
+B-XXE-P-x2,xxe,labs.xxe,9006,POST,/vulnerable/xml,"{""Content-Type"": ""application/xml""}","<?xml version=""1.0"" encoding=""UTF-8""?>
+<order><customer><name>alice</name></customer><note>deliver</note></order>",,thân XML,duong,in-sample,labs/xxe.py:80-86 bật thực thể ngoài,lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (phần tử lồng hai tầng)
+B-XXE-P-x3,xxe,labs.xxe,9006,POST,/vulnerable/xml,"{""Content-Type"": ""application/xml""}","<?xml version=""1.0""?>
+<stockCheck store=""1""><productId>42</productId></stockCheck>",,thân XML,duong,in-sample,labs/xxe.py:80-86 bật thực thể ngoài,lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (có thuộc tính)
+B-XXE-P-x4,xxe,labs.xxe,9006,POST,/vulnerable/xml,"{""Content-Type"": ""application/xml""}","<?xml version=""1.0""?>
+<feed><item>first</item><item>second</item><item>third</item></feed>",,thân XML,duong,in-sample,labs/xxe.py:80-86 bật thực thể ngoài,lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (ba phần tử anh em cùng tên)
+B-XXE-P-x5,xxe,labs.xxe,9006,POST,/vulnerable/xml,"{""Content-Type"": ""application/xml""}","<profile>
+  <displayName>bob</displayName>
+  <bio>tester</bio>
+</profile>",,thân XML,duong,in-sample,labs/xxe.py:80-86 bật thực thể ngoài,"lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (không có khai báo XML, có thụt dòng)"
+B-XXE-N-x1,xxe,labs.xxe,9006,POST,/patched/xml,"{""Content-Type"": ""application/xml""}","<?xml version=""1.0""?>
+<message><text>hello</text></message>",,thân XML,am,in-sample,"labs/xxe.py:89-98 từ chối DOCTYPE/ENTITY, tắt thực thể ngoài",lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (mẫu trong docs/xxe_active_testing.md)
+B-XXE-N-x2,xxe,labs.xxe,9006,POST,/patched/xml,"{""Content-Type"": ""application/xml""}","<?xml version=""1.0"" encoding=""UTF-8""?>
+<order><customer><name>alice</name></customer><note>deliver</note></order>",,thân XML,am,in-sample,"labs/xxe.py:89-98 từ chối DOCTYPE/ENTITY, tắt thực thể ngoài",lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (phần tử lồng hai tầng)
+B-XXE-N-x3,xxe,labs.xxe,9006,POST,/patched/xml,"{""Content-Type"": ""application/xml""}","<?xml version=""1.0""?>
+<stockCheck store=""1""><productId>42</productId></stockCheck>",,thân XML,am,in-sample,"labs/xxe.py:89-98 từ chối DOCTYPE/ENTITY, tắt thực thể ngoài",lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (có thuộc tính)
+B-XXE-N-x4,xxe,labs.xxe,9006,POST,/patched/xml,"{""Content-Type"": ""application/xml""}","<?xml version=""1.0""?>
+<feed><item>first</item><item>second</item><item>third</item></feed>",,thân XML,am,in-sample,"labs/xxe.py:89-98 từ chối DOCTYPE/ENTITY, tắt thực thể ngoài",lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (ba phần tử anh em cùng tên)
+B-XXE-N-x5,xxe,labs.xxe,9006,POST,/patched/xml,"{""Content-Type"": ""application/xml""}","<profile>
+  <displayName>bob</displayName>
+  <bio>tester</bio>
+</profile>",,thân XML,am,in-sample,"labs/xxe.py:89-98 từ chối DOCTYPE/ENTITY, tắt thực thể ngoài","lab chỉ có MỘT cặp tuyến; năm ca khác nhau ở dạng thân XML (không có khai báo XML, có thụt dòng)"

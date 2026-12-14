@@ -265,14 +265,24 @@ class AiHttpClientTest {
           capturedPath.set(exchange.getRequestURI().getPath());
           exchange.getRequestBody().readAllBytes();
           byte[] response =
-              "{\"status\":\"success\",\"findings\":[]}".getBytes(StandardCharsets.UTF_8);
+              ("{\"status\":\"success\",\"findings\":[],\"knowledge\":[{\"logic_id\":"
+                      + "\"mfa/code-in-url#mechanism\",\"category\":\"Verification code sent in"
+                      + " a URL: Mechanism\",\"source_url\":\"https://cwe.mitre.org/data/"
+                      + "definitions/598.html\",\"score\":4.25,\"mechanism\":\"A code submitted"
+                      + " with GET becomes part of the URL.\"}],\"knowledge_retriever\":\"bm25\"}")
+                  .getBytes(StandardCharsets.UTF_8);
           exchange.sendResponseHeaders(200, response.length);
           exchange.getResponseBody().write(response);
           exchange.close();
         });
     server.start();
     try (AiHttpClient client = new AiHttpClient(config(server, Duration.ofSeconds(2)))) {
-      assertTrue(client.analyzeFamily(transaction(), "job", "mfa").findings().isEmpty());
+      var analysis = client.analyzeFamily(transaction(), "job", "mfa");
+      assertTrue(analysis.findings().isEmpty());
+      assertEquals("bm25", analysis.knowledgeRetriever());
+      assertEquals("mfa/code-in-url#mechanism", analysis.knowledge().get(0).logicId());
+      assertEquals(4.25, analysis.knowledge().get(0).score());
+      assertTrue(analysis.knowledge().get(0).mechanism().startsWith("A code submitted"));
       assertEquals("/api/v1/family/mfa/analyze", capturedPath.get());
       assertThrows(
           IllegalArgumentException.class,

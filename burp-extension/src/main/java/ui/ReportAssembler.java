@@ -202,6 +202,8 @@ final class ReportAssembler {
       }
     String backendMode = JobSummary.backendMode(job);
     var probe = job.result() == null ? null : job.result().probe();
+    List<Knowledge> knowledge = new ArrayList<>();
+    addKnowledge(knowledge, job.result() == null ? null : job.result().knowledge(), null);
     var technical =
         new Technical(
             probed
@@ -224,8 +226,9 @@ final class ReportAssembler {
                     + (backendMode == null ? "" : " (backend analyzer mode: " + backendMode + ")")
                     + ". The tool sent no request to the target for this finding.",
             probed
-                ? "A control check after the probe: the error must follow quote parity, or a"
-                    + " true condition must return the baseline page while a false one does not."
+                ? "A control check after the probe: the error must follow quote parity, a true"
+                    + " condition must return the baseline page while a false one does not, or"
+                    + " an injected delay must slow the response while a zero delay does not."
                     + (control == null ? "" : " Recorded outcome: " + control)
                 : "None. The finding is an indicator from captured traffic and has not been"
                     + " verified by an active test.",
@@ -234,12 +237,16 @@ final class ReportAssembler {
             backendMode == null
                 ? null
                 : "rule".equals(backendMode)
-                    ? "None for this result: the backend ran in rule mode."
+                    ? knowledge.isEmpty()
+                        ? "None for this result: the backend ran in rule mode."
+                        : "No model call for this result: the backend ran in rule mode. The"
+                            + " knowledge references below were retrieved for the reported"
+                            + " weakness; they explain the finding and do not decide it."
                     : "The backend ran in "
                         + backendMode
                         + " mode; the finding text may include"
                         + " model output and should be reviewed.",
-            List.of(),
+            knowledge,
             scopeLimitations(job));
     List<Evidence> evidence = captures(job, mode);
     if (probed && probe != null && probe.exchanges() != null && !probe.exchanges().isEmpty())

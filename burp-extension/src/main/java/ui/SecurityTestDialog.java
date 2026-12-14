@@ -204,7 +204,7 @@ final class SecurityTestDialog {
     probe.setSelected(canProbe);
     probe.setToolTipText(
         "Unticked: these two tests only read the captured request and response. Ticked: they send"
-            + " quote and true/false probes after a confirmation.");
+            + " quote, true/false, operator and time-delay probes after a confirmation.");
     panel.putClientProperty("probeToggle", probe);
     String message =
         !hasResponse && !isCommandInjectionRunnable(job) && !isXxeRunnable(job)

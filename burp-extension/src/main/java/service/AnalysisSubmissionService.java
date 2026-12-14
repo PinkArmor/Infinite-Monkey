@@ -134,9 +134,9 @@ public final class AnalysisSubmissionService implements AutoCloseable {
         || selected.size() < 2
         || selected.size() > 10
         || plan == null
-        || !("mfa".equals(plan.family()) || "vertical_access_control".equals(plan.family()))
-        || ("vertical_access_control".equals(plan.family())
-            && (plan.roles() == null || plan.roles().size() != selected.size()))) {
+        || !AiHttpClient.SEQUENCE_FAMILIES.contains(plan.family())
+        || plan.roles() == null
+        || !(plan.roles().isEmpty() || plan.roles().size() == selected.size())) {
       logging.logToOutput("[Infinite Monkey] Invalid sequence selection or labels.");
       return;
     }
@@ -175,9 +175,9 @@ public final class AnalysisSubmissionService implements AutoCloseable {
           return;
         }
         if (index == 0) job = job.withTransaction(transaction.get());
-        String role =
-            "vertical_access_control".equals(plan.family()) ? plan.roles().get(index) : null;
-        Integer step = "mfa".equals(plan.family()) ? index + 1 : null;
+        // Roles are labels for the role comparison; every other relation reads the order.
+        String role = plan.roles().isEmpty() ? null : plan.roles().get(index);
+        Integer step = plan.roles().isEmpty() ? index + 1 : null;
         items.add(new SequenceItem(transaction.get(), role, step));
         requests.add(
             "--- Item "

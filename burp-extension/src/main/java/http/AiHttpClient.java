@@ -248,10 +248,14 @@ public final class AiHttpClient implements AutoCloseable {
     return analyzePayloadAt(target, transaction, jobId);
   }
 
+  /** Families whose sequence relations the backend implements. */
+  public static final Set<String> SEQUENCE_FAMILIES =
+      Set.of("mfa", "vertical_access_control", "sql_injection", "nosql_injection");
+
   public AnalysisResponse analyzeSequence(SequenceAnalysisRequest request, String jobId)
       throws IOException, InterruptedException {
     if (request == null
-        || !Set.of("mfa", "vertical_access_control").contains(request.family())
+        || !SEQUENCE_FAMILIES.contains(request.family())
         || request.items() == null
         || request.items().size() < 2
         || request.items().size() > 10) throw new IllegalArgumentException("Invalid sequence");

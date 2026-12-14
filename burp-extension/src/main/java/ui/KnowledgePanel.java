@@ -123,7 +123,14 @@ final class KnowledgePanel extends JPanel {
     FindingTableModel.requireEdt();
     List<Note> notes = new ArrayList<>();
     List<FactGrid.Fact> facts = new ArrayList<>();
+    String familyRetriever = null;
     if (job != null) {
+      var result = job.result();
+      if (result != null && result.knowledge() != null && !result.knowledge().isEmpty()) {
+        addNotes(
+            notes, result.knowledge(), result.probe() == null ? "Analysis" : "Active probe", null);
+        familyRetriever = result.knowledgeRetriever();
+      }
       if (job.authenticationResult() != null)
         addNotes(notes, job.authenticationResult().sources(), "Passive review", null);
       if (job.authorizationResult() != null)
@@ -141,7 +148,16 @@ final class KnowledgePanel extends JPanel {
         addDecision(facts, plan.hypothesis(), plan.decisionReason(), plan.usedLogicIds());
       }
     }
-    if (!notes.isEmpty())
+    if (familyRetriever != null)
+      facts.add(
+          0,
+          FactGrid.Fact.of(
+              "Retrieval",
+              "The backend looked up the reported weaknesses in the notes of this family ("
+                  + familyRetriever
+                  + " ranking). No model was involved: the notes explain a finding and name its"
+                  + " confirmation step, they do not decide it."));
+    else if (!notes.isEmpty())
       facts.add(
           0,
           FactGrid.Fact.of(
@@ -154,8 +170,8 @@ final class KnowledgePanel extends JPanel {
         job == null ? "No transaction selected" : "No retrieved knowledge for this transaction",
         job == null
             ? ""
-            : "The backend returns knowledge notes with Authentication and Access Control"
-                + " reviews.");
+            : "The backend returns knowledge notes with the family analyzers, the SQL and NoSQL"
+                + " probes, sequence analysis, and Authentication and Access Control reviews.");
     boolean sameJob = job != null && job.id().equals(shownJobId);
     int keep = sameJob ? table.getSelectedRow() : -1;
     shownJobId = job == null ? null : job.id();
@@ -244,7 +260,11 @@ final class KnowledgePanel extends JPanel {
             source.sourceUrl() == null || source.sourceUrl().isBlank()
                 ? "not provided"
                 : source.sourceUrl())
-        .append("\n\nMechanism:\n")
+        // A family note is one section of a note file; a logic note is its mechanism.
+        .append(
+            source.logicId() != null && source.logicId().contains("#")
+                ? "\n\nNote text:\n"
+                : "\n\nMechanism:\n")
         .append(
             source.mechanism() == null || source.mechanism().isBlank()
                 ? "Not provided by the backend for this note."

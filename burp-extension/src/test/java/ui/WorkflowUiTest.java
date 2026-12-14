@@ -250,6 +250,14 @@ class WorkflowUiTest {
               ((String) table.getValueAt(0, AnalysisTableModel.STATUS)).startsWith("Confirmed · "));
           String overview = find(tab, OverviewPanel.class).text();
           assertTrue(overview.contains("Workflow step: 6 of 6 · Confirmed"), overview);
+          // The notes retrieved for the confirmed weakness are listed with their source.
+          var knowledge = find(tab, KnowledgePanel.class);
+          assertEquals(2, knowledge.noteCount());
+          String note = knowledge.detailText();
+          assertTrue(note.contains("Note ID: sql_injection/boolean-blind#confirmation"), note);
+          assertTrue(note.contains("Retrieved for: Active probe"), note);
+          assertTrue(note.contains("Source: https://portswigger.net/web-security/sql-injection/"));
+          assertTrue(note.contains("Note text:\nSend a pair that differs only"), note);
         });
     AnalysisJob done = script.last();
     assertEquals(Verification.CONFIRMED, JobSummary.verification(done));
@@ -273,6 +281,10 @@ class WorkflowUiTest {
             ReportAssembler.document(
                 done, "sql_injection", 0, Options.defaults().withMode(Mode.TECHNICAL)));
     assertTrue(technical.contains("Active probing of the selected inputs"));
+    assertTrue(technical.contains("## Knowledge references"), technical);
+    assertTrue(technical.contains("sql_injection/boolean-blind#confirmation"));
+    assertTrue(technical.contains("No model call for this result"), technical);
+    assertFalse(markdown.contains("Knowledge references"), "only the technical mode lists notes");
     assertTrue(technical.contains("requests used: 5 of 12"));
     assertTrue(technical.contains("## Preliminary test"));
     assertTrue(technical.contains("obs-1 · productId (Query) · Error signature (strong)"));

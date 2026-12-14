@@ -15,13 +15,53 @@ import javax.swing.JScrollPane;
 
 /** Labels an explicitly selected HTTP-history sequence; it never sends or replays traffic. */
 public final class SequenceAnalysisDialog {
+  /** {@code roles} is empty unless the relation compares roles. */
   public record Plan(String family, List<String> roles) {}
+
+  /** One relation the backend looks for across the selected transactions. */
+  private record Relation(String label, String family, boolean roles, String hint) {
+    @Override
+    public String toString() {
+      return label;
+    }
+  }
+
+  private static final Relation[] RELATIONS = {
+    new Relation(
+        "MFA / 2FA: session used before the code step",
+        "mfa",
+        false,
+        "Select the password step, then the protected page, in the order they were sent."),
+    new Relation(
+        "Vertical Access Control: same request as two roles",
+        "vertical_access_control",
+        true,
+        "Label the low-privileged and the high-privileged request to the same endpoint."),
+    new Relation(
+        "Vertical Access Control: refused, then accepted",
+        "vertical_access_control",
+        false,
+        "Select the refused request and the accepted variant of one session (other method,"
+            + " added Referer or a later step)."),
+    new Relation(
+        "SQL Injection: two injected variants or a delay",
+        "sql_injection",
+        false,
+        "Select a TRUE and a FALSE variant, or a delayed request and the same request without"
+            + " the delay."),
+    new Relation(
+        "NoSQL Injection: two injected variants or a delay",
+        "nosql_injection",
+        false,
+        "Select a TRUE and a FALSE variant, or a delayed request and the same request without"
+            + " the delay."),
+  };
 
   private SequenceAnalysisDialog() {}
 
   public static Plan choose(Component parent, List<HttpRequestResponse> selected) {
     if (selected == null || selected.size() < 2 || selected.size() > 10) return null;
-    var family = new JComboBox<>(new String[] {"MFA / 2FA", "Vertical Access Control"});
+    var family = new JComboBox<>(RELATIONS);
     var roleBoxes = new ArrayList<JComboBox<String>>();
     var rows = new JPanel(new GridLayout(0, 2, 8, 4));
     for (int index = 0; index < selected.size(); index++) {
@@ -32,10 +72,12 @@ public final class SequenceAnalysisDialog {
       roleBoxes.add(role);
       rows.add(role);
     }
+    var hint = new JLabel();
     Runnable updateRoles =
         () -> {
-          boolean vertical = family.getSelectedIndex() == 1;
-          roleBoxes.forEach(box -> box.setEnabled(vertical));
+          var relation = (Relation) family.getSelectedItem();
+          roleBoxes.forEach(box -> box.setEnabled(relation.roles()));
+          hint.setText(relation.hint());
         };
     family.addActionListener(ignored -> updateRoles.run());
     updateRoles.run();
@@ -43,9 +85,7 @@ public final class SequenceAnalysisDialog {
     var panel = new JPanel(new BorderLayout(8, 8));
     panel.add(family, BorderLayout.NORTH);
     panel.add(new JScrollPane(rows), BorderLayout.CENTER);
-    panel.add(
-        new JLabel("MFA uses displayed order as step 1..N; Vertical AC uses role labels."),
-        BorderLayout.SOUTH);
+    panel.add(hint, BorderLayout.SOUTH);
 
     while (true) {
       int choice =
@@ -56,13 +96,14 @@ public final class SequenceAnalysisDialog {
               JOptionPane.OK_CANCEL_OPTION,
               JOptionPane.PLAIN_MESSAGE);
       if (choice != JOptionPane.OK_OPTION) return null;
-      if (family.getSelectedIndex() == 0) return new Plan("mfa", List.of());
+      var relation = (Relation) family.getSelectedItem();
+      if (!relation.roles()) return new Plan(relation.family(), List.of());
       List<String> roles = roleBoxes.stream().map(box -> (String) box.getSelectedItem()).toList();
       if (roles.contains("low") && roles.contains("high"))
-        return new Plan("vertical_access_control", roles);
+        return new Plan(relation.family(), roles);
       JOptionPane.showMessageDialog(
           parent,
-          "Vertical Access Control needs at least one low and one high role item.",
+          "Comparing roles needs at least one low and one high role item.",
           "Missing role labels",
           JOptionPane.WARNING_MESSAGE);
     }

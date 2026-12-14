@@ -449,10 +449,15 @@ public final class InfiniteMonkeyTab extends JPanel {
                   + selected.url()
                   + "\nRequests: up to "
                   + SecurityTestDialog.PROBE_BUDGET
-                  + "\n\nThe probes change one input at a time: a single quote, a doubled quote"
-                  + " and a true/false condition pair. They read nothing and write nothing by"
-                  + " themselves, but a replayed request can still change data on the target."
-                  + " Continue only for labs or targets you are allowed to test.",
+                  + "\n\nThe probes change one input at a time: quotes, a true/false condition"
+                  + " pair"
+                  + (action == JobAction.PROBE_SQL_INJECTION
+                      ? " and, when nothing else reacts, a 3-second sleep with a zero-delay"
+                          + " control."
+                      : " and an operator pair ($ne against $eq).")
+                  + " They read nothing and write nothing by themselves, but a replayed request"
+                  + " can still change data on the target. Continue only for labs or targets you"
+                  + " are allowed to test.",
               "Confirm " + test + " probes",
               JOptionPane.OK_CANCEL_OPTION,
               JOptionPane.WARNING_MESSAGE)

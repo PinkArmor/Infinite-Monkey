@@ -728,8 +728,32 @@ final class PreviewFixtures {
             surveyed.analyzing(),
             surveyed.completed(
                 new AnalysisResponse(
-                    "success", List.of(booleanSqlFinding()), null, null, probe))),
+                    "success",
+                    List.of(booleanSqlFinding()),
+                    null,
+                    null,
+                    probe,
+                    booleanBlindNotes(),
+                    "bm25"))),
         JobAction.PROBE_SQL_INJECTION);
+  }
+
+  /** Notes the backend returns for a boolean-based SQL injection finding. */
+  static List<AuthenticationSource> booleanBlindNotes() {
+    String source = "https://portswigger.net/web-security/sql-injection/blind";
+    return List.of(
+        new AuthenticationSource(
+            "sql_injection/boolean-blind#confirmation",
+            "Boolean-based blind SQL injection (conditional responses): Confirmation",
+            source,
+            7.4312,
+            "Send a pair that differs only in the truth of the condition."),
+        new AuthenticationSource(
+            "sql_injection/boolean-blind#trigger-conditions",
+            "Boolean-based blind SQL injection (conditional responses): Trigger conditions",
+            source,
+            6.9021,
+            "The response must differ between a true and a false condition."));
   }
 
   /** The behavior-driven workflow jobs, kept apart from the older set the counters rely on. */

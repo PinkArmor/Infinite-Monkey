@@ -281,4 +281,73 @@ class BackendIntegrationTest {
       assertTrue(clean.probe().requestsUsed() > 1, "the probes were actually sent");
     }
   }
+
+  /**
+   * A blind tracking cookie on the SQLite lab: with no input selected the backend probes the
+   * cookie, confirms a one-line difference by repeating it, and returns the notes of that
+   * technique. Needs `labs.sql_injection` on 127.0.0.1:9009.
+   */
+  @Test
+  void blindCookieIsConfirmedAndComesBackWithKnowledgeNotes() throws Exception {
+    String lab = System.getProperty("sqli.lab.url", "http://127.0.0.1:9009");
+    String cookie = "TrackingId=k3Yx9QmTt1pZ; session=s1";
+    var http = java.net.http.HttpClient.newHttpClient();
+    java.net.http.HttpResponse<String> baseline;
+    try {
+      baseline =
+          http.send(
+              java.net.http.HttpRequest.newBuilder(URI.create(lab + "/vulnerable/track"))
+                  .header("Cookie", cookie)
+                  .GET()
+                  .build(),
+              java.net.http.HttpResponse.BodyHandlers.ofString());
+    } catch (java.io.IOException e) {
+      Assumptions.abort("SQLite lab is not running on " + lab);
+      return;
+    }
+    assertTrue(baseline.body().contains("Welcome back!"));
+    var transaction =
+        new HttpTransaction(
+            new HttpRequestData(
+                "GET",
+                lab + "/vulnerable/track",
+                Map.of("Host", "127.0.0.1:9009", "Cookie", cookie),
+                null,
+                Map.of()),
+            new HttpResponseData(
+                baseline.statusCode(), Map.of("Content-Type", "text/html"), baseline.body()));
+    var config =
+        new ExtensionConfig(
+            URI.create(System.getProperty("backend.url", "http://127.0.0.1:8000/api/v1/analyze")),
+            Duration.ofSeconds(60),
+            100000);
+    try (var client = new AiHttpClient(config)) {
+      var probed = client.probeFamily(transaction, null, "sql_injection", null);
+      assertEquals(1, probed.findings().size());
+      var finding = probed.findings().getFirst();
+      assertEquals("SQL Injection (boolean-based differential)", finding.weakness());
+      assertTrue(
+          finding.evidence().stream()
+              .anyMatch(item -> item.location().equals("cookie.TrackingId")));
+      assertTrue(
+          finding.evidence().stream()
+              .anyMatch(item -> item.location().equals("probe.confirmation")));
+      assertEquals(
+          List.of("cookie:TrackingId:1"),
+          probed.probe().inputs().stream().map(model.ProbeSummary.ProbedInput::inputId).toList(),
+          "the session cookie is left alone");
+      assertNotNull(probed.knowledgeRetriever());
+      assertEquals(5, probed.knowledge().size());
+      assertTrue(probed.knowledge().getFirst().logicId().startsWith("sql_injection/boolean-blind#"));
+      assertTrue(probed.knowledge().getFirst().sourceUrl().startsWith("https://"));
+
+      // The passive family route returns notes as well, for what its rules report.
+      String json =
+          Files.readString(Path.of("../backend/tests/fixtures/cases/sql_injection/SQLI-V001.json"));
+      var root = com.google.gson.JsonParser.parseString(json).getAsJsonObject();
+      var captured = new Gson().fromJson(root.getAsJsonObject("transaction"), HttpTransaction.class);
+      var analysed = client.analyzeFamily(captured, null, "sql_injection");
+      assertTrue(analysed.knowledge().getFirst().logicId().startsWith("sql_injection/error-based#"));
+    }
+  }
 }

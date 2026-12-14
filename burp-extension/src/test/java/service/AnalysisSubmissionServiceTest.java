@@ -1302,4 +1302,38 @@ class AnalysisSubmissionServiceTest {
           .updateJob(argThat(job -> job.status() == AnalysisStatus.COMPLETED));
     }
   }
+
+  @Test
+  void sequenceWithoutRolesSendsTheOrderForEveryOtherRelation() throws Exception {
+    var extractor = mock(HttpTransactionExtractor.class);
+    var client = mock(AiHttpClient.class);
+    var tab = mock(InfiniteMonkeyTab.class);
+    var logging = mock(Logging.class);
+    var refused = pair(true);
+    var accepted = pair(true);
+    when(extractor.extractForTriage(refused)).thenReturn(Optional.of(transaction(true)));
+    when(extractor.extractForTriage(accepted)).thenReturn(Optional.of(transaction(true)));
+    when(client.analyzeSequence(any(), anyString()))
+        .thenReturn(new AnalysisResponse("success", List.of()));
+    try (var service = new AnalysisSubmissionService(extractor, client, tab, logging)) {
+      for (String family : List.of("vertical_access_control", "sql_injection", "nosql_injection"))
+        service.submitSequence(
+            List.of(refused, accepted), new SequenceAnalysisDialog.Plan(family, List.of()));
+      var request = ArgumentCaptor.forClass(SequenceAnalysisRequest.class);
+      verify(client, timeout(3000).times(3)).analyzeSequence(request.capture(), anyString());
+      for (var sent : request.getAllValues()) {
+        assertEquals(
+            java.util.Arrays.asList(null, null),
+            sent.items().stream().map(SequenceItem::role).toList());
+        assertEquals(List.of(1, 2), sent.items().stream().map(SequenceItem::step).toList());
+      }
+      // A family the backend has no relation for, or roles for only some items, is refused.
+      service.submitSequence(
+          List.of(refused, accepted), new SequenceAnalysisDialog.Plan("xss", List.of()));
+      service.submitSequence(
+          List.of(refused, accepted),
+          new SequenceAnalysisDialog.Plan("vertical_access_control", List.of("low")));
+      verify(tab, timeout(3000).times(3)).addJob(any());
+    }
+  }
 }

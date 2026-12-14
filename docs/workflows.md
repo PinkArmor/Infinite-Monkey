@@ -195,17 +195,25 @@ cd backend
 ../.venv/bin/python -m app.rag.evaluate --backend dense
 ../.venv/bin/python -m app.rag.evaluate --backend hybrid
 
-# Bật retrieval được chọn cho các family RAG khi có LLM:
+# Chọn bộ truy xuất cho năm family (mặc định bm25):
 export RAG_RETRIEVER=hybrid
-# FAMILY_REVIEW=rag hoặc evaluator --rag sử dụng lựa chọn này.
+# Áp dụng cho trường `knowledge` của các route family/sequence/probe, cho
+# FAMILY_REVIEW=rag và cho evaluator --rag.
 ```
 
 `app.rag.evaluate --backend ... --json <file-moi.json>` xuất metric, ranking từng query,
-hash corpus/query và phiên bản dependency embedding. So sánh cùng 34 query giữa BM25,
-dense và hybrid; không đổi nhãn theo kết quả. FAISS chỉ tìm trong family yêu cầu và
-không tạo embedding cho query thuộc SQLi/NoSQLi. Retrieval dùng cache local; lỗi model
-hoặc cấu hình sẽ báo lỗi, không lặng lẽ đổi sang BM25. Index được dựng một lần trong
+hash corpus/query và phiên bản dependency embedding. Nó chạy ba phép đo: 107 truy vấn có
+nhãn (`tests/fixtures/rag_queries.json`), truy vấn do analyzer dựng từ mọi fixture
+`vulnerable` của năm họ, và các giao dịch ngoài phạm vi phải không được truy xuất
+(`tests/fixtures/rag_out_of_scope.json`). So sánh BM25, dense và hybrid trên cùng bộ; không
+đổi nhãn theo kết quả. FAISS chỉ tìm trong family yêu cầu. Retrieval dùng cache local; lỗi
+model hoặc cấu hình sẽ báo lỗi, không lặng lẽ đổi sang BM25. Index được dựng một lần trong
 mỗi process; thay corpus/model cần khởi động lại process.
+
+Thêm hoặc sửa ghi chú: mỗi tệp `backend/app/rag/corpus/<family>/<ten>.md` có front matter
+`family`, `title`, `sources` (ít nhất hai URL công khai), tùy chọn `weaknesses`, rồi đúng ba
+mục `## Mechanism`, `## Trigger conditions`, `## Confirmation`. `tests/test_rag.py` kiểm
+cấu trúc này và kiểm mọi weakness mà một họ có thể báo đều có ghi chú.
 
 Test model thật (sau prepare):
 `TAI_LIVE_EMBEDDING=1 HF_HUB_OFFLINE=1 ../.venv/bin/python -m pytest tests/test_dense_rag.py -q`.

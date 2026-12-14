@@ -1,10 +1,20 @@
-"""Retrieval quality per family: ``python -m app.rag.evaluate`` from ``backend/``.
+"""Retrieval quality of the five-family knowledge base.
 
-Each labelled query names the chunk ids a good retriever should return. Two
-kinds are measured: ``weakness`` queries are exactly what a family analyzer
-sends at runtime (rule weakness names); ``question`` queries are a tester's
-own words. Metrics: hit@1, hit@3 (an expected chunk in the top k) and MRR
-(mean reciprocal rank of the first expected chunk within the top 5).
+Run ``python -m app.rag.evaluate`` from ``backend/``. Three measurements are reported
+separately, because they answer different questions:
+
+- ``queries``: labelled text queries (``tests/fixtures/rag_queries.json``). A
+  ``weakness`` query is a weakness name exactly as a rule emits it; a ``question``
+  query is a tester's own words.
+- ``cases``: every vulnerable test-case fixture of the five families. The query is the
+  one the family analyzer builds from the transaction at run time, and the expected
+  notes are those whose front matter lists a weakness the case is labelled with.
+- ``gate``: out-of-scope transactions (``tests/fixtures/rag_out_of_scope.json``), such
+  as a static file or a health check. They pass when the family analyzer does not ask
+  the knowledge base at all.
+
+A ranked chunk counts as a hit when it belongs to an expected note. Metrics: hit@1,
+hit@3, hit@5 and MRR (mean reciprocal rank of the first hit within the top 5).
 """
 
 import argparse
@@ -16,11 +26,16 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from app.domain.models.http_transaction import HttpTransaction
+from app.evaluation.cases import DEFAULT_CASES_DIR, load_cases
+from app.infrastructure.analyzers.common.context import TransactionContext
+from app.infrastructure.analyzers.registry import build_family_analyzers
 from app.rag.bm25 import Bm25Index, configured_index, knowledge_base_index
+from app.rag.scope import RAG_FAMILIES
 
-DEFAULT_QUERIES = (
-    Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "rag_queries.json"
-)
+FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
+DEFAULT_QUERIES = FIXTURES / "rag_queries.json"
+DEFAULT_OUT_OF_SCOPE = FIXTURES / "rag_out_of_scope.json"
 SEARCH_DEPTH = 5
 
 
@@ -34,9 +49,13 @@ class QueryResult:
 
     @property
     def rank(self) -> int | None:
-        """1-based rank of the first expected chunk, None if not in the list."""
+        """1-based rank of the first chunk of an expected note, None if absent."""
         return next(
-            (i + 1 for i, chunk in enumerate(self.ranked) if chunk in self.expected),
+            (
+                i + 1
+                for i, chunk in enumerate(self.ranked)
+                if chunk in self.expected or chunk.split("#", 1)[0] in self.expected
+            ),
             None,
         )
 
@@ -54,6 +73,24 @@ class RetrievalSummary:
         ranks = [1 / r.rank if r.rank else 0.0 for r in self.results]
         return sum(ranks) / len(ranks) if ranks else 0.0
 
+    def metrics(self) -> dict[str, float | int]:
+        return {
+            "queries": len(self.results),
+            "hit_at_1": self.hit_at(1),
+            "hit_at_3": self.hit_at(3),
+            "hit_at_5": self.hit_at(5),
+            "mrr": self.mrr,
+        }
+
+
+@dataclass
+class GateResult:
+    """One out-of-scope transaction against one family: retrieval must not run."""
+
+    family: str
+    case: str
+    retrieved: bool
+
 
 def load_queries(path: Path = DEFAULT_QUERIES) -> list[dict]:
     queries = json.loads(path.read_text(encoding="utf-8"))
@@ -66,9 +103,12 @@ def load_queries(path: Path = DEFAULT_QUERIES) -> list[dict]:
 def evaluate(
     queries: list[dict], index: Bm25Index | None = None
 ) -> dict[str, RetrievalSummary]:
-    """Summaries keyed by family, plus ``all`` and ``kind:<kind>``."""
+    """Summaries keyed by family, plus ``all`` and ``kind:<kind>``.
+
+    ``expected`` holds note ids (``mfa/code-in-url``) or chunk ids.
+    """
     index = index or knowledge_base_index()
-    known = {chunk.id for chunk in index.chunks}
+    known = {chunk.id for chunk in index.chunks} | {c.note for c in index.chunks}
     summaries: dict[str, RetrievalSummary] = defaultdict(RetrievalSummary)
     for item in queries:
         unknown = set(item["expected"]) - known
@@ -87,15 +127,73 @@ def evaluate(
     return dict(summaries)
 
 
-def render(summaries: dict[str, RetrievalSummary], verbose: bool) -> str:
-    lines = [f"{'scope':<26}{'queries':>8}{'hit@1':>8}{'hit@3':>8}{'MRR':>7}"]
+def case_queries(
+    index: Bm25Index | None = None, cases_dir: Path = DEFAULT_CASES_DIR
+) -> list[dict]:
+    """One query per vulnerable fixture, built the way the analyzer builds it."""
+    index = index or knowledge_base_index()
+    notes: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for chunk in index.chunks:
+        for weakness in chunk.weaknesses:
+            notes[(chunk.family, weakness)].add(chunk.note)
+    analyzers = build_family_analyzers(sorted(RAG_FAMILIES))
+    queries = []
+    for case in load_cases(cases_dir, sorted(RAG_FAMILIES)):
+        if case.label != "vulnerable":
+            continue
+        expected = sorted(
+            set().union(*(notes[(case.family, name)] for name in case.expected))
+        )
+        if not expected:
+            raise ValueError(f"{case.id}: no note covers {case.expected}")
+        analyzer = analyzers[case.family]
+        features = analyzer.extract(TransactionContext(case.transaction))
+        # A transaction the analyzer does not find relevant is never looked up, so
+        # the case counts as a miss with an empty ranking.
+        query = (
+            analyzer.rag_query(features, analyzer.rule_findings(features))
+            if analyzer.is_relevant(features)
+            else ""
+        )
+        queries.append(
+            {
+                "family": case.family,
+                "kind": case.dataset,
+                "query": query,
+                "expected": expected,
+                "case": case.id,
+            }
+        )
+    return queries
+
+
+def evaluate_gate(path: Path = DEFAULT_OUT_OF_SCOPE) -> list[GateResult]:
+    """Whether each family leaves each out-of-scope transaction alone."""
+    analyzers = build_family_analyzers(sorted(RAG_FAMILIES))
+    results = []
+    for item in json.loads(path.read_text(encoding="utf-8")):
+        context = TransactionContext(
+            HttpTransaction.model_validate(item["transaction"])
+        )
+        for family, analyzer in analyzers.items():
+            relevant = analyzer.is_relevant(analyzer.extract(context))
+            results.append(GateResult(family, item["id"], relevant))
+    return results
+
+
+def render(
+    summaries: dict[str, RetrievalSummary], verbose: bool, title: str = "queries"
+) -> str:
+    lines = [
+        f"{title:<28}{'n':>5}{'hit@1':>8}{'hit@3':>8}{'hit@5':>8}{'MRR':>7}",
+    ]
     order = sorted(k for k in summaries if ":" not in k and k != "all")
     order += sorted(k for k in summaries if k.startswith("kind:")) + ["all"]
     for key in order:
         s = summaries[key]
         lines.append(
-            f"{key:<26}{len(s.results):>8}{s.hit_at(1):>8.2f}{s.hit_at(3):>8.2f}"
-            f"{s.mrr:>7.2f}"
+            f"{key:<28}{len(s.results):>5}{s.hit_at(1):>8.3f}{s.hit_at(3):>8.3f}"
+            f"{s.hit_at(5):>8.3f}{s.mrr:>7.3f}"
         )
     if verbose:
         for r in summaries["all"].results:
@@ -103,6 +201,16 @@ def render(summaries: dict[str, RetrievalSummary], verbose: bool) -> str:
                 lines.append(
                     f"  rank={r.rank} [{r.family}] {r.query!r} -> top={r.ranked[:1]}"
                 )
+    return "\n".join(lines)
+
+
+def render_gate(results: list[GateResult]) -> str:
+    lines = [f"{'gate (out of scope)':<28}{'n':>5}{'no retrieval':>14}"]
+    for family in sorted({r.family for r in results}) + ["all"]:
+        rows = [r for r in results if family in {"all", r.family}]
+        lines.append(
+            f"{family:<28}{len(rows):>5}{sum(not r.retrieved for r in rows):>14}"
+        )
     return "\n".join(lines)
 
 
@@ -120,8 +228,15 @@ def main(argv: list[str] | None = None) -> int:
     queries = load_queries(args.queries)
     index = configured_index(args.backend)
     summaries = evaluate(queries, index)
-    print(f"retriever: {args.backend}")
+    cases = case_queries(index)
+    case_summaries = evaluate(cases, index)
+    gate = evaluate_gate()
+    print(f"retriever: {args.backend}; {len(index.chunks)} chunks")
     print(render(summaries, args.verbose))
+    print()
+    print(render(case_summaries, args.verbose, "cases (run-time query)"))
+    print()
+    print(render_gate(gate))
     if args.json:
 
         def fingerprint(value):
@@ -133,16 +248,14 @@ def main(argv: list[str] | None = None) -> int:
             "backend": args.backend,
             "queries_sha256": fingerprint(queries),
             "corpus_sha256": fingerprint([asdict(c) for c in index.chunks]),
-            "metrics": {
-                name: {
-                    "queries": len(s.results),
-                    "hit_at_1": s.hit_at(1),
-                    "hit_at_3": s.hit_at(3),
-                    "mrr": s.mrr,
-                }
-                for name, s in summaries.items()
-            },
+            "metrics": {name: s.metrics() for name, s in summaries.items()},
             "rankings": [asdict(r) for r in summaries["all"].results],
+            "case_metrics": {name: s.metrics() for name, s in case_summaries.items()},
+            "case_rankings": [
+                {"case": item["case"], **asdict(result)}
+                for item, result in zip(cases, case_summaries["all"].results)
+            ],
+            "gate": [asdict(result) for result in gate],
         }
         if args.backend != "bm25":
             from app.rag.dense import MODEL

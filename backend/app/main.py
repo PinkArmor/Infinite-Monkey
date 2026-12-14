@@ -59,6 +59,7 @@ from app.rag.context_access_analysis_service import ContextAccessAnalysisService
 from app.rag.context_access_retrieval import ContextAccessRetrievalService
 from app.rag.jwt_oauth_analysis_service import JwtOauthAnalysisService
 from app.rag.jwt_oauth_retrieval import JwtOauthRetrievalService
+from app.rag.lookup import KnowledgeLookup
 from app.services.analysis_service import AnalysisService
 from app.services.analysis_trace import job_id_context, stage_event
 from app.services.authentication_active_service import (
@@ -212,6 +213,8 @@ def create_app(
     }
     application.state.triage_service = BugBoundaryService()
     application.state.sequence_analysis_service = SequenceAnalysisService()
+    # Rule-only analyzers build the query; the index is loaded on first use.
+    application.state.knowledge_lookup = KnowledgeLookup(build_family_analyzers())
 
     def llm_factory():
         return OllamaClient(OllamaConfig.from_env(), response_schema=None)

@@ -39,7 +39,7 @@ def index():
             chunk("m1", "mfa", "alpha code"),
             chunk("m2", "mfa", "beta session"),
             chunk("r1", "password_reset", "alpha reset"),
-            chunk("s1", "sql_injection", "alpha SQL"),
+            chunk("x1", "xss", "alpha script"),
         ],
         Encoder(),
     )
@@ -53,7 +53,8 @@ def test_dense_cosine_ranking_is_scoped_before_search():
     assert result[0].score == pytest.approx(1)
     assert [r.chunk.id for r in dense.search("reset", 1, "password_reset")] == ["r1"]
     before = len(dense.encoder.queries)
-    assert dense.search("SQL", 1, "sql_injection") == []
+    # A family outside the knowledge base is neither indexed nor embedded.
+    assert dense.search("script", 1, "xss") == []
     assert dense.search("cross family", 1) == []
     assert dense.search(" ", 1, "mfa") == []
     assert len(dense.encoder.queries) == before
@@ -80,7 +81,7 @@ def test_hybrid_deduplicates_and_keeps_families_isolated():
     assert len({r.chunk.id for r in results}) == len(results)
     assert all(r.chunk.family == "mfa" for r in results)
     assert results[0].chunk.id == "m1"
-    assert hybrid.search("SQL", 1, "sql_injection") == []
+    assert hybrid.search("script", 1, "xss") == []
     assert HybridIndex(DenseIndex([])).search("code", 1, "mfa") == []
 
 

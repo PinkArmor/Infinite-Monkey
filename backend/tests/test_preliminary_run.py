@@ -115,7 +115,7 @@ def test_untestable_input_and_bad_target_are_rejected():
         }
     }
     with pytest.raises(PreliminaryError) as raised:
-        service.start(start_request(xml, input_ids=["xml:productId:1"]))
+        service.start(start_request(xml, input_ids=["xml:storeId:1"]))
     assert raised.value.code == "PRELIMINARY_INPUT_INVALID"
 
     ftp = {"request": {"method": "GET", "url": "ftp://lab.test/x?productId=1"}}

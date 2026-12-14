@@ -8,6 +8,8 @@ from app.services.input_surface import (
     detect_type,
     map_inputs,
     mutate,
+    mutate_json_value,
+    mutate_name,
     original,
     validate_target,
 )
@@ -124,19 +126,72 @@ def test_maps_json_leaves_with_pointers_and_skips_booleans_and_nulls():
     assert all(item.suggested for item in inputs.values())
 
 
-def test_xml_values_are_listed_but_not_testable():
+XML_BODY = (
+    '<?xml version="1.0"?><stockCheck><productId>1</productId>'
+    "<storeId>2</storeId></stockCheck>"
+)
+
+
+def test_xml_leaf_values_are_replaced_in_place():
     req = request(
         url="http://lab.test/stock",
         headers={"Content-Type": "application/xml"},
-        body='<?xml version="1.0"?><stockCheck><productId>1</productId><storeId>2</storeId></stockCheck>',
+        body=XML_BODY,
     )
     inputs, _ = by_id(req)
 
     assert list(inputs) == ["xml:productId:1", "xml:storeId:1"]
-    assert not any(item.testable or item.suggested for item in inputs.values())
-    assert "cannot be replaced" in inputs["xml:productId:1"].note
+    assert all(item.testable and item.suggested for item in inputs.values())
+    mutated = mutate(req, inputs["xml:storeId:1"], "2 AND 1<2 & 'x'")
+    assert mutated.body == XML_BODY.replace(
+        "<storeId>2<", "<storeId>2 AND 1&lt;2 &amp; 'x'<"
+    )
+    assert snapshot(mutated)["xml:productId:1"] == "1"
+
+
+def test_alternate_encodings_change_the_wire_form_only():
+    xml = request(
+        url="http://lab.test/stock",
+        headers={"Content-Type": "application/xml"},
+        body=XML_BODY,
+    )
+    inputs, _ = by_id(xml)
+    encoded = mutate(xml, inputs["xml:storeId:1"], "2 AND 1=1", "entities")
+    assert "AND" not in encoded.body
+    assert (
+        "<storeId>&#x32;&#x20;&#x41;&#x4e;&#x44;&#x20;&#x31;&#x3d;&#x31;</storeId>"
+        in (encoded.body)
+    )
+
+    api = request(
+        headers={"Content-Type": "application/json"},
+        body=json.dumps({"id": "7", "note": "keep"}),
+    )
+    inputs, _ = by_id(api)
+    escaped = mutate(api, inputs["json:/id:1"], "7 AND 1=1", "unicode")
+    assert "AND" not in escaped.body
+    # The JSON parser of the application restores the same value.
+    assert json.loads(escaped.body) == {"id": "7 AND 1=1", "note": "keep"}
     with pytest.raises(InputSurfaceError):
-        mutate(req, inputs["xml:productId:1"], "x")
+        mutate(api, inputs["json:/id:1"], "x", "entities")
+
+
+def test_operator_variants_for_json_and_form_inputs():
+    api = request(
+        headers={"Content-Type": "application/json"},
+        body=json.dumps({"username": "wiener", "password": "peter"}),
+    )
+    inputs, _ = by_id(api)
+    mutated = mutate_json_value(api, inputs["json:/password:1"], {"$ne": "zz"})
+    assert json.loads(mutated.body) == {"username": "wiener", "password": {"$ne": "zz"}}
+
+    form = request()
+    inputs, _ = by_id(form)
+    renamed = mutate_name(form, inputs["form:name:1"], "name[$ne]", "zz")
+    assert "name%5B%24ne%5D=zz" in renamed.body
+    assert renamed.url == original(form).url
+    with pytest.raises(InputSurfaceError):
+        mutate_name(form, inputs["cookie:theme:1"], "theme[$ne]", "zz")
 
 
 def test_unknown_body_is_reported_as_a_limitation():
@@ -185,8 +240,8 @@ def test_mutation_changes_exactly_one_input(input_id):
     changed = {key for key in before if before[key] != after.get(key)}
     expected = PAYLOAD
     if input_id.startswith("cookie:"):
-        # Characters that would end the cookie pair are percent-encoded.
-        expected = PAYLOAD.replace(" ", "%20").replace(";", "%3B")
+        # Only characters that would end the cookie pair are percent-encoded.
+        expected = PAYLOAD.replace(";", "%3B")
     assert changed == {input_id}
     assert after[input_id] == expected
     assert set(after) == set(before)

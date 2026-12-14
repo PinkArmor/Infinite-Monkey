@@ -202,7 +202,7 @@ class LlmReviewer:
         prompt_name: str,
         allowed_cwes: set[str],
         retriever: Retriever | None = None,
-        top_k: int = 4,
+        top_k: int = 5,
         weaknesses: set[str] | None = None,
     ):
         self.llm_client = llm_client

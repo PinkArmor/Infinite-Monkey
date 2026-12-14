@@ -47,7 +47,11 @@ def test_path_segments_are_collected_as_inputs():
     # Route names stay out: they are not values a tester controls.
     plain = HttpTransaction.model_validate(
         {
-            "request": {"method": "GET", "url": "https://shop.test/rest/products", "headers": {}},
+            "request": {
+                "method": "GET",
+                "url": "https://shop.test/rest/products",
+                "headers": {},
+            },
             "response": {"status_code": 200, "headers": {}, "body": "{}"},
         }
     )

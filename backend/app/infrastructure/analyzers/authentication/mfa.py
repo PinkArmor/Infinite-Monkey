@@ -9,9 +9,11 @@ from app.domain.weaknesses import MFA_PRE_SESSION
 from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
+    input_evidence,
     marker_evidence,
 )
 from app.infrastructure.analyzers.common.http import (
+    SESSION_COOKIE,
     InputValue,
     Marker,
     excerpt,
@@ -60,7 +62,6 @@ ACCOUNT_NAME = re.compile(
     re.IGNORECASE,
 )
 PASSWORD_NAME = re.compile(r"^(?:pass|password|passwd|pwd|pass[-_]?word)$", re.I)
-SESSION_COOKIE = re.compile(r"sess|sid|auth|token|jwt", re.IGNORECASE)
 OAUTH_HINT = re.compile(r"oauth|callback|authorize|openid", re.IGNORECASE)
 BOOLEAN_VALUE = re.compile(r"^(?:true|false|0|1|yes|no|on|off)$", re.IGNORECASE)
 CODE_FIELD = (
@@ -171,13 +172,6 @@ def extract_mfa_features(context: TransactionContext) -> MfaFeatures:
     )
 
 
-def _input_evidence(items: list[InputValue], what: str) -> list[Evidence]:
-    return [
-        Evidence(location=i.location, description=f"{what}: {i.name}={i.value[:60]}")
-        for i in items
-    ]
-
-
 class MfaAnalyzer(FamilyAnalyzer[MfaFeatures]):
     """MFA/2FA logic flaws visible in one request/response pair.
 
@@ -235,7 +229,7 @@ class MfaAnalyzer(FamilyAnalyzer[MfaFeatures]):
                     cwe="CWE-602",
                     severity=Severity.HIGH,
                     confidence=0.6,
-                    evidence=_input_evidence(features.client_state, "MFA flag"),
+                    evidence=input_evidence(features.client_state, "MFA flag"),
                     explanation=(
                         "Whether the second factor was completed is carried in a "
                         "client-controlled value. If the server trusts it, the MFA "
@@ -254,8 +248,8 @@ class MfaAnalyzer(FamilyAnalyzer[MfaFeatures]):
                     cwe="CWE-287",
                     severity=Severity.MEDIUM,
                     confidence=0.5,
-                    evidence=_input_evidence(features.account_inputs, "Account value")
-                    + _input_evidence(features.otp_inputs, "Code field"),
+                    evidence=input_evidence(features.account_inputs, "Account value")
+                    + input_evidence(features.otp_inputs, "Code field"),
                     explanation=(
                         "The code verification request names the account in a "
                         "client-supplied field. If the server uses it instead of "
@@ -335,7 +329,7 @@ class MfaAnalyzer(FamilyAnalyzer[MfaFeatures]):
                     cwe="CWE-307",
                     severity=Severity.LOW,
                     confidence=0.4,
-                    evidence=_input_evidence(short, "Code length"),
+                    evidence=input_evidence(short, "Code length"),
                     explanation=(
                         "The one-time code has at most 4 digits (10,000 values). "
                         "Without strict attempt limits it can be brute-forced; "
@@ -355,7 +349,7 @@ class MfaAnalyzer(FamilyAnalyzer[MfaFeatures]):
                     cwe="CWE-598",
                     severity=Severity.LOW,
                     confidence=0.6,
-                    evidence=_input_evidence(in_url, "Query parameter"),
+                    evidence=input_evidence(in_url, "Query parameter"),
                     explanation=(
                         "The code travels in the URL, where it can be stored in "
                         "logs, history and Referer headers."

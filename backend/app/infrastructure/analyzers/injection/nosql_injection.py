@@ -61,6 +61,12 @@ class NoSqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
     def is_relevant(self, features: InjectionFeatures) -> bool:
         return bool(features.nosql_operators or features.nosql_errors)
 
+    def rag_query(self, features: InjectionFeatures, findings: list[Finding]) -> str:
+        observed = sorted({m.kind for m in features.nosql_operators})
+        if features.auth_endpoint:
+            observed.append("login")
+        return " ".join([super().rag_query(features, findings), *observed])
+
     def rule_findings(self, features: InjectionFeatures) -> list[Finding]:
         operators = [
             m

@@ -1,0 +1,33 @@
+{
+  "id": "RESET-V011",
+  "family": "password_reset",
+  "label": "vulnerable",
+  "reference": "PortSwigger lab: Password brute-force via password change",
+  "description": "Password change form that sends the username in a hidden field next to the current password",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "http://lab.local/my-account/change-password",
+      "headers": {
+        "Host": "lab.local",
+        "Cookie": "session=dummy2",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "body": "username=carlos&current-password=peter&new-password-1=x&new-password-2=y",
+      "parameters": {
+        "current-password": "peter",
+        "new-password-1": "x",
+        "new-password-2": "x",
+        "username": "carlos"
+      }
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {},
+      "body": "<p>Password changed successfully!</p>"
+    }
+  },
+  "expected": [
+    "Password reset trusts client-supplied account identifier"
+  ]
+}

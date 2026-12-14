@@ -332,10 +332,18 @@ def test_condition_oracle_confirms_blind_sqli_from_a_true_false_pair():
         {
             "family": "sql_injection",
             "items": [
-                {"step": 1, "transaction": injected(
-                    "TrackingId=abc' AND '1'='1", body="<p>Welcome back!</p>")},
-                {"step": 2, "transaction": injected(
-                    "TrackingId=abc' AND '1'='2", body="<p>Home</p>")},
+                {
+                    "step": 1,
+                    "transaction": injected(
+                        "TrackingId=abc' AND '1'='1", body="<p>Welcome back!</p>"
+                    ),
+                },
+                {
+                    "step": 2,
+                    "transaction": injected(
+                        "TrackingId=abc' AND '1'='2", body="<p>Home</p>"
+                    ),
+                },
             ],
         }
     )
@@ -350,14 +358,20 @@ def test_condition_oracle_reads_percent_encoded_payloads():
         {
             "family": "nosql_injection",
             "items": [
-                {"transaction": transaction(
-                    "https://lab.test/user/lookup?user=carlos%27%20%26%26%20"
-                    "this.password.length%20%3D%3D%208",
-                    body='{"username": "carlos"}')},
-                {"transaction": transaction(
-                    "https://lab.test/user/lookup?user=carlos%27%20%26%26%20"
-                    "this.password.length%20%3D%3D%2099",
-                    body='{"message": "Could not find user"}')},
+                {
+                    "transaction": transaction(
+                        "https://lab.test/user/lookup?user=carlos%27%20%26%26%20"
+                        "this.password.length%20%3D%3D%208",
+                        body='{"username": "carlos"}',
+                    )
+                },
+                {
+                    "transaction": transaction(
+                        "https://lab.test/user/lookup?user=carlos%27%20%26%26%20"
+                        "this.password.length%20%3D%3D%2099",
+                        body='{"message": "Could not find user"}',
+                    )
+                },
             ],
         }
     )
@@ -372,10 +386,16 @@ def test_wording_only_difference_is_reported_but_not_as_proof():
         {
             "family": "nosql_injection",
             "items": [
-                {"transaction": injected(
-                    "body=$where", body=shell + "<p>Account locked</p></body>")},
-                {"transaction": injected(
-                    "body=$ne", body=shell + "<p>Invalid username</p></body>")},
+                {
+                    "transaction": injected(
+                        "body=$where", body=shell + "<p>Account locked</p></body>"
+                    )
+                },
+                {
+                    "transaction": injected(
+                        "body=$ne", body=shell + "<p>Invalid username</p></body>"
+                    )
+                },
             ],
         }
     )
@@ -388,12 +408,18 @@ def test_volatile_tokens_alone_are_not_a_difference():
         {
             "family": "sql_injection",
             "items": [
-                {"transaction": injected(
-                    "TrackingId=abc' AND '1'='1",
-                    body="<input name=csrf value=9f3c2b17aa41de5099cc1b2e4d7f8a60>")},
-                {"transaction": injected(
-                    "TrackingId=abc' AND '1'='2",
-                    body="<input name=csrf value=11aa22bb33cc44dd55ee66ff77001122>")},
+                {
+                    "transaction": injected(
+                        "TrackingId=abc' AND '1'='1",
+                        body="<input name=csrf value=9f3c2b17aa41de5099cc1b2e4d7f8a60>",
+                    )
+                },
+                {
+                    "transaction": injected(
+                        "TrackingId=abc' AND '1'='2",
+                        body="<input name=csrf value=11aa22bb33cc44dd55ee66ff77001122>",
+                    )
+                },
             ],
         }
     )
@@ -406,7 +432,11 @@ def test_pair_without_a_payload_is_not_an_oracle():
             "family": "sql_injection",
             "items": [
                 {"transaction": injected("TrackingId=abc", body="<p>Home</p>")},
-                {"transaction": injected("TrackingId=def", body="<p>Welcome back!</p>")},
+                {
+                    "transaction": injected(
+                        "TrackingId=def", body="<p>Welcome back!</p>"
+                    )
+                },
             ],
         }
     )
@@ -415,8 +445,11 @@ def test_pair_without_a_payload_is_not_an_oracle():
 
 def test_time_delay_needs_the_measurement_and_a_baseline():
     items = [
-        {"transaction": injected(
-            "TrackingId=abc'||pg_sleep(10)--", response_time_ms=11213)},
+        {
+            "transaction": injected(
+                "TrackingId=abc'||pg_sleep(10)--", response_time_ms=11213
+            )
+        },
         {"transaction": injected("TrackingId=abc", response_time_ms=1189)},
     ]
     findings = analyze({"family": "sql_injection", "items": items})
@@ -430,16 +463,20 @@ def test_time_delay_needs_the_measurement_and_a_baseline():
     assert analyze({"family": "sql_injection", "items": without_timing}) == []
 
     small_gap = [
-        {"transaction": injected(
-            "TrackingId=abc'||pg_sleep(10)--", response_time_ms=1400)},
+        {
+            "transaction": injected(
+                "TrackingId=abc'||pg_sleep(10)--", response_time_ms=1400
+            )
+        },
         {"transaction": injected("TrackingId=abc", response_time_ms=1100)},
     ]
     assert analyze({"family": "sql_injection", "items": small_gap}) == []
 
 
 def action(method, url, cookie, status, headers=None, body="", request_headers=None):
-    item = transaction(url, status, {"Cookie": cookie, **(request_headers or {})},
-                       headers or {}, body)
+    item = transaction(
+        url, status, {"Cookie": cookie, **(request_headers or {})}, headers or {}, body
+    )
     item["request"]["method"] = method
     return {"transaction": item}
 
@@ -449,10 +486,20 @@ def test_control_bypass_confirmed_when_the_method_changes():
         {
             "family": "vertical_access_control",
             "items": [
-                action("POST", "https://lab.test/admin-roles", "session=wiener1", 401,
-                       body="Unauthorized"),
-                action("GET", "https://lab.test/admin-roles?username=wiener&action=upgrade",
-                       "session=wiener1", 302, {"Location": "/admin"}),
+                action(
+                    "POST",
+                    "https://lab.test/admin-roles",
+                    "session=wiener1",
+                    401,
+                    body="Unauthorized",
+                ),
+                action(
+                    "GET",
+                    "https://lab.test/admin-roles?username=wiener&action=upgrade",
+                    "session=wiener1",
+                    302,
+                    {"Location": "/admin"},
+                ),
             ],
         }
     )
@@ -465,11 +512,21 @@ def test_control_bypass_confirmed_when_a_referer_is_added():
         {
             "family": "vertical_access_control",
             "items": [
-                action("GET", "https://lab.test/admin-roles?username=wiener",
-                       "session=wiener1", 401, body="Unauthorized"),
-                action("GET", "https://lab.test/admin-roles?username=wiener",
-                       "session=wiener1", 302, {"Location": "/admin"},
-                       request_headers={"Referer": "https://lab.test/admin"}),
+                action(
+                    "GET",
+                    "https://lab.test/admin-roles?username=wiener",
+                    "session=wiener1",
+                    401,
+                    body="Unauthorized",
+                ),
+                action(
+                    "GET",
+                    "https://lab.test/admin-roles?username=wiener",
+                    "session=wiener1",
+                    302,
+                    {"Location": "/admin"},
+                    request_headers={"Referer": "https://lab.test/admin"},
+                ),
             ],
         }
     )
@@ -482,10 +539,20 @@ def test_control_bypass_confirmed_when_a_step_parameter_is_added():
         {
             "family": "vertical_access_control",
             "items": [
-                action("POST", "https://lab.test/admin-roles", "session=wiener1", 401,
-                       body="Unauthorized"),
-                action("POST", "https://lab.test/admin-roles?confirmed=true",
-                       "session=wiener1", 302, {"Location": "/admin"}),
+                action(
+                    "POST",
+                    "https://lab.test/admin-roles",
+                    "session=wiener1",
+                    401,
+                    body="Unauthorized",
+                ),
+                action(
+                    "POST",
+                    "https://lab.test/admin-roles?confirmed=true",
+                    "session=wiener1",
+                    302,
+                    {"Location": "/admin"},
+                ),
             ],
         }
     )
@@ -498,10 +565,20 @@ def test_control_bypass_needs_the_same_session_and_a_real_refusal():
         {
             "family": "vertical_access_control",
             "items": [
-                action("POST", "https://lab.test/admin-roles", "session=wiener1", 401,
-                       body="Unauthorized"),
-                action("GET", "https://lab.test/admin-roles", "session=admin9", 302,
-                       {"Location": "/admin"}),
+                action(
+                    "POST",
+                    "https://lab.test/admin-roles",
+                    "session=wiener1",
+                    401,
+                    body="Unauthorized",
+                ),
+                action(
+                    "GET",
+                    "https://lab.test/admin-roles",
+                    "session=admin9",
+                    302,
+                    {"Location": "/admin"},
+                ),
             ],
         }
     )
@@ -511,10 +588,20 @@ def test_control_bypass_needs_the_same_session_and_a_real_refusal():
         {
             "family": "vertical_access_control",
             "items": [
-                action("GET", "https://lab.test/admin", "session=admin9", 200,
-                       body="<h1>Admin panel</h1>"),
-                action("POST", "https://lab.test/admin", "session=admin9", 302,
-                       {"Location": "/admin"}),
+                action(
+                    "GET",
+                    "https://lab.test/admin",
+                    "session=admin9",
+                    200,
+                    body="<h1>Admin panel</h1>",
+                ),
+                action(
+                    "POST",
+                    "https://lab.test/admin",
+                    "session=admin9",
+                    302,
+                    {"Location": "/admin"},
+                ),
             ],
         }
     )
@@ -542,10 +629,26 @@ def test_role_comparison_confirms_an_account_directory_without_an_admin_path():
         {
             "family": "vertical_access_control",
             "items": [
-                {"role": "low", **action("GET", "https://shop.test/api/Users",
-                                         "token=customer1", 200, body=_directory(24))},
-                {"role": "high", **action("GET", "https://shop.test/api/Users",
-                                          "token=admin9", 200, body=_directory(24))},
+                {
+                    "role": "low",
+                    **action(
+                        "GET",
+                        "https://shop.test/api/Users",
+                        "token=customer1",
+                        200,
+                        body=_directory(24),
+                    ),
+                },
+                {
+                    "role": "high",
+                    **action(
+                        "GET",
+                        "https://shop.test/api/Users",
+                        "token=admin9",
+                        200,
+                        body=_directory(24),
+                    ),
+                },
             ],
         }
     )
@@ -564,10 +667,26 @@ def test_two_roles_reading_a_public_catalogue_is_not_a_crossing():
         {
             "family": "vertical_access_control",
             "items": [
-                {"role": "low", **action("GET", "https://shop.test/api/Products",
-                                         "token=customer1", 200, body=catalogue)},
-                {"role": "high", **action("GET", "https://shop.test/api/Products",
-                                          "token=admin9", 200, body=catalogue)},
+                {
+                    "role": "low",
+                    **action(
+                        "GET",
+                        "https://shop.test/api/Products",
+                        "token=customer1",
+                        200,
+                        body=catalogue,
+                    ),
+                },
+                {
+                    "role": "high",
+                    **action(
+                        "GET",
+                        "https://shop.test/api/Products",
+                        "token=admin9",
+                        200,
+                        body=catalogue,
+                    ),
+                },
             ],
         }
     )
@@ -580,10 +699,26 @@ def test_two_roles_reading_a_public_catalogue_is_not_a_crossing():
         {
             "family": "vertical_access_control",
             "items": [
-                {"role": "high", **action("GET", "https://shop.test/api/Users",
-                                          "token=admin9", 200, body=_directory(24))},
-                {"role": "high", **action("GET", "https://shop.test/api/Users",
-                                          "token=admin9", 200, body=_directory(24))},
+                {
+                    "role": "high",
+                    **action(
+                        "GET",
+                        "https://shop.test/api/Users",
+                        "token=admin9",
+                        200,
+                        body=_directory(24),
+                    ),
+                },
+                {
+                    "role": "high",
+                    **action(
+                        "GET",
+                        "https://shop.test/api/Users",
+                        "token=admin9",
+                        200,
+                        body=_directory(24),
+                    ),
+                },
             ],
         }
     )

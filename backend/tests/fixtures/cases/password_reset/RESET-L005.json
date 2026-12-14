@@ -1,9 +1,9 @@
 {
   "id": "RESET-L005",
   "family": "password_reset",
-  "label": "benign",
+  "label": "vulnerable",
   "reference": "https://portswigger.net/web-security/authentication/other-mechanisms/lab-password-brute-force-via-password-change",
-  "description": "Cùng endpoint với mật khẩu hiện tại sai, trả thông điệp mật khẩu hiện tại không đúng.",
+  "description": "Cùng endpoint với mật khẩu hiện tại sai, trả thông điệp mật khẩu hiện tại không đúng. Chuyển sang regression 14/12: ca này được dùng để thêm điều kiện kích hoạt \"form đổi mật khẩu gửi username cạnh mật khẩu hiện tại\" nên mất tính độc lập; nhãn đổi từ benign sang vulnerable theo điều kiện mới.",
   "transaction": {
     "request": {
       "method": "POST",
@@ -88,8 +88,10 @@
       "response_time_source": null
     }
   },
-  "expected": [],
-  "dataset": "lab_capture",
+  "expected": [
+    "Password reset trusts client-supplied account identifier"
+  ],
+  "dataset": "regression",
   "captured_at": "2026-11-28T17:35:24.753664+07:00",
   "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
 }

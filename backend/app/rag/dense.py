@@ -52,6 +52,8 @@ def normalized(vectors, count: int):
 
 
 class DenseIndex:
+    name = "dense"
+
     def __init__(self, chunks: list[KnowledgeChunk], encoder=None):
         self.chunks = [c for c in chunks if c.family in RAG_FAMILIES]
         self.encoder = encoder
@@ -97,6 +99,8 @@ class DenseIndex:
 
 class HybridIndex:
     """Reciprocal-rank fusion; lexical and dense scores are never added directly."""
+
+    name = "hybrid"
 
     def __init__(self, dense: DenseIndex):
         self.chunks = dense.chunks

@@ -342,7 +342,7 @@ def test_comparison_uses_same_snapshot_and_reports_actual_family_modes(tmp_path)
     report = json.loads((out / "results.json").read_text())
     runs = report["runs"]
     assert len({run["dataset"]["sha256"] for run in runs}) == 1
-    assert runs[-1]["family_modes"] == {"mfa": "rag", "sql_injection": "llm"}
+    assert runs[-1]["family_modes"] == {"mfa": "rag", "sql_injection": "rag"}
     assert runs[0]["dataset"]["sources"] == {"regression": 2}
     assert (out / "summary.csv").read_text().count("sql_injection") == 3
     with pytest.raises(SystemExit):
@@ -359,8 +359,14 @@ def test_comparison_without_lab_data_fails_without_creating_results(tmp_path):
     # "no lab data" condition has to be constructed instead of assumed.
     with pytest.raises(SystemExit):
         compare(
-            ["--dataset", "lab_capture", "--cases-dir", str(empty_cases),
-             "--out-dir", str(out)]
+            [
+                "--dataset",
+                "lab_capture",
+                "--cases-dir",
+                str(empty_cases),
+                "--out-dir",
+                str(out),
+            ]
         )
     assert not out.exists()
 

@@ -8,7 +8,7 @@ from app.domain.interfaces.retriever import Retriever
 from app.domain.models.finding import Evidence, Finding
 from app.domain.models.http_transaction import HttpTransaction
 from app.infrastructure.analyzers.common.context import TransactionContext
-from app.infrastructure.analyzers.common.http import Marker
+from app.infrastructure.analyzers.common.http import InputValue, Marker
 from app.infrastructure.analyzers.common.llm_review import LlmOutputError, LlmReviewer
 from app.infrastructure.analyzers.composite_analyzer import (
     review_rejected_finding,
@@ -31,6 +31,13 @@ def marker_evidence(markers: list[Marker], prefix: str) -> list[Evidence]:
     return [
         Evidence(location=m.location, description=f"{prefix} [{m.kind}]: {m.excerpt}")
         for m in markers
+    ]
+
+
+def input_evidence(items: list[InputValue], what: str) -> list[Evidence]:
+    return [
+        Evidence(location=i.location, description=f"{what}: {i.name}={i.value[:60]}")
+        for i in items
     ]
 
 
@@ -89,17 +96,27 @@ class FamilyAnalyzer[F](Analyzer):
         features = self.extract(context)
         findings = self.rule_findings(features)
         if self.reviewer and self.is_relevant(features):
-            # Rule findings name the exact issue; the generic topic is a fallback
-            # so it does not pull unrelated notes ahead of the specific ones.
-            query = " ".join(f.weakness for f in findings) or self.rag_topic
             try:
                 reviewed = self.reviewer.review(
-                    context.transaction, features, findings, query, context.inputs
+                    context.transaction,
+                    features,
+                    findings,
+                    self.rag_query(features, findings),
+                    context.inputs,
                 )
             except LlmOutputError as exc:
                 return [*findings, review_rejected_finding(type(self).__name__, exc)]
             return keep_strong_rule_findings(findings, reviewed)
         return findings
+
+    def rag_query(self, features: F, findings: list[Finding]) -> str:
+        """What the knowledge base is asked for this transaction.
+
+        Rule findings name the exact issue; the generic topic is a fallback so it
+        does not pull unrelated notes ahead of the specific ones. A family adds
+        what it observed when that tells notes of the same weakness apart.
+        """
+        return " ".join(f.weakness for f in findings) or self.rag_topic
 
     @abstractmethod
     def extract(self, context: TransactionContext) -> F:

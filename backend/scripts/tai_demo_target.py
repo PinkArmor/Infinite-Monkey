@@ -72,7 +72,7 @@ class DemoHandler(BaseHTTPRequestHandler):
                 self._html(
                     HTTPStatus.OK,
                     "<form method='POST'><input name='mfa-code'></form>"
-                    "<!-- debug payload: {\"mfa-code\": \"739104\"} -->",
+                    '<!-- debug payload: {"mfa-code": "739104"} -->',
                 )
             else:
                 self._html(

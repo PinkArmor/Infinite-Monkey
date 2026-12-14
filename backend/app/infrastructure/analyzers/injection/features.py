@@ -11,6 +11,7 @@ from app.domain.models.http_transaction import HttpTransaction
 from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.http import (
     MAX_EXCERPT,
+    SESSION_COOKIE,
     InputValue,
     Marker,
     excerpt,
@@ -60,9 +61,9 @@ SQL_PAYLOAD_PATTERNS: dict[str, re.Pattern[str]] = {
         r"\bcase\s+when\b.{0,80}\bthen\b|\bto_char\s*\(\s*\d+\s*/\s*0\s*\)",
         re.IGNORECASE | re.DOTALL,
     ),
-    # Dấu nháy lẻ ở cuối giá trị, có thể kèm ngoặc/semicolon đóng cho khớp cú
-    # pháp truy vấn: qwert')) — vẫn đòi không có dấu nháy nào trước đó nên
-    # "it's" hay "O'Brien'" không khớp.
+    # A lone quote at the end of the value, possibly followed by the brackets or
+    # semicolon that close the query syntax: qwert')). No quote may come before
+    # it, so "it's" and "O'Brien'" do not match.
     "trailing-quote": re.compile(r"^[^'\"]*['\"][)\];\s]*$"),
 }
 
@@ -89,9 +90,9 @@ NOSQL_VALUE_PATTERNS: dict[str, re.Pattern[str]] = {
     "js-this-property": re.compile(
         r"\bthis\.\w+(?:\.\w+)*\s*(?:\.match\(|={2,3}|!=|<|>|\[)"
     ),
-    # sleep(100) ở chỗ chờ một id: một lời gọi JavaScript được $where đánh giá.
-    # Danh sách đóng, chỉ các primitive dùng để kéo dài hoặc thực thi, nên một
-    # giá trị văn bản như "apple (2020)" không khớp.
+    # sleep(100) where an id is expected: a JavaScript call that $where
+    # evaluates. A closed list of delaying or executing primitives, so a text
+    # value such as "apple (2020)" does not match.
     "js-call": re.compile(
         r"\b(?:sleep|usleep|eval|while|for|setTimeout|setInterval|Function|"
         r"require|process)\s*\(",
@@ -120,7 +121,6 @@ AUTH_BODY_FAILURE = re.compile(
     r"\b(?:login|authentication)\s+failed",
     re.IGNORECASE,
 )
-SESSION_COOKIE = re.compile(r"(?:sess|sid|token|auth|jwt)", re.IGNORECASE)
 
 # --- Response-side indicators ------------------------------------------------
 

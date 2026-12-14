@@ -76,3 +76,89 @@ def test_http_routes_serve_the_same_pages():
     assert "sqlite3.OperationalError" in broken.text
     assert index.status_code == 200 and "/vulnerable/search" in index.text
     assert missing.status_code == 404
+
+
+STOCK = (
+    '<?xml version="1.0" encoding="UTF-8"?><stockCheck><productId>1</productId>'
+    "<storeId>{}</storeId></stockCheck>"
+)
+
+
+def references(text: str) -> str:
+    return "".join(f"&#x{ord(char):x};" for char in text)
+
+
+def test_login_fails_without_engine_text_and_follows_quote_parity():
+    def login(username: str, password: str = "peter") -> tuple[int, str, str]:
+        return lab.respond(
+            "/vulnerable/login", {}, form={"username": username, "password": password}
+        )
+
+    assert login("wiener") == (302, lab.HTML, "/account?id=wiener")
+    assert login("wiener", "wrong")[0] == 200
+    for quotes, status in (("'", 500), ("''", 200), ("'''", 500), ("''''", 200)):
+        result = login("wiener" + quotes)
+        assert result[0] == status
+        assert "sqlite" not in result[2].lower()
+    # The comment removes the password check.
+    assert login("administrator'--", "x") == (
+        302,
+        lab.HTML,
+        "/account?id=administrator",
+    )
+    patched = lab.respond(
+        "/patched/login", {}, form={"username": "administrator'--", "password": "x"}
+    )
+    assert patched[0] == 200 and "Invalid username or password" in patched[2]
+
+
+def test_tracking_cookie_is_a_blind_boolean_channel():
+    def page(path: str, value: str) -> str:
+        return lab.respond(path, {}, cookies={"TrackingId": value})[2]
+
+    known = "k3Yx9QmTt1pZ"
+    assert "Welcome back!" in page("/vulnerable/track", known)
+    assert "Welcome back!" in page("/vulnerable/track", known + "' AND '1'='1")
+    assert "Welcome back!" not in page("/vulnerable/track", known + "' AND '1'='2")
+    # A broken query is swallowed: the page only loses one line.
+    broken = lab.respond("/vulnerable/track", {}, cookies={"TrackingId": known + "'"})
+    assert broken[0] == 200 and "Welcome back!" not in broken[2]
+    assert "Welcome back!" not in page("/patched/track", known + "' AND '1'='1")
+
+
+def test_stock_filter_reads_the_raw_body_and_the_parser_decodes_after_it():
+    def stock(path: str, store: str) -> tuple[int, str, str]:
+        return lab.respond(path, {}, body=STOCK.format(store))
+
+    assert stock("/vulnerable/stock", "1") == (200, lab.TEXT, "82 units")
+    assert stock("/vulnerable/stock", "1 AND 1=1")[0] == 403
+    assert stock("/vulnerable/stock", "1'")[0] == 403
+    assert stock("/vulnerable/stock", references("1 AND 1=1"))[2] == "82 units"
+    assert stock("/vulnerable/stock", references("1 AND 1=2"))[0] == 400
+    assert stock("/patched/stock", references("1 AND 1=1"))[0] == 400
+    assert stock("/patched/stock", "2") == (200, lab.TEXT, "28 units")
+
+
+def test_new_routes_are_served_with_their_methods():
+    with TestClient(lab.app) as client:
+        login = client.post(
+            "/vulnerable/login",
+            data={"username": "wiener", "password": "peter"},
+            follow_redirects=False,
+        )
+        tracked = client.get(
+            "/vulnerable/track", headers={"Cookie": "TrackingId=k3Yx9QmTt1pZ"}
+        )
+        stock = client.post(
+            "/patched/stock",
+            content=STOCK.format("1"),
+            headers={"Content-Type": "application/xml"},
+        )
+        wrong_method = client.get("/vulnerable/login")
+
+    assert (
+        login.status_code == 302 and login.headers["location"] == "/account?id=wiener"
+    )
+    assert "Welcome back!" in tracked.text
+    assert stock.text == "82 units"
+    assert wrong_method.status_code == 405

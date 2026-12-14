@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.models.bug_boundary import BugTriageRequest
 from app.domain.models.finding import Finding
+from app.domain.models.knowledge import KnowledgeNote
 
 InputLocationName = Literal["query", "form", "json", "path", "cookie", "header", "xml"]
 DataType = Literal[
@@ -185,6 +186,8 @@ class FamilyProbeRequest(BaseModel):
     transaction: BugTriageRequest
     input_ids: list[str] = Field(default_factory=list)
     request_budget: int = REQUEST_BUDGET_DEFAULT
+    # SQL only: inputs nothing else confirmed also get sleep payloads.
+    time_based: bool = True
     user_confirmed: bool = False
 
 
@@ -209,3 +212,6 @@ class FamilyProbeResponse(BaseModel):
     status: Literal["success"] = "success"
     findings: list[Finding]
     probe: ProbeSummary
+    # Notes retrieved for the weaknesses reported; filled by the route.
+    knowledge: list[KnowledgeNote] = Field(default_factory=list)
+    knowledge_retriever: str | None = None

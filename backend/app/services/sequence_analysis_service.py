@@ -7,13 +7,21 @@ from urllib.parse import unquote_plus, urlsplit
 from app.domain.models.finding import Evidence, Finding, Severity
 from app.domain.models.http_transaction import HeaderEntry, HttpTransaction
 from app.domain.models.sequence_analysis import SequenceAnalysisRequest, SequenceItem
-from app.infrastructure.analyzers.access_control.vertical import account_records
 from app.domain.weaknesses import (
     INJECTION_CONDITION_ORACLE,
     INJECTION_TIME_ORACLE,
     MFA_PRE_SESSION,
     VERTICAL_CONTROL_BYPASS_PAIR,
     VERTICAL_LOW_PRIVILEGE_ACCESS,
+)
+from app.infrastructure.analyzers.access_control.vertical import (
+    ADMIN_RECORDS,
+    account_records,
+)
+from app.infrastructure.analyzers.common.http import (
+    DENIED_TEXT,
+    LOGIN_FORM,
+    SESSION_COOKIE,
 )
 
 _MFA_PATH = re.compile(r"/(?:login2|mfa|2fa|otp|two-factor|verify-code)\b", re.I)
@@ -29,13 +37,6 @@ _ADMIN_PATH = re.compile(
 _ADMIN_BODY = re.compile(
     r"\b(?:admin(?:istrator)? panel|manage users|admin dashboard)\b", re.I
 )
-# Số bản ghi tài khoản tối thiểu để coi một response là đầu ra quản trị, dùng
-# đúng ngưỡng của luật một-giao-dịch trong access_control/vertical.py.
-_ADMIN_RECORDS = 3
-_DENIED_BODY = re.compile(
-    r"\b(?:access denied|forbidden|not authorized|unauthorized)\b", re.I
-)
-_LOGIN_FORM = re.compile(r"<input\b[^>]*\btype\s*=\s*['\"]?password\b", re.I)
 _AUTH_LOCATION = re.compile(r"/(?:log-?in|sign-?in|auth|session)\b", re.I)
 # Injected syntax, in either SQL or MongoDB shape.
 _INJECTION_PAYLOAD = re.compile(
@@ -302,46 +303,12 @@ class SequenceAnalysisService:
                     not _PROTECTED_PATH.search(path)
                     or not 200 <= target.response.status_code < 300
                     or not _PROTECTED_BODY.search(body)
-                    or _DENIED_BODY.search(body)
-                    or _LOGIN_FORM.search(body)
+                    or DENIED_TEXT.search(body)
+                    or LOGIN_FORM.search(body)
                 ):
                     continue
-                return Finding(
-                    weakness=MFA_PRE_SESSION,
-                    cwe="CWE-287",
-                    severity=Severity.HIGH,
-                    confidence=0.9,
-                    evidence=[
-                        Evidence(
-                            location=f"items[{first_index}].response.headers.Set-Cookie",
-                            description=(
-                                "Password step issued a session cookie and redirected "
-                                "to a second-factor endpoint."
-                            ),
-                        ),
-                        Evidence(
-                            location=f"items[{second_index}].request.headers.Cookie",
-                            description=(
-                                "The pre-MFA cookie name and value matched on a "
-                                "protected endpoint."
-                            ),
-                        ),
-                        Evidence(
-                            location=f"items[{second_index}].response.status_code",
-                            description=(
-                                f"Protected endpoint returned HTTP "
-                                f"{target.response.status_code} with account-page markers."  # noqa: E501
-                            ),
-                        ),
-                    ],
-                    explanation=(
-                        "A session issued after the password step reached a protected "
-                        "account page before the captured sequence completed MFA."
-                    ),
-                    recommendation=(
-                        "Keep the session partially authenticated until the second "
-                        "factor succeeds and enforce that state on every protected route."  # noqa: E501
-                    ),
+                return _mfa_bypass_finding(
+                    first_index, second_index, target.response.status_code
                 )
         return None
 
@@ -356,13 +323,16 @@ class SequenceAnalysisService:
             low_body = low_tx.response.body or ""
             if (
                 not 200 <= low_tx.response.status_code < 300
-                or _DENIED_BODY.search(low_body)
-                or _LOGIN_FORM.search(low_body)
+                or DENIED_TEXT.search(low_body)
+                or LOGIN_FORM.search(low_body)
                 or not _is_administrative(low_body)
-                # Path mang tên admin vẫn đủ một mình như trước; nếu không thì
-                # phải chính nội dung response là đầu ra quản trị.
-                or not (_ADMIN_PATH.search(low_path) or _ADMIN_BODY.search(low_body)
-                        or account_records(low_body) >= _ADMIN_RECORDS)
+                # An administrative path is enough on its own; otherwise the
+                # response content itself must be administrative output.
+                or not (
+                    _ADMIN_PATH.search(low_path)
+                    or _ADMIN_BODY.search(low_body)
+                    or account_records(low_body) >= ADMIN_RECORDS
+                )
             ):
                 continue
             for high_index, high in highs:
@@ -383,8 +353,8 @@ class SequenceAnalysisService:
                     continue
                 high_body = high_tx.response.body or ""
                 if (
-                    _DENIED_BODY.search(high_body)
-                    or _LOGIN_FORM.search(high_body)
+                    DENIED_TEXT.search(high_body)
+                    or LOGIN_FORM.search(high_body)
                     or not _is_administrative(high_body)
                 ):
                     continue
@@ -393,44 +363,95 @@ class SequenceAnalysisService:
                     _is_administrative(low_body) and _is_administrative(high_body)
                 ):
                     continue
-                return Finding(
-                    weakness=VERTICAL_LOW_PRIVILEGE_ACCESS,
-                    cwe="CWE-285",
-                    severity=Severity.HIGH,
-                    confidence=0.9,
-                    evidence=[
-                        Evidence(
-                            location=f"items[{low_index}].response.status_code",
-                            description=(
-                                f"Low-privileged request to {low_path} returned HTTP "
-                                f"{low_tx.response.status_code}."
-                            ),
-                        ),
-                        Evidence(
-                            location=f"items[{high_index}].response.status_code",
-                            description=(
-                                f"High-privileged baseline for the same endpoint returned "  # noqa: E501
-                                f"HTTP {high_tx.response.status_code}."
-                            ),
-                        ),
-                        Evidence(
-                            location="sequence.response_comparison",
-                            description=(
-                                f"Low/high response-body similarity was {similarity:.2f}; "  # noqa: E501
-                                "no denial marker was observed in the low-role response."  # noqa: E501
-                            ),
-                        ),
-                    ],
-                    explanation=(
-                        "The low-privileged and high-privileged sessions received matching "  # noqa: E501
-                        "successful responses from the same administrative endpoint."
-                    ),
-                    recommendation=(
-                        "Enforce server-side role checks on every administrative action, "  # noqa: E501
-                        "deny by default and add regression tests using low-role sessions."  # noqa: E501
-                    ),
+                return _role_comparison_finding(
+                    (low_index, low_tx), (high_index, high_tx), low_path, similarity
                 )
         return None
+
+
+def _mfa_bypass_finding(first: int, second: int, status_code: int) -> Finding:
+    return Finding(
+        weakness=MFA_PRE_SESSION,
+        cwe="CWE-287",
+        severity=Severity.HIGH,
+        confidence=0.9,
+        evidence=[
+            Evidence(
+                location=f"items[{first}].response.headers.Set-Cookie",
+                description=(
+                    "Password step issued a session cookie and redirected to a "
+                    "second-factor endpoint."
+                ),
+            ),
+            Evidence(
+                location=f"items[{second}].request.headers.Cookie",
+                description=(
+                    "The pre-MFA cookie name and value matched on a protected endpoint."
+                ),
+            ),
+            Evidence(
+                location=f"items[{second}].response.status_code",
+                description=(
+                    f"Protected endpoint returned HTTP {status_code} with "
+                    "account-page markers."
+                ),
+            ),
+        ],
+        explanation=(
+            "A session issued after the password step reached a protected account "
+            "page before the captured sequence completed MFA."
+        ),
+        recommendation=(
+            "Keep the session partially authenticated until the second factor "
+            "succeeds and enforce that state on every protected route."
+        ),
+    )
+
+
+def _role_comparison_finding(
+    low: tuple[int, HttpTransaction],
+    high: tuple[int, HttpTransaction],
+    endpoint: str,
+    similarity: float,
+) -> Finding:
+    (low_index, low_tx), (high_index, high_tx) = low, high
+    return Finding(
+        weakness=VERTICAL_LOW_PRIVILEGE_ACCESS,
+        cwe="CWE-285",
+        severity=Severity.HIGH,
+        confidence=0.9,
+        evidence=[
+            Evidence(
+                location=f"items[{low_index}].response.status_code",
+                description=(
+                    f"Low-privileged request to {endpoint} returned HTTP "
+                    f"{low_tx.response.status_code}."
+                ),
+            ),
+            Evidence(
+                location=f"items[{high_index}].response.status_code",
+                description=(
+                    "High-privileged baseline for the same endpoint returned HTTP "
+                    f"{high_tx.response.status_code}."
+                ),
+            ),
+            Evidence(
+                location="sequence.response_comparison",
+                description=(
+                    f"Low/high response-body similarity was {similarity:.2f}; no "
+                    "denial marker was observed in the low-role response."
+                ),
+            ),
+        ],
+        explanation=(
+            "The low-privileged and high-privileged sessions received matching "
+            "successful responses from the same administrative endpoint."
+        ),
+        recommendation=(
+            "Enforce server-side role checks on every administrative action, deny "
+            "by default and add regression tests using low-role sessions."
+        ),
+    )
 
 
 def _headers(entries: list[HeaderEntry] | None, values: dict[str, str]):
@@ -461,11 +482,7 @@ def _session_cookies(transaction: HttpTransaction) -> dict[str, str]:
             continue
         pair = value.split(";", 1)[0]
         name, separator, cookie_value = pair.partition("=")
-        if (
-            separator
-            and cookie_value.strip()
-            and re.search(r"sess|sid|auth|token|jwt", name, re.I)
-        ):
+        if separator and cookie_value.strip() and SESSION_COOKIE.search(name):
             result[name.strip()] = cookie_value.strip()
     return result
 
@@ -490,13 +507,13 @@ def _request_cookies(transaction: HttpTransaction) -> dict[str, str]:
 
 
 def _is_administrative(body: str) -> bool:
-    """Đầu ra quản trị, theo chữ trong trang hoặc theo dữ liệu trả về.
+    """Administrative output, by the wording of the page or by the data returned.
 
-    Bia JSON không bao giờ in chữ "admin panel": /api/Users của Juice Shop trả
-    danh bạ 24 tài khoản mà path lại không có chữ admin nào. Đếm bản ghi tài
-    khoản là cùng một dấu hiệu mà luật một-giao-dịch đã dùng từ vòng trước.
+    A JSON API never prints "admin panel": /api/Users of Juice Shop returns a
+    directory of 24 accounts from a path with no admin marker. Counting account
+    records is the signal the single-transaction rule already uses.
     """
-    return bool(_ADMIN_BODY.search(body)) or account_records(body) >= _ADMIN_RECORDS
+    return bool(_ADMIN_BODY.search(body)) or account_records(body) >= ADMIN_RECORDS
 
 
 def _endpoint_key(transaction: HttpTransaction) -> str:
@@ -534,7 +551,7 @@ def _credentials(transaction: HttpTransaction) -> tuple[tuple[str, str], ...]:
             (name, value)
             for name, value in _request_cookies(transaction).items()
             if value
-            and re.search(r"sess|sid|auth|token|jwt", name, re.I)
+            and SESSION_COOKIE.search(name)
             and not re.search(r"csrf|xsrf", name, re.I)
         )
     )
@@ -557,7 +574,9 @@ def _payload_text(transaction: HttpTransaction) -> str:
     `%3D%3D` hide `&&` and `==` from every syntax pattern.
     """
     parts = [urlsplit(transaction.request.url).query, transaction.request.body or ""]
-    parts += [f"{name}={value}" for name, value in _request_cookies(transaction).items()]
+    parts += [
+        f"{name}={value}" for name, value in _request_cookies(transaction).items()
+    ]
     joined = " ".join(part for part in parts if part)
     return f"{joined} {unquote_plus(joined)}" if "%" in joined else joined
 
@@ -606,7 +625,7 @@ def _is_refusal(transaction: HttpTransaction) -> bool:
     body = transaction.response.body or ""
     status = transaction.response.status_code
     return status in {401, 403} or (
-        200 <= status < 300 and bool(_DENIED_BODY.search(body))
+        200 <= status < 300 and bool(DENIED_TEXT.search(body))
     )
 
 
@@ -614,7 +633,7 @@ def _is_acceptance(transaction: HttpTransaction) -> bool:
     """The action went through: no denial, and not a bounce back to a login."""
     body = transaction.response.body or ""
     status = transaction.response.status_code
-    if _DENIED_BODY.search(body) or _LOGIN_FORM.search(body):
+    if DENIED_TEXT.search(body) or LOGIN_FORM.search(body):
         return False
     if 200 <= status < 300:
         return True

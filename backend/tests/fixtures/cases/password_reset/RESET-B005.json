@@ -13,9 +13,8 @@
         "Cookie": "session=dummy2",
         "Content-Type": "application/x-www-form-urlencoded"
       },
-      "body": "username=wiener&current-password=peter&new-password-1=x&new-password-2=x",
+      "body": "current-password=peter&new-password-1=x&new-password-2=x",
       "parameters": {
-        "username": "wiener",
         "current-password": "peter",
         "new-password-1": "x",
         "new-password-2": "x"

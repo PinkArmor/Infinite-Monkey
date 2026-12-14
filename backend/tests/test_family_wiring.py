@@ -120,7 +120,7 @@ def test_reviewer_parses_fenced_json_and_injects_context():
     retriever = FakeRetriever()
     findings = reviewer(client, retriever).review(TRANSACTION, {}, [], "SQL injection")
     assert findings[0].cwe == "CWE-209"
-    assert retriever.queries == [("SQL injection", 4)]
+    assert retriever.queries == [("SQL injection", 5)]
     assert "OWASP: use parameterized queries." in client.prompts[0]
     assert "{{" not in client.prompts[0]
 

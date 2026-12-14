@@ -17,9 +17,12 @@ from app.domain.models.finding import Evidence, Finding, Severity
 from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
+    input_evidence,
     marker_evidence,
 )
 from app.infrastructure.analyzers.common.http import (
+    DENIED_TEXT,
+    LOGIN_FORM,
     InputValue,
     Marker,
     bearer_claims,
@@ -69,13 +72,9 @@ SCRIPT_BLOCK = re.compile(r"<script\b[^>]*>(.*?)</script>", re.IGNORECASE | re.D
 PATH_LITERAL = re.compile(r"[\"'](/[\w\-./]{2,80})[\"']")
 ROBOTS_RULE = re.compile(r"^\s*(?:Dis)?allow:\s*(/\S*)", re.IGNORECASE | re.MULTILINE)
 OVERRIDE_HEADERS = ("x-original-url", "x-rewrite-url")
-LOGIN_FORM = re.compile(r"<input[^>]+type\s*=\s*[\"']?password", re.IGNORECASE)
-DENIED_TEXT = re.compile(
-    r"access denied|forbidden|not authori[sz]ed|unauthori[sz]ed|only available if "
-    r"logged in|permission denied|log ?in to continue",
-    re.IGNORECASE,
-)
 ROLE_CLAIMS = ("role", "roles", "isadmin", "is_admin", "admin", "scope", "groups")
+# Account records in one response from which it counts as administrative output.
+ADMIN_RECORDS = 3
 UPDATE_METHODS = {"POST", "PUT", "PATCH"}
 
 
@@ -111,9 +110,9 @@ def _role_inputs(inputs: list[InputValue]) -> list[InputValue]:
 def _json_role_keys(body: str, privileged_only: bool = False) -> list[str]:
     """Role-like keys anywhere in a JSON body ("roleid": 1).
 
-    ``privileged_only`` bỏ qua role mà chính server tự đặt cho người dùng thường
-    ("role": "customer" trong response đăng ký): giá trị không đặc quyền thì
-    không phải ứng viên mass assignment, chỉ là tiếng ồn.
+    ``privileged_only`` skips a role the server itself gave an ordinary user
+    ("role": "customer" in a registration response): an unprivileged value is
+    ordinary output, not a mass-assignment candidate.
     """
     try:
         data = json.loads(body)
@@ -139,7 +138,9 @@ def _json_role_keys(body: str, privileged_only: bool = False) -> list[str]:
     return found
 
 
-ACCOUNT_FIELD = re.compile(r"^(?:email|username|user_?name|login|password|role|roleid)$", re.I)
+ACCOUNT_FIELD = re.compile(
+    r"^(?:email|username|user_?name|login|password|role|roleid)$", re.I
+)
 
 
 def account_records(body: str) -> int:
@@ -163,7 +164,9 @@ def account_records(body: str) -> int:
         elif isinstance(value, dict):
             fields = {key for key in value if ACCOUNT_FIELD.match(str(key))}
             if len(fields) >= 2:
-                identity = value.get("email") or value.get("username") or value.get("id")
+                identity = (
+                    value.get("email") or value.get("username") or value.get("id")
+                )
                 if identity not in (None, ""):
                     identities.add(str(identity))
             for child in list(value.values())[:50]:
@@ -271,13 +274,6 @@ def extract_vertical_features(context: TransactionContext) -> VerticalFeatures:
     )
 
 
-def _input_evidence(items: list[InputValue], what: str) -> list[Evidence]:
-    return [
-        Evidence(location=i.location, description=f"{what}: {i.name}={i.value[:40]}")
-        for i in items
-    ]
-
-
 class VerticalAccessControlAnalyzer(FamilyAnalyzer[VerticalFeatures]):
     """Vertical privilege escalation signals visible in one transaction."""
 
@@ -310,6 +306,7 @@ class VerticalAccessControlAnalyzer(FamilyAnalyzer[VerticalFeatures]):
             or features.exposed_roles
             or features.disclosed_paths
             or features.admin_path
+            or features.account_records >= ADMIN_RECORDS
         )
 
     def rule_findings(self, features: VerticalFeatures) -> list[Finding]:
@@ -325,7 +322,7 @@ class VerticalAccessControlAnalyzer(FamilyAnalyzer[VerticalFeatures]):
                     cwe="CWE-565" if cookie_only else "CWE-269",
                     severity=Severity.HIGH if escalated else Severity.MEDIUM,
                     confidence=0.8 if escalated else 0.5,
-                    evidence=_input_evidence(features.role_inputs, "Role value")
+                    evidence=input_evidence(features.role_inputs, "Role value")
                     + (
                         [
                             Evidence(
@@ -366,7 +363,7 @@ class VerticalAccessControlAnalyzer(FamilyAnalyzer[VerticalFeatures]):
                     if 200 <= features.status_code < 300
                     else Severity.MEDIUM,
                     confidence=0.6 if 200 <= features.status_code < 300 else 0.4,
-                    evidence=_input_evidence(features.mass_assignment, "Role field"),
+                    evidence=input_evidence(features.mass_assignment, "Role field"),
                     explanation=(
                         "An account update request sets a role attribute. If the "
                         "server binds request fields to the user object without an "
@@ -417,13 +414,13 @@ class VerticalAccessControlAnalyzer(FamilyAnalyzer[VerticalFeatures]):
                     ),
                 )
             )
-        if features.account_records >= 3 and not features.admin_path:
-            # Đo được trên Juice Shop: /api/Users và /rest/user/authentication-details
-            # trả danh bạ 24 tài khoản cho token của một customer. Tên path không
-            # có chữ "admin" nên luật dựa trên tên path không bao giờ thấy.
-            # Giá phải trả: một administrator tự liệt kê người dùng cũng nhận
-            # đúng response này, nên mức confidence để ở 0,5 và bước xác nhận là
-            # so cùng endpoint giữa hai vai trò (đường sequence).
+        if features.account_records >= ADMIN_RECORDS and not features.admin_path:
+            # Measured on Juice Shop: /api/Users and
+            # /rest/user/authentication-details return a directory of 24 accounts
+            # to a customer's token. The path has no admin marker, so a rule keyed
+            # on the path never sees it. The price: an administrator listing users
+            # gets the same response, hence confidence 0.5 and a confirmation step
+            # that compares the endpoint across two roles (sequence analysis).
             findings.append(
                 Finding(
                     weakness=VAC_ADMIN_REACHABLE,
@@ -439,8 +436,11 @@ class VerticalAccessControlAnalyzer(FamilyAnalyzer[VerticalFeatures]):
                             ),
                         ),
                         Evidence(
-                            location="request.url",
-                            description=f"from a path with no admin marker: {features.status_code}",
+                            location="response.status_code",
+                            description=(
+                                f"HTTP {features.status_code} from a path with no "
+                                "administrative marker"
+                            ),
                         ),
                     ],
                     explanation=(

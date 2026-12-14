@@ -1,10 +1,16 @@
 """Knowledge-base ingestion: load family notes and split them into chunks.
 
-Corpus files live in ``app/rag/corpus/<family>/*.md``. Each file starts with a
-small front matter block (``family``, ``title``, ``sources`` list) followed by
-``## `` sections. One section becomes one chunk; a long section is split at
-paragraph boundaries so every chunk stays under ``max_chars``. Only the subset of
-YAML used by the corpus is parsed, so no YAML dependency is needed.
+Corpus files live in ``app/rag/corpus/<family>/*.md``, one file per weakness or
+variant. Each file starts with a small front matter block (``family``, ``title``,
+``sources`` list, optional ``weaknesses`` list) followed by ``## `` sections:
+Mechanism, Trigger conditions and Confirmation. One section becomes one chunk; a
+long section is split at paragraph boundaries so every chunk stays under
+``max_chars``. Only the subset of YAML used by the corpus is parsed, so no YAML
+dependency is needed.
+
+``weaknesses`` names the analyzer weaknesses a note explains. Retrieval does not
+read it: it labels the note for the retrieval benchmark and for the test that
+every weakness a family can report has a note.
 """
 
 import re
@@ -29,6 +35,12 @@ class KnowledgeChunk:
     heading: str
     text: str
     sources: tuple[str, ...]
+    weaknesses: tuple[str, ...] = ()
+
+    @property
+    def note(self) -> str:
+        """Id of the file the chunk comes from: ``<family>/<file stem>``."""
+        return self.id.split("#", 1)[0]
 
     def render(self) -> str:
         """Text handed to the model: heading, body and where it came from."""
@@ -101,6 +113,9 @@ def chunk_document(
         raise CorpusError(f"{path}: front matter needs family and title")
     if not isinstance(sources, list) or not sources:
         raise CorpusError(f"{path}: front matter needs a sources list")
+    weaknesses = meta.get("weaknesses", [])
+    if not isinstance(weaknesses, list):
+        raise CorpusError(f"{path}: weaknesses must be a list")
     if path.parent.name != family:
         raise CorpusError(f"{path}: folder must match family {family!r}")
     sections = re.split(r"^## +", body, flags=re.MULTILINE)
@@ -125,6 +140,7 @@ def chunk_document(
                     heading=heading.strip(),
                     text=piece,
                     sources=tuple(sources),
+                    weaknesses=tuple(weaknesses),
                 )
             )
     return chunks

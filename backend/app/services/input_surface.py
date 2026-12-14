@@ -1,7 +1,7 @@
 """Input Surface Mapper: where a captured request takes input, and how to replace one value.
 
-Mapping sends nothing. ``mutate`` returns the request with exactly one input changed; every
-other part of the request is carried over from the capture.
+Mapping sends nothing. ``mutate`` and its two variants return the request with exactly one
+input changed; every other part of the request is carried over from the capture.
 """
 
 import json
@@ -39,7 +39,11 @@ JWT = re.compile(r"^eyJ[\w-]+\.[\w-]+\.[\w-]*$")
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?\S*)?$")
 XML_LEAF = re.compile(r"<([A-Za-z_][\w.:-]*)(?:\s[^<>]*)?>([^<>]+)</\1\s*>")
-COOKIE_UNSAFE = re.compile(r"[;,\s\x00-\x1f\x7f]")
+COOKIE_UNSAFE = re.compile(r"[;,\x00-\x1f\x7f]")
+SUGGESTED_LOCATIONS = frozenset({"query", "form", "json", "xml"})
+# Alternate wire encodings that the body parser undoes before the application sees the
+# value; a filter matching on the raw request text does not.
+ENCODINGS = {"xml": "entities", "json": "unicode"}
 
 PROFILES: tuple[ProbeProfile, ...] = (
     ProbeProfile(
@@ -101,7 +105,8 @@ class SurfaceInput:
     suggested: bool
     note: str | None = None
     # query/form: index of the pair; path: index among non-empty segments;
-    # cookie: index of the cookie pair; json: pointer tokens.
+    # cookie: index of the cookie pair; xml: index of the leaf element; json: pointer
+    # tokens.
     index: int = -1
     pointer: tuple[str | int, ...] = ()
 
@@ -256,7 +261,7 @@ def map_inputs(request: HttpRequestData) -> tuple[list[SurfaceInput], list[str]]
         testable = extra.pop("testable", True)
         suggested = (
             testable
-            and location in {"query", "form", "json"}
+            and location in SUGGESTED_LOCATIONS
             and not ANTI_FORGERY_NAME.search(name)
         )
         found.append(
@@ -303,14 +308,8 @@ def map_inputs(request: HttpRequestData) -> tuple[list[SurfaceInput], list[str]]
             for tokens, value in _json_leaves(root, ()):
                 add("json", _pointer_text(tokens), str(value), pointer=tokens)
     elif kind == "xml":
-        for match in XML_LEAF.finditer(body):
-            add(
-                "xml",
-                match.group(1),
-                match.group(2).strip(),
-                testable=False,
-                note="XML values are listed but cannot be replaced in this version.",
-            )
+        for index, match in enumerate(XML_LEAF.finditer(body)):
+            add("xml", match.group(1), match.group(2).strip(), index=index)
     elif body.strip():
         limitations.append(
             "The request body is neither urlencoded form data, JSON nor XML; "
@@ -350,17 +349,46 @@ def _set_json_leaf(root, tokens: tuple[str | int, ...], new_value: str):
 
 
 def _cookie_value(value: str) -> str:
-    # Only what would break the Cookie header syntax is escaped; quotes, angle
-    # brackets and braces travel as typed so the probe reaches the application.
+    # Only what would break the Cookie header syntax is escaped; spaces, quotes,
+    # angle brackets and braces travel as typed so the probe reaches the application
+    # whether or not it percent-decodes cookie values.
     return COOKIE_UNSAFE.sub(lambda match: quote(match.group(0), safe=""), value)
 
 
+def _xml_text(value: str, encoding: str | None) -> str:
+    if encoding == "entities":
+        return "".join(f"&#x{ord(char):x};" for char in value)
+    return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _json_text(root, encoding: str | None, value: str) -> str:
+    """The JSON body; with ``unicode`` the replaced string travels as \\uXXXX escapes."""
+    if encoding != "unicode":
+        return json.dumps(root, ensure_ascii=False, separators=(",", ":"))
+    marker = "\x00replaced\x00"
+    text = json.dumps(root, ensure_ascii=False, separators=(",", ":"))
+    escaped = "".join(
+        f"\\u{ord(char):04x}" if ord(char) < 0x10000 else json.dumps(char)[1:-1]
+        for char in value
+    )
+    return text.replace(json.dumps(marker), f'"{escaped}"', 1)
+
+
 def mutate(
-    request: HttpRequestData, target: SurfaceInput, new_value: str
+    request: HttpRequestData,
+    target: SurfaceInput,
+    new_value: str,
+    encoding: str | None = None,
 ) -> MutatedRequest:
-    """The captured request with ``target`` set to ``new_value`` and nothing else changed."""
+    """The captured request with ``target`` set to ``new_value`` and nothing else changed.
+
+    ``encoding`` is one of ``ENCODINGS`` for the target's location, or None for the plain
+    form.
+    """
     if not target.testable:
         raise InputSurfaceError("This input cannot be replaced.")
+    if encoding is not None and ENCODINGS.get(target.location) != encoding:
+        raise InputSurfaceError("This input has no such encoding.")
     url = request.url
     body = request.body
     headers = copy_request_headers(request)
@@ -390,8 +418,19 @@ def mutate(
             root = json.loads(body or "")
         except (ValueError, RecursionError):
             raise InputSurfaceError("The JSON body could not be parsed.") from None
-        _set_json_leaf(root, target.pointer, new_value)
-        body = json.dumps(root, ensure_ascii=False, separators=(",", ":"))
+        marker = "\x00replaced\x00"
+        _set_json_leaf(
+            root, target.pointer, marker if encoding == "unicode" else new_value
+        )
+        body = _json_text(root, encoding, new_value)
+    elif target.location == "xml":
+        leaves = list(XML_LEAF.finditer(body or ""))
+        if not 0 <= target.index < len(leaves) or (
+            leaves[target.index].group(1) != target.name
+        ):
+            raise InputSurfaceError("The XML input was not found.")
+        start, end = leaves[target.index].span(2)
+        body = body[:start] + _xml_text(new_value, encoding) + body[end:]
     elif target.location == "cookie":
         pairs = _cookie_pairs(request)
         if not 0 <= target.index < len(pairs) or pairs[target.index][0] != target.name:
@@ -426,6 +465,41 @@ def mutate(
     if split.fragment and target.location not in {"query", "path"}:
         url = urlunsplit((split.scheme, split.netloc, split.path, split.query, ""))
     return MutatedRequest(request.method, url, headers, body)
+
+
+def mutate_json_value(
+    request: HttpRequestData, target: SurfaceInput, new_value: object
+) -> MutatedRequest:
+    """A JSON leaf replaced by any JSON value, e.g. the object ``{"$ne": "x"}``."""
+    if target.location != "json" or not target.testable:
+        raise InputSurfaceError("Only a JSON input can take a JSON value.")
+    try:
+        root = json.loads(request.body or "")
+    except (ValueError, RecursionError):
+        raise InputSurfaceError("The JSON body could not be parsed.") from None
+    _set_json_leaf(root, target.pointer, new_value)
+    body = json.dumps(root, ensure_ascii=False, separators=(",", ":"))
+    plain = original(request)
+    return MutatedRequest(plain.method, plain.url, plain.headers, body)
+
+
+def mutate_name(
+    request: HttpRequestData, target: SurfaceInput, new_name: str, new_value: str
+) -> MutatedRequest:
+    """A query or form pair with its name replaced too, e.g. ``user[$ne]=x``."""
+    if target.location not in {"query", "form"} or not target.testable:
+        raise InputSurfaceError("Only a query or form input can be renamed.")
+    split = urlsplit(request.url)
+    source = split.query if target.location == "query" else request.body or ""
+    pairs = parse_qsl(source, keep_blank_values=True)
+    if not 0 <= target.index < len(pairs) or pairs[target.index][0] != target.name:
+        raise InputSurfaceError("The input was not found.")
+    pairs[target.index] = (new_name, new_value)
+    plain = original(request)
+    if target.location == "form":
+        return MutatedRequest(plain.method, plain.url, plain.headers, urlencode(pairs))
+    url = urlunsplit((split.scheme, split.netloc, split.path, urlencode(pairs), ""))
+    return MutatedRequest(plain.method, url, plain.headers, plain.body)
 
 
 def original(request: HttpRequestData) -> MutatedRequest:

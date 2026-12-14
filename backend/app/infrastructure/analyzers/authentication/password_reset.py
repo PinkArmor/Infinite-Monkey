@@ -15,6 +15,7 @@ from app.domain.models.finding import Evidence, Finding, Severity
 from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
+    input_evidence,
     marker_evidence,
 )
 from app.infrastructure.analyzers.common.http import (
@@ -49,15 +50,15 @@ TOKEN_NAME = re.compile(
     re.IGNORECASE,
 )
 NEW_PASSWORD_NAME = re.compile(
-    # Juice Shop dùng `new` + `repeat`; nhiều API khác dùng `password1/2`.
+    # Juice Shop sends `new` + `repeat`; many other APIs use `password1/2`.
     r"^(?:new[-_]?password(?:[-_]?\d|[-_]?confirm(?:ation)?)?|"
     r"password[-_]?(?:new|confirm(?:ation)?|again|[12])|confirm[-_]?password|"
     r"new[-_]?pass(?:word)?|newpass|new|repeat|repeat[-_]?password)$",
     re.IGNORECASE,
 )
 CURRENT_PASSWORD_NAME = re.compile(
-    # Đối xứng với NEW_PASSWORD_NAME: nơi nào nhận `new`/`repeat` thì cũng
-    # nhận `current`/`old` trần, như endpoint change-password của Juice Shop.
+    # Symmetric with NEW_PASSWORD_NAME: an API that takes a bare `new`/`repeat`
+    # takes a bare `current`/`old` too, like Juice Shop's change-password.
     r"^(?:current[-_]?password|old[-_]?password|existing[-_]?password|"
     r"password[-_]?(?:current|old)|current[-_]?pass|old[-_]?pass|"
     r"password|current|old)$",
@@ -266,13 +267,6 @@ def extract_reset_features(context: TransactionContext) -> ResetFeatures:
     )
 
 
-def _input_evidence(items: list[InputValue], what: str) -> list[Evidence]:
-    return [
-        Evidence(location=i.location, description=f"{what}: {i.name}={i.value[:60]}")
-        for i in items
-    ]
-
-
 def _weak(value: str) -> bool:
     value = unquote_plus(value)
     return bool(value) and ((value.isdigit() and len(value) <= 8) or len(value) < 16)
@@ -379,15 +373,15 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
         findings: list[Finding] = []
         empty = [i for i in features.token_inputs if not i.value.strip()]
         if not features.token_inputs and not features.response_failed:
-            # Không có trường token nào mà mật khẩu mới vẫn được nhận: luồng
-            # câu-hỏi-bảo-mật của Juice Shop (resetPasswordJimChallenge) là ví dụ.
+            # No token field at all, yet the new password is accepted: the
+            # security-question flow of Juice Shop (resetPasswordJimChallenge).
             findings.append(
                 Finding(
                     weakness=RESET_TOKEN_NOT_VALIDATED,
                     cwe="CWE-640",
                     severity=Severity.HIGH,
                     confidence=0.7,
-                    evidence=_input_evidence(
+                    evidence=input_evidence(
                         features.new_password_inputs, "New password accepted"
                     )
                     + [
@@ -421,7 +415,7 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
                     cwe="CWE-640",
                     severity=Severity.HIGH,
                     confidence=0.7,
-                    evidence=_input_evidence(empty, "Empty token")
+                    evidence=input_evidence(empty, "Empty token")
                     + [
                         Evidence(
                             location="response.status_code",
@@ -440,9 +434,9 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
                     ),
                 )
             )
-        # Trigger theo bảng weakness: account nằm **cạnh token** ở bước submit.
-        # Luồng không có token nào đã được luật RESET_TOKEN_NOT_VALIDATED ở trên
-        # báo, nên nổ thêm ở đây chỉ tạo tiếng ồn.
+        # The trigger is an account next to a token. A flow with no token at all
+        # is already reported above as RESET_TOKEN_NOT_VALIDATED; reporting it
+        # here as well would only add noise.
         if features.account_inputs and features.token_inputs:
             findings.append(
                 Finding(
@@ -450,8 +444,8 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
                     cwe="CWE-640",
                     severity=Severity.MEDIUM,
                     confidence=0.5,
-                    evidence=_input_evidence(features.account_inputs, "Account value")
-                    + _input_evidence(
+                    evidence=input_evidence(features.account_inputs, "Account value")
+                    + input_evidence(
                         features.new_password_inputs[:1], "New password field"
                     ),
                     explanation=(
@@ -538,7 +532,7 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
                     cwe="CWE-598",
                     severity=Severity.LOW,
                     confidence=0.6 if explicit else 0.3,
-                    evidence=_input_evidence(in_url, "Token in URL")
+                    evidence=input_evidence(in_url, "Token in URL")
                     + [
                         Evidence(
                             location="response.body",
@@ -567,29 +561,58 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
         return findings
 
     def _change_findings(self, features: ResetFeatures) -> list[Finding]:
-        if (
-            features.stage != "submit"
-            or features.has_current_password
-            or features.token_inputs
-        ):
+        if features.stage != "submit":
             return []
-        return [
-            Finding(
-                weakness=UNVERIFIED_PASSWORD_CHANGE,
-                cwe="CWE-620",
-                severity=Severity.MEDIUM,
-                confidence=0.5,
-                evidence=_input_evidence(
-                    features.new_password_inputs[:2], "New password"
+        findings: list[Finding] = []
+        if features.account_inputs:
+            # A username next to the current password: the server may test and
+            # change that account instead of the session's own, which turns the
+            # form into a password oracle for any user. Password managers also ask
+            # for such a field, so on its own this stays a hypothesis.
+            findings.append(
+                Finding(
+                    weakness=RESET_CLIENT_ACCOUNT,
+                    cwe="CWE-640",
+                    severity=Severity.MEDIUM,
+                    confidence=0.4,
+                    evidence=input_evidence(features.account_inputs, "Account value")
+                    + input_evidence(
+                        features.new_password_inputs[:1], "New password field"
+                    ),
+                    explanation=(
+                        "The password change request names the account in a client "
+                        "field. If the server checks and changes that account instead "
+                        "of the one bound to the session, the current password of any "
+                        "user can be guessed through this form, and a correct guess "
+                        "changes that user's password."
+                    ),
+                    recommendation=(
+                        "Take the account from the session only. Lock or delay after "
+                        "wrong current passwords and return one message for every "
+                        "failed change."
+                    ),
                 )
-                + _input_evidence(features.account_inputs, "Account value"),
-                explanation=(
-                    "The password change request has no current-password field, so "
-                    "a stolen session (or CSRF) is enough to take over the account."
-                ),
-                recommendation=(
-                    "Require the current password (or a fresh re-authentication) "
-                    "for every password change."
-                ),
             )
-        ]
+        if not features.has_current_password and not features.token_inputs:
+            findings.append(
+                Finding(
+                    weakness=UNVERIFIED_PASSWORD_CHANGE,
+                    cwe="CWE-620",
+                    severity=Severity.MEDIUM,
+                    confidence=0.5,
+                    evidence=input_evidence(
+                        features.new_password_inputs[:2], "New password"
+                    )
+                    + input_evidence(features.account_inputs, "Account value"),
+                    explanation=(
+                        "The password change request has no current-password field, "
+                        "so a stolen session (or CSRF) is enough to take over the "
+                        "account."
+                    ),
+                    recommendation=(
+                        "Require the current password (or a fresh re-authentication) "
+                        "for every password change."
+                    ),
+                )
+            )
+        return findings

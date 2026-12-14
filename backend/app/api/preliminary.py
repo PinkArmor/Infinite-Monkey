@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Request
 
 from app.api.analyze import ErrorResponse
+from app.api.family import get_knowledge_lookup
 from app.domain.models.preliminary import (
     FamilyProbeRequest,
     FamilyProbeResponse,
@@ -18,6 +19,7 @@ from app.domain.models.preliminary import (
     PreliminaryRun,
     PreliminaryRunStartRequest,
 )
+from app.rag.lookup import KnowledgeLookup
 from app.services.family_probe_service import FamilyProbeService
 from app.services.preliminary_test_service import PreliminaryTestService
 
@@ -92,5 +94,10 @@ def probe_family(
     family: ProbeFamilyName,
     request_body: FamilyProbeRequest,
     service: Annotated[FamilyProbeService, Depends(get_family_probe_service)],
+    lookup: Annotated[KnowledgeLookup, Depends(get_knowledge_lookup)],
 ) -> FamilyProbeResponse:
-    return service.run(family, request_body)
+    response = service.run(family, request_body)
+    response.knowledge = lookup.for_findings(family, response.findings)
+    if response.knowledge:
+        response.knowledge_retriever = lookup.retriever
+    return response

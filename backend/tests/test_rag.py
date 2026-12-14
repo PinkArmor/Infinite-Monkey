@@ -9,10 +9,18 @@ from app.domain.errors import AnalysisError
 from app.domain.interfaces.llm_client import LLMClient
 from app.domain.interfaces.retriever import Retriever
 from app.domain.models.http_transaction import HttpTransaction
+from app.domain.weaknesses import (
+    INJECTION_CONDITION_ORACLE,
+    INJECTION_TIME_ORACLE,
+    VERTICAL_CONTROL_BYPASS_PAIR,
+    VERTICAL_LOW_PRIVILEGE_ACCESS,
+)
 from app.infrastructure.analyzers.authentication.password_reset import (
     PasswordResetAnalyzer,
 )
+from app.infrastructure.analyzers.injection.sql_injection import SqlInjectionAnalyzer
 from app.infrastructure.analyzers.registry import (
+    FAMILY_ANALYZERS,
     build_family_analyzers,
 )
 from app.rag import evaluate as retrieval
@@ -25,6 +33,7 @@ from app.rag.bm25 import (
 )
 from app.rag.knowledge import CorpusError, chunk_document, load_corpus
 from app.rag.scope import RAG_FAMILIES
+from app.services.family_probe_service import NOSQLI_BOOLEAN, SQLI_BOOLEAN
 
 NOTE = """---
 family: mfa
@@ -105,7 +114,49 @@ def test_malformed_documents_are_rejected_with_the_file_name(
 
 def test_bundled_corpus_covers_every_family():
     families = {c.family for c in load_corpus()}
-    assert families == RAG_FAMILIES
+    assert families == RAG_FAMILIES == set(FAMILY_ANALYZERS)
+
+
+def test_every_note_has_the_three_sections_and_public_sources():
+    by_note: dict[str, list] = {}
+    for chunk in load_corpus():
+        by_note.setdefault(chunk.note, []).append(chunk)
+    assert len(by_note) >= 40
+    for note, chunks in by_note.items():
+        assert [c.heading for c in chunks] == [
+            "Mechanism",
+            "Trigger conditions",
+            "Confirmation",
+        ], note
+        assert all(s.startswith("https://") for s in chunks[0].sources), note
+        assert len(chunks[0].sources) >= 2, note
+
+
+# Names reported outside the single-transaction analyzers: by the active probe and by
+# the sequence analysis.
+OTHER_WEAKNESSES = {
+    "sql_injection": {SQLI_BOOLEAN, INJECTION_CONDITION_ORACLE, INJECTION_TIME_ORACLE},
+    "nosql_injection": {
+        NOSQLI_BOOLEAN,
+        INJECTION_CONDITION_ORACLE,
+        INJECTION_TIME_ORACLE,
+    },
+    "vertical_access_control": {
+        VERTICAL_CONTROL_BYPASS_PAIR,
+        VERTICAL_LOW_PRIVILEGE_ACCESS,
+    },
+}
+
+
+def test_every_weakness_a_family_can_report_has_a_note():
+    covered: dict[str, set[str]] = {}
+    for chunk in load_corpus():
+        covered.setdefault(chunk.family, set()).update(chunk.weaknesses)
+    for family, analyzer in FAMILY_ANALYZERS.items():
+        reportable = analyzer.weaknesses | OTHER_WEAKNESSES.get(family, set())
+        assert reportable - covered[family] == set(), family
+        # And no note claims a weakness that does not exist.
+        assert covered[family] - reportable == set(), family
 
 
 def test_tokenizer_keeps_operators_and_hyphenated_headers():
@@ -130,7 +181,8 @@ def test_top_k_family_scope_and_empty_results():
 def test_retriever_port_returns_rendered_text():
     retriever = Bm25Retriever(knowledge_base_index(), "mfa")
     texts = retriever.retrieve("session issued before the second factor", 1)
-    assert len(texts) == 1 and texts[0].startswith("[MFA / 2FA logic flaws")
+    assert len(texts) == 1 and texts[0].startswith("[Second factor skipped")
+    assert "(source: https://portswigger.net/" in texts[0]
     assert Bm25Retriever(Bm25Index([])).retrieve("anything") == []
 
 
@@ -142,22 +194,16 @@ def test_registry_gives_each_family_its_own_retriever():
     assert scopes == {"mfa": "mfa", "password_reset": "password_reset"}
 
 
-@pytest.mark.parametrize("shared_retriever", [False, True])
-def test_injection_never_receives_retrieval_even_in_rag_mode(shared_retriever):
-    class NeverRetrieve(Retriever):
-        def retrieve(self, query: str, top_k: int = 5) -> list[str]:
-            raise AssertionError("Injection must not retrieve documents")
-
-    def factory(family):
-        assert family in RAG_FAMILIES
-        return NeverRetrieve()
-
-    source = NeverRetrieve() if shared_retriever else factory
-    analyzers = build_family_analyzers(llm_client=FakeLLM(), retriever=source)
-    for name in ("sql_injection", "nosql_injection"):
-        assert analyzers[name].reviewer.retriever is None
-    for name in RAG_FAMILIES:
-        assert analyzers[name].reviewer.retriever is not None
+def test_every_family_analyzer_retrieves_from_its_own_notes_only():
+    # ADR 008: the two injection families of this knowledge base retrieve as well.
+    analyzers = build_family_analyzers(
+        llm_client=FakeLLM(), retriever=knowledge_base_retrievers()
+    )
+    assert set(analyzers) == RAG_FAMILIES
+    for name, analyzer in analyzers.items():
+        assert analyzer.reviewer.retriever.family == name
+        texts = analyzer.reviewer.retriever.retrieve(analyzer.rag_topic, 5)
+        assert len(texts) == 5, name
 
 
 class FakeLLM(LLMClient):
@@ -176,6 +222,35 @@ RESET = HttpTransaction.model_validate(
         ).read_text()
     )["transaction"]
 )
+
+
+SQLI = HttpTransaction.model_validate(
+    json.loads(
+        (
+            Path(__file__).parent / "fixtures/cases/sql_injection/SQLI-V001.json"
+        ).read_text()
+    )["transaction"]
+)
+
+
+def test_sql_query_is_built_from_what_the_transaction_shows():
+    class Recording(Retriever):
+        def __init__(self):
+            self.queries = []
+
+        def retrieve(self, query: str, top_k: int = 5) -> list[str]:
+            self.queries.append((query, top_k))
+            return knowledge_base_retrievers()("sql_injection").retrieve(query, top_k)
+
+    llm, retriever = FakeLLM(), Recording()
+    SqlInjectionAnalyzer(llm, retriever).analyze(SQLI)
+
+    query, top_k = retriever.queries[0]
+    assert top_k == 5
+    # The rule's weakness name, then payload kinds and the engine named by the error.
+    assert query.startswith("SQL Injection (error-based indicator)")
+    assert len(query.split()) > len("SQL Injection (error-based indicator)".split())
+    assert "Error-based SQL injection (visible database errors)" in llm.prompts[0]
 
 
 def test_rag_context_from_the_matching_note_reaches_the_prompt():
@@ -199,16 +274,35 @@ def test_plurals_fold_and_family_idf_ignores_shared_words():
     assert tokenize("codes URLs access") == ["code", "url", "access"]
     index = knowledge_base_index()
     top = index.search("MFA code sent in URL", 1, "mfa")[0].chunk
-    assert top.id == "mfa/mfa-logic-flaws#codes-in-urls"
+    assert top.note == "mfa/code-in-url"
     assert all(c.family == "mfa" for c in index.scoped("mfa").chunks)
 
 
 def test_retrieval_quality_does_not_regress():
     summaries = retrieval.evaluate(retrieval.load_queries())
+    assert len(summaries["all"].results) >= 100
     assert summaries["all"].hit_at(3) >= 0.95
+    assert summaries["all"].hit_at(5) >= 0.97
     assert summaries["all"].mrr >= 0.85
+    # A rule's own weakness name must always find its note.
+    assert summaries["kind:weakness"].hit_at(1) == 1.0
     for family in RAG_FAMILIES:
         assert summaries[family].hit_at(3) >= 0.85, family
+
+
+def test_run_time_queries_find_the_note_of_the_labelled_weakness():
+    cases = retrieval.case_queries()
+    summaries = retrieval.evaluate(cases)
+    assert {item["family"] for item in cases} == RAG_FAMILIES
+    assert summaries["all"].hit_at(5) >= 0.95
+    for family in RAG_FAMILIES:
+        assert summaries[family].hit_at(3) >= 0.9, family
+
+
+def test_out_of_scope_transactions_never_reach_the_knowledge_base():
+    gate = retrieval.evaluate_gate()
+    assert len(gate) == 10 * len(RAG_FAMILIES)
+    assert [result for result in gate if result.retrieved] == []
 
 
 def test_evaluation_rejects_unknown_chunk_ids():
@@ -230,6 +324,76 @@ def test_retrieval_report_preserves_query_ranks_and_rejects_overwrite(tmp_path):
     assert report["backend"] == "bm25"
     assert len(report["queries_sha256"]) == 64
     assert report["metrics"]["all"]["queries"] == len(report["rankings"])
+    assert report["metrics"]["all"]["hit_at_5"] >= report["metrics"]["all"]["hit_at_3"]
+    assert report["case_metrics"]["all"]["queries"] == len(report["case_rankings"])
+    assert {row["retrieved"] for row in report["gate"]} == {False}
     assert all(r["family"] in RAG_FAMILIES for r in report["rankings"])
     with pytest.raises(SystemExit):
         retrieval.main(["--json", str(destination)])
+
+
+# --- Notes returned next to findings -------------------------------------------------
+
+
+def test_family_route_returns_the_notes_for_what_the_rules_reported():
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    case = json.loads(
+        (
+            Path(__file__).parent / "fixtures/cases/sql_injection/SQLI-V001.json"
+        ).read_text()
+    )
+    static = {
+        "request": {"method": "GET", "url": "https://shop.test/resources/site.css"},
+        "response": {"status_code": 200, "headers": {}, "body": "body{margin:0}"},
+    }
+    with TestClient(create_app()) as client:
+        hit = client.post(
+            "/api/v1/family/sql_injection/analyze", json=case["transaction"]
+        ).json()
+        miss = client.post("/api/v1/family/sql_injection/analyze", json=static).json()
+        plain = client.post("/api/v1/analyze", json=case["transaction"]).json()
+
+    assert hit["knowledge_retriever"] == "bm25"
+    assert len(hit["knowledge"]) == 5
+    first = hit["knowledge"][0]
+    assert set(first) == {"logic_id", "category", "source_url", "score", "mechanism"}
+    assert first["logic_id"].startswith("sql_injection/error-based#")
+    assert first["source_url"].startswith("https://portswigger.net/")
+    # An unrelated request is not looked up, and the frozen route is unchanged.
+    assert "knowledge" not in miss and "knowledge_retriever" not in miss
+    assert "knowledge" not in plain
+
+
+def test_sequence_route_returns_notes_for_its_own_weakness_names():
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    def step(method: str, status: int, body: str = "") -> dict:
+        return {
+            "transaction": {
+                "request": {
+                    "method": method,
+                    "url": "https://shop.test/admin-roles?username=wiener&action=upgrade",
+                    "headers": {"Cookie": "session=abc"},
+                },
+                "response": {"status_code": status, "headers": {}, "body": body},
+            }
+        }
+
+    with TestClient(create_app()) as client:
+        data = client.post(
+            "/api/v1/sequence/analyze",
+            json={
+                "family": "vertical_access_control",
+                "items": [step("POST", 401, "Unauthorized"), step("GET", 200, "ok")],
+            },
+        ).json()
+
+    assert [f["weakness"] for f in data["findings"]] == [VERTICAL_CONTROL_BYPASS_PAIR]
+    assert data["knowledge"][0]["logic_id"].startswith(
+        "vertical_access_control/method-referer-multistep#"
+    )

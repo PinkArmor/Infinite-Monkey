@@ -10,6 +10,16 @@ from urllib.parse import parse_qsl, unquote_plus, urlsplit
 from app.domain.models.http_transaction import HttpTransaction
 
 MAX_EXCERPT = 160
+# Cookie names that carry a session or credential, as opposed to preferences.
+SESSION_COOKIE = re.compile(r"sess|sid|auth|token|jwt", re.IGNORECASE)
+# A page that asks for a password is a login form, whatever else it shows.
+LOGIN_FORM = re.compile(r"<input\b[^>]*\btype\s*=\s*[\"']?password\b", re.IGNORECASE)
+# Wording of a refusal served with a success status.
+DENIED_TEXT = re.compile(
+    r"\b(?:access denied|forbidden|not authori[sz]ed|unauthori[sz]ed|"
+    r"only available if logged in|permission denied|log ?in to continue)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -101,7 +111,9 @@ def extract_inputs(transaction: HttpTransaction) -> list[InputValue]:
         if decoded == segment and ROUTE_SEGMENT.match(decoded):
             continue
         found.append(
-            InputValue(f"path.{index}", segments[index - 1] if index else "path", decoded)
+            InputValue(
+                f"path.{index}", segments[index - 1] if index else "path", decoded
+            )
         )
     for name, value in parse_qsl(urlsplit(request.url).query, keep_blank_values=True):
         found.append(InputValue(f"query.{name}", name, value))

@@ -190,11 +190,11 @@ Không gửi request tới mục tiêu.
 (`json:/user/name:1`); với path, `name` là chỉ số đoạn (`path:2:1`).
 
 Vị trí thay được giá trị trong bản này: `query`, `form`, `json` (lá kiểu chuỗi hoặc số),
-`path` (đoạn có dạng giá trị), `cookie`, `header` (User-Agent, Referer, Origin,
-X-Forwarded-For, X-Forwarded-Host). Input trong XML được liệt kê với `testable=false`.
+`xml` (phần tử lá), `path` (đoạn có dạng giá trị), `cookie`, `header` (User-Agent, Referer,
+Origin, X-Forwarded-For, X-Forwarded-Host).
 
-`suggested=true` cho input ở query, form, JSON có tên không giống token chống CSRF. Giao
-diện tick sẵn các input này; cookie, header và path phải do người dùng tự tick.
+`suggested=true` cho input ở query, form, JSON, XML có tên không giống token chống CSRF.
+Giao diện tick sẵn các input này; cookie, header và path phải do người dùng tự tick.
 
 Nhóm khảo sát (`profile_id`):
 
@@ -246,20 +246,24 @@ nhóm ở bảng trên, cuối cùng là chuỗi tuỳ chỉnh. Hết ngân sác
 ```json
 // request
 {"transaction": HttpTransaction, "input_ids": ["query:productId:1"],
- "request_budget": 12, "user_confirmed": true}
+ "request_budget": 12, "time_based": true, "user_confirmed": true}
 
 // response 200
 {"status": "success",
  "findings": [Finding],
  "probe": {"family": "sql_injection", "request_budget": 12, "requests_used": 5,
            "inputs": [{"input_id": "query:productId:1", "tested": true,
-                       "reaction": "Error follows quote parity"}],
+                       "reaction": "Confirmed: the error follows quote parity"}],
            "exchanges": [ProbeExchange],
-           "limitations": []}}
+           "limitations": []},
+ "knowledge": [KnowledgeNote], "knowledge_retriever": "bm25"}
 ```
 
-`input_ids` bỏ trống thì dùng các input `suggested`, tối đa 3. Lỗi dùng cùng dạng mã với
-6.2, tiền tố `FAMILY_PROBE_`.
+`input_ids` bỏ trống thì dịch vụ tự chọn tối đa 3 input: các input `suggested` trước, rồi
+tới cookie có tên không giống phiên, token hay mật khẩu (cookie theo dõi như `TrackingId` là
+vị trí tiêm quen thuộc). `time_based` (mặc định `true`, chỉ có tác dụng với SQL) cho phép
+gửi payload gây trễ. `knowledge` là các ghi chú tri thức truy xuất được cho tên weakness
+của các finding (mục 8.1). Lỗi dùng cùng dạng mã với 6.2, tiền tố `FAMILY_PROBE_`.
 
 Quy ước bằng chứng trong `Finding.evidence[].location` (schema `Evidence` không đổi):
 
@@ -317,30 +321,80 @@ Authentication và Access Control đi theo ngữ cảnh, không đi qua fuzzing 
 
 ## 8. Phép thử chuyên sâu cho SQL Injection và NoSQL Injection
 
-Mỗi input chạy theo thứ tự, dừng sớm khi đã xác nhận:
+Mỗi lượt gồm hai pha. Pha một chạy lần lượt từng input và dừng sớm ở input đó khi đã xác
+nhận. Pha hai (chỉ SQL) gửi payload gây trễ cho những input mà pha một chưa xác nhận.
 
-| Bước | Giá trị gửi (với giá trị gốc `v`) | Mục đích |
+Pha một, với giá trị gốc `v`:
+
+| Bước | Giá trị gửi | Mục đích |
 |---|---|---|
-| baseline | `v` | mốc so sánh (1 request cho cả run) |
+| baseline | `v` | mốc so sánh (1 request cho cả lượt; thêm 1 khi response đã chụp không còn khớp) |
 | nháy lẻ | `v'` | có lỗi DBMS hoặc 5xx không |
-| nháy đôi | `v''` | lỗi có biến mất khi cú pháp được sửa lại không |
-| boolean đúng / sai (chuỗi) | `v' AND '1'='1` / `v' AND '1'='2` | điều kiện có điều khiển được kết quả không |
-| boolean đúng / sai (số, khi `v` là số) | `v AND 1=1` / `v AND 1=2` | như trên, ngữ cảnh số |
+| nháy đôi (SQL, khi nháy lẻ gây lỗi) | `v''` | lỗi có biến mất khi cú pháp được sửa lại không |
+| điều kiện đúng / sai, chuỗi | `v' AND '1'='1` / `v' AND '1'='2` | điều kiện có điều khiển được kết quả không |
+| điều kiện đúng / sai, số (khi `v` là số) | `v AND 1=1` / `v AND 1=2` | như trên, ngữ cảnh số |
+| lặp cặp điều kiện (khi hai trang chỉ khác nhau rất ít) | `v' AND '2'='2` / `v' AND '2'='3` | khác biệt nhỏ có lặp lại không |
+| ba và bốn dấu nháy (SQL, khi lỗi là 5xx không kèm chữ ký DBMS) | `v'''`, `v''''` | lỗi có đi theo tính chẵn lẻ lần thứ hai không |
 
-NoSQL: nháy lẻ `v'`; cặp JavaScript `v' && 1 && 'x` / `v' && 0 && 'x`.
+NoSQL: nháy lẻ `v'`; cặp JavaScript `v' && 1 && 'x` / `v' && 0 && 'x`; cặp toán tử
+`{"$ne": n}` / `{"$eq": n}` với `n` là một giá trị ngẫu nhiên không thể trùng dữ liệu
+(lá JSON bị thay bằng đối tượng; tham số query hoặc form được đổi tên thành `ten[$ne]`,
+`ten[$eq]`). Với lá JSON cặp toán tử chạy trước, với query và form cặp JavaScript chạy trước.
 
-Điều kiện xác nhận:
+Pha hai, payload gây trễ 3 giây, mỗi hệ quản trị một dạng, theo thứ tự PostgreSQL, MySQL,
+Microsoft SQL Server, Oracle. Hàm trễ được đặt trong truy vấn con hoặc câu lệnh riêng để chỉ
+chạy một lần cho mỗi câu lệnh, không chạy cho từng dòng của bảng:
 
-- **Theo tính chẵn lẻ của dấu nháy:** `v'` cho chữ ký lỗi DBMS mà baseline không có, và `v''` không còn lỗi DBMS, status < 500.
-- **Theo cặp boolean:** biến thể đúng giống baseline, biến thể sai khác baseline, và baseline mới giống response đã chụp (trang ổn định).
+| Hệ quản trị | Sau giá trị chuỗi | Sau giá trị số |
+|---|---|---|
+| PostgreSQL | `'\|\|(SELECT '' FROM pg_sleep(3))\|\|'` | `-(SELECT 0 FROM pg_sleep(3))` |
+| MySQL | `'\|\|(SELECT '' FROM (SELECT SLEEP(3))a)\|\|'` | `-(SELECT 0 FROM (SELECT SLEEP(3))a)` |
+| Microsoft SQL Server | `'; WAITFOR DELAY '0:0:3'--` | `; WAITFOR DELAY '0:0:3'--` |
+| Oracle | `'\|\|(SELECT CASE WHEN dbms_pipe.receive_message('a',3)>=0 THEN '' END FROM dual)\|\|'` | `-(SELECT 0*dbms_pipe.receive_message('a',3) FROM dual)` |
+
+Mỗi dạng được gửi lần lượt cho các input còn lại, để ngân sách nhỏ vẫn tới được từng input.
+Input mà mọi phép thử của pha một đều nhận cùng một mã 4xx (giá trị bị từ chối ở bước kiểm
+tra đầu vào) không nhận payload gây trễ.
+
+Điều kiện xác nhận, đạt một trong năm:
+
+- **Tính chẵn lẻ của dấu nháy, có chữ ký lỗi:** `v'` cho chữ ký lỗi DBMS mà baseline không có, và `v''` không còn lỗi DBMS, status < 500.
+- **Tính chẵn lẻ của dấu nháy, lặp hai lần:** `v'` và `v'''` cùng trả 5xx, `v''` và `v''''` cùng không lỗi. Dùng khi trang lỗi không nêu tên DBMS; một lần 5xx và một lần thành công có thể là trùng hợp, hai lần luân phiên thì không.
+- **Cặp điều kiện:** biến thể đúng giống baseline (cùng status, độ giống ≥ 0,95), biến thể sai khác rõ (khác status, hoặc độ giống < 0,90 và thấp hơn biến thể đúng ít nhất 0,08), và trang ổn định. Khi biến thể sai chỉ khác rất ít (một dòng của trang dài), cặp được gửi lại với hằng số khác và cả hai trang phải lặp lại đúng như lần đầu.
+- **Cặp toán tử (NoSQL):** `$ne` và `$eq` của cùng một giá trị cho hai trang khác nhau, một trong hai giống baseline. Nếu `$ne` là bên khác baseline thì nó không được là một mã lỗi 4xx/5xx. Khác biệt nhỏ cũng phải lặp lại.
+- **Độ trễ (SQL):** payload trễ làm response chậm hơn trung vị các request khác ít nhất 2,4 giây (80% của 3 giây), cùng payload với trễ 0 trả về trong thời gian thường (dưới trung vị + 1,5 giây), và payload trễ gửi lại vẫn chậm.
+
+Khi một filter trả 403 hoặc 406 cho payload ở dạng thường trên một input XML hoặc JSON, giá
+trị được gửi lại ở dạng mà chỉ bộ phân tích thân request giải mã: tham chiếu ký tự
+(`&#x31;&#x20;...`) cho XML, chuỗi thoát `\uXXXX` cho JSON. Các phép thử sau đó trên cùng
+loại thân request dùng luôn dạng này, và lượt chạy ghi điều đó vào `limitations`.
 
 Không đạt điều kiện nào thì finding (nếu có) ở mức Needs verification kèm bằng chứng
 `probe.control` nói rõ phép đối chứng nào không đạt. Việc phát hiện payload và chữ ký lỗi
-trên từng response vẫn do analyzer thụ động hiện có thực hiện; lớp mới chỉ sinh request
+trên từng response vẫn do analyzer thụ động hiện có thực hiện; lớp này chỉ sinh request
 và áp phép đối chứng.
 
 Weakness do lớp này tạo thêm: `SQL Injection (boolean-based differential)` và
-`NoSQL Injection (boolean-based differential)`, CWE-89 và CWE-943.
+`NoSQL Injection (boolean-based differential)` (cặp điều kiện hoặc cặp toán tử, khi không có
+lỗi nào), `Injection confirmed by a time delay` (độ trễ, cùng tên với quan hệ độ trễ của
+luồng chuỗi); CWE-89 và CWE-943.
+
+Giá trị `probe_id` trong `ProbeExchange`: `baseline`, `quote`, `quote_repair`,
+`quote_triple`, `quote_quadruple`, `boolean_true`, `boolean_false`, `numeric_true`,
+`numeric_false`, `js_true`, `js_false` (mỗi cặp có thêm `_repeat`), `operator_ne`,
+`operator_eq` (thêm `_repeat`), `time_delay`, `time_control`, `time_repeat`.
+
+### 8.1 Ghi chú tri thức đi kèm kết quả
+
+Response của `POST /api/v1/family/{family}/analyze`, `POST /api/v1/sequence/analyze` và
+`POST /api/v1/family/{family}/probe` có thêm `knowledge`: tối đa năm đoạn ghi chú của kho
+tri thức năm họ, truy xuất bằng chính truy vấn mà bước duyệt lại của mô hình dùng (tên
+weakness của finding, kèm loại payload và tên DBMS quan sát được ở hai họ injection).
+Không có mô hình nào tham gia. Mỗi đoạn mang `logic_id` (`<họ>/<tệp>#<mục>`), `category`
+(tiêu đề ghi chú và tên mục: Mechanism, Trigger conditions, Confirmation), `source_url`,
+`score` và `mechanism` (nguyên văn đoạn). `knowledge_retriever` ghi cách xếp hạng (`bm25`,
+`dense` hoặc `hybrid`, theo `RAG_RETRIEVER`). Giao dịch nằm ngoài phạm vi của họ không được
+tra cứu và response không có hai trường này. `POST /api/v1/analyze` giữ nguyên hợp đồng v0.0.
 
 ## 9. Máy trạng thái của job
 
@@ -395,7 +449,7 @@ sequenceDiagram
 
 - Hai hộp thoại xác nhận riêng: một cho khảo sát sơ bộ, một cho phép thử chuyên sâu. Mỗi hộp ghi mục tiêu, phương thức, số request tối đa và cảnh báo rằng request có thể làm thay đổi dữ liệu (ví dụ form POST).
 - Chuỗi khảo sát là chuỗi trơ: ký tự đặc biệt, thẻ tự đặt tên không có hành vi, biểu thức số học. Không có payload thực thi, không có lệnh hệ điều hành, không có truy vấn trích dữ liệu.
-- Phép thử SQLi/NoSQLi chỉ dùng dấu nháy và điều kiện đúng/sai; không dùng `UNION`, không dùng hàm trễ thời gian, không ghi dữ liệu.
+- Phép thử SQLi/NoSQLi dùng dấu nháy, điều kiện đúng/sai, toán tử `$ne`/`$eq` và payload trễ 3 giây chạy một lần cho mỗi câu lệnh; không dùng `UNION`, không dùng `OR 1=1`, không đọc và không ghi dữ liệu. Payload trễ tắt được bằng `time_based: false`.
 - Backend gửi request trực tiếp bằng header và cookie của request đã chụp; chúng không đi qua Burp nên không hiện trong Proxy history. Mọi request đều có trong bảng Exchange log và trong báo cáo.
 - Không dùng trên hệ thống chưa được cấp phép; công cụ không tự kiểm tra phạm vi.
 
@@ -417,9 +471,9 @@ Chưa làm trong đợt này, để ở lộ trình sau:
 
 - LLM diễn giải quan sát và xếp hạng giả thuyết. Bản này chỉ dùng luật.
 - Đưa quan sát vào truy vấn RAG của các họ Authentication, JWT/OAuth, IDOR, Context Access. Các service đó thuộc Giáp và Sơn và không bị sửa.
-- Thay giá trị trong XML và trong mọi header.
+- Thay giá trị trong mọi header (XML đã thay được từ 14/12/2026).
 - Phân tích trạng thái cho Authentication và phân tích ngữ cảnh cho Access Control ở bước khảo sát: hiện chỉ báo "Context required" và dẫn người dùng tới luồng sequence hoặc analyzer sẵn có.
-- Phát hiện SQL injection mù theo thời gian và UNION.
+- Phát hiện bằng `UNION` và bằng kênh ngoài băng (cần máy chủ nhận tương tác như Burp Collaborator). Injection mù theo thời gian đã có từ 14/12/2026 (ADR 008); dạng payload của Oracle và Microsoft SQL Server chưa được chạy trên đích thật.
 - Gửi request qua Burp thay vì từ backend, để chúng hiện trong Logger và dùng session handling của Burp.
 
 ## 13. Khác biệt giữa bản hiện thực và các mục trên
@@ -432,8 +486,9 @@ Ghi lại để tài liệu khớp với mã:
 - **Gộp quan sát (7):** các khác biệt giống nhau trên cùng một input được gộp thành một quan sát với nhiều request, ví dụ "7 probes on productId returned HTTP 404".
 - **Ưu tiên quan sát hơn triage (7):** khi một input đã qua nhóm `special_characters`, mức của `xss`, `sql_injection`, `nosql_injection`, `ssti` lấy theo quan sát; gợi ý của triage chỉ được ghi thêm vào lý do. Nếu không, trang đã vá vẫn bị xếp "Recommended" chỉ vì triage.
 - **`stable` của baseline (5):** hai baseline cùng status và độ giống ≥ 0,90; phần khác nhau giữa hai lần được che khi so sánh.
-- **Thứ tự phép thử chuyên sâu (8):** `v''` chỉ gửi khi `v'` gây lỗi, và chỉ với SQL. Với giá trị số mà `v''` vẫn lỗi thì cặp boolean số chạy trước cặp chuỗi. Nếu response đã chụp khác baseline mới thì gửi thêm một baseline (tính vào ngân sách).
-- **Tên weakness (8):** khi dấu nháy gây lỗi và cặp boolean xác nhận sau đó, kết quả là một finding mang tên của analyzer, `SQL Injection (error-based indicator)`, kèm `probe.confirmation`. Tên `(boolean-based differential)` chỉ dùng khi không có lỗi nào.
+- **Thứ tự phép thử chuyên sâu (8):** `v''` chỉ gửi khi `v'` gây lỗi, và chỉ với SQL. Với giá trị số mà `v''` vẫn lỗi thì cặp boolean số chạy trước cặp chuỗi. Cặp điều kiện chạy trước phép chẵn lẻ lặp hai lần. Nếu response đã chụp khác baseline mới thì gửi thêm một baseline (tính vào ngân sách). Response đã chụp, khi còn khớp, đóng vai baseline thứ hai: phần khác nhau giữa nó và baseline mới được che khi so sánh.
+- **Cookie (6.1):** giá trị cookie chỉ mã hoá phần trăm các ký tự làm hỏng cú pháp header (`;`, `,`, ký tự điều khiển). Dấu cách đi nguyên dạng để tới được cả ứng dụng không giải mã cookie.
+- **Tên weakness (8):** khi dấu nháy gây lỗi và một phép đối chứng xác nhận sau đó, kết quả là một finding mang tên của analyzer (`SQL Injection (error-based indicator)` hoặc `Possible SQL Injection (server error after SQL payload)`) kèm `probe.confirmation`. Tên `(boolean-based differential)` và `Injection confirmed by a time delay` chỉ dùng khi không có lỗi nào.
 - **Mã lỗi thêm (6.2, 6.4):** `PRELIMINARY_PROFILE_INVALID`, `PRELIMINARY_CUSTOM_PAYLOAD_INVALID`, `PRELIMINARY_BUDGET_INVALID`, `FAMILY_PROBE_BUDGET_INVALID`, `FAMILY_PROBE_NOTHING_TO_RUN`, `FAMILY_PROBE_BASELINE_FAILED`. Body sai dạng hoặc họ không tồn tại vẫn trả `INVALID_HTTP_TRANSACTION` như các route cũ.
 - **Giá trị nhạy cảm (5):** input có tên giống session, token, password hiện `value_preview` là `••••••` và `sent_value` là `[original value]<payload>`.
 - **Request gửi đi (11):** bỏ header `Accept-Encoding` đã chụp; cookie không được mang từ phép thử này sang phép thử sau.

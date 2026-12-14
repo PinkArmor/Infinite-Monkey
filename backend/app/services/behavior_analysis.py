@@ -108,17 +108,32 @@ class BodyComparator:
     def _is_volatile(self, i1: int, i2: int) -> bool:
         return any(v1 <= i1 and i2 <= max(v2, v1) for v1, v2 in self.volatile)
 
+    def _changes(
+        self, other: list[str]
+    ) -> tuple[tuple[int, int, tuple[str, ...]], ...]:
+        if self.base == other:
+            return ()
+        return tuple(
+            (i1, i2, tuple(other[j1:j2]))
+            for tag, i1, i2, j1, j2 in SequenceMatcher(
+                None, self.base, other, autojunk=False
+            ).get_opcodes()
+            if tag != "equal" and not self._is_volatile(i1, i2)
+        )
+
+    def delta(self, body: str) -> tuple[tuple[int, int, tuple[str, ...]], ...]:
+        """Where ``body`` departs from the baseline, volatile parts left out.
+
+        Two responses with the same delta are the same page as far as the baseline can
+        tell, so a small difference that repeats can be told from noise.
+        """
+        return self._changes(_units(body, self.by_lines))
+
     def similarity(self, body: str) -> float:
         other = _units(body, self.by_lines)
-        if self.base == other:
-            return 1.0
-        changed = 0
-        for tag, i1, i2, j1, j2 in SequenceMatcher(
-            None, self.base, other, autojunk=False
-        ).get_opcodes():
-            if tag == "equal" or self._is_volatile(i1, i2):
-                continue
-            changed += max(i2 - i1, j2 - j1)
+        changed = sum(
+            max(i2 - i1, len(units)) for i1, i2, units in self._changes(other)
+        )
         return 1 - changed / max(len(self.base), len(other), 1)
 
 
@@ -132,6 +147,7 @@ def _variants(text: str) -> list[str]:
         .replace(">", "&gt;")
         .replace('"', "&quot;")
         .replace("'", "&#39;"),
+        html.escape(text, quote=False).replace('"', "&quot;").replace("'", "&apos;"),
         quote(text, safe=""),
         quote_plus(text),
         json.dumps(text)[1:-1],

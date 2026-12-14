@@ -187,10 +187,10 @@ def test_inputs_keep_the_location_the_value_travels_in():
 
 def test_reset_without_any_token_is_reported():
     """Juice Shop accepts a new password with a security answer and no token."""
+    from app.domain.models.http_transaction import HttpTransaction
     from app.infrastructure.analyzers.authentication.password_reset import (
         PasswordResetAnalyzer,
     )
-    from app.domain.models.http_transaction import HttpTransaction
 
     transaction = HttpTransaction.model_validate(
         {
@@ -217,10 +217,10 @@ def test_reset_without_any_token_is_reported():
 
 def test_account_directory_in_the_response_is_administrative_output():
     """/api/Users has no admin marker in its path but returns everyone's identity."""
+    from app.domain.models.http_transaction import HttpTransaction
     from app.infrastructure.analyzers.access_control.vertical import (
         VerticalAccessControlAnalyzer,
     )
-    from app.domain.models.http_transaction import HttpTransaction
 
     directory = {
         "status": "success",

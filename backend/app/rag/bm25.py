@@ -54,6 +54,8 @@ class ScoredChunk:
 class Bm25Index:
     """Okapi BM25 over chunk title + heading + text."""
 
+    name = "bm25"
+
     def __init__(self, chunks: list[KnowledgeChunk], k1: float = 1.5, b: float = 0.75):
         self.chunks = chunks
         self.k1, self.b = k1, b

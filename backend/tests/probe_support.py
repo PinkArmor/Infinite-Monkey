@@ -37,7 +37,21 @@ def query_of(request: httpx.Request) -> dict[str, str]:
 
 
 def lab_respond(request: httpx.Request) -> httpx.Response:
-    status, content_type, body = lab.respond(request.url.path, query_of(request))
+    raw = request.content.decode()
+    cookies = dict(
+        part.strip().split("=", 1)
+        for part in request.headers.get("cookie", "").split(";")
+        if "=" in part
+    )
+    status, content_type, body = lab.respond(
+        request.url.path,
+        query_of(request),
+        form=dict(parse_qsl(raw, keep_blank_values=True)),
+        cookies=cookies,
+        body=raw,
+    )
+    if status == 302:
+        return httpx.Response(302, headers={"location": body})
     return httpx.Response(status, headers={"content-type": content_type}, text=body)
 
 
@@ -83,9 +97,16 @@ def nosql_respond(request: httpx.Request) -> httpx.Response:
 
 def transaction(url: str, respond, method: str = "GET", **request_extra) -> dict:
     """A captured transaction whose response is what the fake target returns."""
-    response = respond(httpx.Request(method, url))
+    response = respond(
+        httpx.Request(
+            method,
+            url,
+            headers=request_extra.get("headers"),
+            content=request_extra.get("body"),
+        )
+    )
     return {
-        "request": {"method": method, "url": url, "headers": {}, **request_extra},
+        "request": {"method": method, "url": url, **{"headers": {}, **request_extra}},
         "response": {
             "status_code": response.status_code,
             "headers": dict(response.headers),

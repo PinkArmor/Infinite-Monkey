@@ -89,7 +89,7 @@ Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `e
 | `Password reset link built from attacker-controlled host` | CWE-640 | high | 0.8 | host khác target trong Host/X-Forwarded-*/Forwarded và host đó xuất hiện trong response | — (link phản chiếu là bằng chứng) |
 | `Password reset poisoning via host header (unverified)` | CWE-640 | medium | 0.5 | host khác target, request được chấp nhận | Link trong e-mail của tài khoản test dùng host đó |
 | `Password reset accepted without a token` | CWE-640 | high | 0.7 | bước submit có token rỗng, response không báo lỗi | Đăng nhập được bằng mật khẩu mới |
-| `Password reset trusts client-supplied account identifier` | CWE-640 | medium | 0.5 | bước submit có username/email cạnh token | Token của mình + username nạn nhân đổi được mật khẩu nạn nhân |
+| `Password reset trusts client-supplied account identifier` | CWE-640 | medium | 0.4 / 0.5 | bước submit có username/email cạnh token (0.5); form đổi mật khẩu gửi username cạnh mật khẩu mới (0.4, vì trình quản lý mật khẩu cũng cần trường này) | Token của mình + username nạn nhân đổi được mật khẩu nạn nhân; với form đổi mật khẩu: thông báo khác nhau theo mật khẩu hiện tại của username khác |
 | `Password reset token disclosed in response` | CWE-640 | high | 0.7 | response của bước forgot chứa token/link reset | Token lộ dùng được |
 | `Low-entropy password reset token` | CWE-640 | low | 0.4 | token số ≤ 8 ký tự hoặc ngắn hơn 16 ký tự | Đoán/brute-force được trong giới hạn thử |
 | `Password reset token may leak via Referer` | CWE-598 | low | 0.3–0.6 | token trên URL + tài nguyên bên thứ ba + Referrer-Policy không chặt | Request tới bên thứ ba mang URL có token |
@@ -107,30 +107,65 @@ Giữ đúng 7 trường public: `weakness`, `cwe`, `severity`, `confidence`, `e
 | `Access control bypass via URL override header (unverified)` | CWE-284 | medium | 0.6 | `X-Original-URL`/`X-Rewrite-URL` trỏ path admin và trang được trả | Cùng path gọi trực tiếp bị chặn |
 | `Administrative function reachable without admin credentials` | CWE-285 | high | 0.6 | trang admin 2xx (không phải form login/từ chối) cho request không credential, token role thường, hoặc role thường | Thực hiện được hành động admin |
 
-## 5. Phạm vi RAG và sequence của Tài
+## 5. Kho tri thức, RAG và sequence của Tài
 
-SQLi/NoSQLi dùng rule và prompt; registry không truyền retriever cho hai family này,
-kể cả khi bật `FAMILY_REVIEW=rag`. RAG chỉ dùng cho `mfa`, `password_reset` và
-`vertical_access_control`. Corpus và cả ba retriever nằm trong `app/rag/`: BM25,
-embedding BGE + FAISS, và hybrid. Bộ truy vấn RAG có 34 câu có
-nhãn, tách khỏi 72 testcase phát hiện lỗ hổng.
+Cả năm họ có ghi chú tri thức trong `app/rag/corpus/<họ>/` và đều được truy xuất
+(ADR 008, thay điểm 1 và 4 của ADR 002 cho hai họ injection này). Mỗi tệp Markdown là một
+điểm yếu hoặc một nhóm biến thể, gồm bốn phần: ba mục `## Mechanism`, `## Trigger conditions`,
+`## Confirmation` và danh sách `sources` (nguồn công khai: PortSwigger, OWASP, MITRE CWE,
+tài liệu MongoDB) ở front matter. Front matter có thêm `weaknesses`: các tên weakness mà ghi
+chú giải thích; truy xuất không đọc trường này, nó chỉ là nhãn cho bộ đo và cho bài kiểm thử
+"mọi weakness mà một họ có thể báo đều có ghi chú".
 
-Dense dùng `BAAI/bge-small-en-v1.5` qua FastEmbed CPU và FAISS `IndexFlatIP` riêng từng
-family. Vector tài liệu/query đều chuẩn hóa L2 để tính cosine; hybrid kết hợp thứ hạng
-BM25/dense bằng reciprocal-rank fusion. Đây là index local trong bộ nhớ, không phải
-vector database. Model được tải ở bước prepare riêng; runtime chỉ dùng cache local.
+| Họ | Số ghi chú | Nội dung |
+|---|---:|---|
+| `sql_injection` | 12 | UNION, error-based, lộ thông báo lỗi, boolean-blind, time-based, out-of-band, second-order, vượt đăng nhập, ORDER BY/LIMIT và định danh, nối chuỗi truy vấn và cách phát hiện, metadata của cơ sở dữ liệu, filter và mã hóa |
+| `nosql_injection` | 5 | tiêm toán tử, `$where` và JavaScript, vượt đăng nhập qua thân JSON, trích xuất mù và tên trường, lỗi cơ sở dữ liệu |
+| `mfa` | 7 | bỏ qua bước mã, định danh tài khoản do client gửi, dò mã ngắn, lộ mã, trạng thái do client giữ, mã trên URL, dùng lại và thời hạn của mã |
+| `password_reset` | 9 | poisoning qua Host, token không được kiểm, định danh tài khoản do client gửi, lộ token, token yếu, lộ qua Referer, dò tài khoản, đổi mật khẩu không cần mật khẩu cũ, cơ chế khôi phục yếu |
+| `vertical_access_control` | 8 | chức năng quản trị không được bảo vệ, lộ đường dẫn, vai trò do client giữ, mass assignment, header ghi đè URL, kiểm soát theo method/Referer/bước, so sánh hai vai trò, sai lệch khi khớp URL |
+
+Mỗi mục là một đoạn (chunk), tổng cộng 123 đoạn. Ba bộ truy xuất nằm trong `app/rag/`: BM25,
+embedding BGE + FAISS, và hybrid; `RAG_RETRIEVER` chọn bộ dùng (mặc định `bm25`). Dense dùng
+`BAAI/bge-small-en-v1.5` qua FastEmbed CPU và FAISS `IndexFlatIP` riêng từng họ. Vector tài
+liệu và truy vấn đều chuẩn hóa L2 để tính cosine; hybrid kết hợp thứ hạng BM25/dense bằng
+reciprocal-rank fusion. Đây là index trong bộ nhớ, không phải vector database. Model được tải
+ở bước prepare riêng; runtime chỉ dùng cache cục bộ.
 Tham khảo: [FastEmbed](https://qdrant.tech/documentation/fastembed/fastembed-quickstart/),
 [FAISS cosine search](https://github.com/facebookresearch/faiss/wiki/MetricType-and-distances).
 
-Trên 34 query hiện có: BM25 Hit@1/Hit@3/MRR = 0.85/1.00/0.93;
-dense = 0.97/0.97/0.98; hybrid = 0.97/1.00/0.98. Corpus và nhãn không đổi giữa ba lần
-chạy. Đây là kết quả retrieval trên bộ query nhỏ, chưa chứng minh cải thiện TP/FP/FN
-khi kết hợp LLM trên capture độc lập. Score cosine/RRF không phải confidence lỗ hổng.
+Truy vấn được dựng từ quan sát của giao dịch: tên weakness của các finding do luật sinh, và
+ở hai họ injection thêm loại payload (`union-select`, `time-delay`...) và tên DBMS trong
+thông báo lỗi; khi không có finding thì dùng chủ đề chung của họ. Năm đoạn đứng đầu được dùng
+ở hai nơi:
 
-`SequenceAnalysisService` thuộc phạm vi MFA và Vertical Access Control đã hỗ trợ hai
-trường hợp: session cấp sau bước mật khẩu truy cập trang bảo vệ trước MFA, và so sánh
-response cùng admin endpoint giữa role `low`/`high`. Nhánh tích hợp chung cung cấp REST
-endpoint `/api/v1/sequence/analyze` và Burp multi-select cho hai luồng này.
+- đưa vào prompt của bước duyệt lại khi `FAMILY_REVIEW=rag`;
+- trả về trong trường `knowledge` của response ở các route family, sequence và probe
+  (`docs/workflow-redesign.md` mục 8.1), không cần mô hình. Extension hiển thị chúng ở tab
+  Knowledge / RAG và ở mục "Knowledge references" của báo cáo kỹ thuật.
+
+Đo ngày 14/12/2026 bằng `python -m app.rag.evaluate` (ba phép đo, mẫu số ghi trong bảng):
+
+| Phép đo | Số ca | Bộ truy xuất | Hit@1 | Hit@3 | Hit@5 | MRR |
+|---|---:|---|---:|---:|---:|---:|
+| Truy vấn có nhãn: 38 tên weakness và 69 câu hỏi của người kiểm thử (`tests/fixtures/rag_queries.json`) | 107 | BM25 | 0,916 | 0,963 | 0,981 | 0,940 |
+| | | hybrid | 0,888 | 0,963 | 0,981 | 0,926 |
+| Ca có nhãn: mọi fixture `vulnerable` của năm họ, truy vấn do analyzer dựng lúc chạy | 94 | BM25 | 0,872 | 0,979 | 0,979 | 0,926 |
+| | | hybrid | 0,904 | 0,979 | 0,979 | 0,936 |
+| Ca ngoài phạm vi (tệp tĩnh, health check, trang chủ...): đạt khi không truy xuất | 50 | – | 50/50 đạt | | | |
+
+Một đoạn được tính là trúng khi nó thuộc ghi chú mong đợi. Tệp kết quả: `docs/do-luong/2026-12-14-academy/raw/truy_xuat_*.json`. Hai ca trượt ở phép đo thứ hai là
+hai fixture mà luật không sinh finding và analyzer coi là không liên quan, nên không có lượt
+truy xuất nào. Bộ câu hỏi và ngữ liệu do cùng một người viết trong cùng một đợt, nên đây là
+số trong mẫu. Số đo truy xuất không nói gì về TP/FP/FN của bước phát hiện, và score BM25,
+cosine hay RRF không phải confidence của lỗ hổng.
+
+`SequenceAnalysisService` hỗ trợ năm quan hệ: session cấp sau bước mật khẩu truy cập trang
+bảo vệ trước MFA; so sánh response cùng admin endpoint giữa role `low`/`high`; cùng một phiên
+bị từ chối rồi được nhận sau khi đổi method, thêm Referer hoặc thêm tham số của bước sau;
+hai biến thể tiêm của cùng request cho response khác nhau; payload trễ làm cùng endpoint
+chậm hẳn. Route là `/api/v1/sequence/analyze`; extension chọn quan hệ trong hộp thoại
+"Analyze selected sequence".
 
 MFA sequence chỉ ghép các transaction cùng origin (scheme/host/port), cookie không
 rỗng và khớp cả tên lẫn giá trị. Nếu có POST tới bước MFA nằm giữa hai item thì service
@@ -138,49 +173,12 @@ không kết luận bypass. Trang login có password input không được xem l
 đã đăng nhập. Tester vẫn phải xác nhận các capture liên tiếp và không bỏ sót bước MFA
 ngoài chuỗi đã chọn.
 
-Vertical sequence yêu cầu cùng origin, method/path, query và body; hai request phải có
-credential Cookie/Authorization khác nhau. Cả hai response phải có marker admin và
-không chứa trang login/denial. Nhãn low/high do tester cung cấp; service không tự xác
-minh role ở server. Các trường hợp body có CSRF token khác nhau hiện có thể bị bỏ qua
+Vertical sequence (so sánh hai vai trò) yêu cầu cùng origin, method/path, query và body; hai
+request phải có credential Cookie/Authorization khác nhau. Cả hai response phải có marker
+admin và không chứa trang login/denial. Nhãn low/high do tester cung cấp; service không tự
+xác minh role ở server. Các trường hợp body có CSRF token khác nhau hiện có thể bị bỏ qua
 để tránh so sánh nhầm thao tác. Evidence không chứa raw credential hay query token.
 
-Rate limit, dùng lại/hết hạn code và token, nội dung e-mail, kiểm tra theo Referer hoặc
-HTTP method và các workflow nhiều bước khác vẫn chưa đánh giá được. Đề xuất xử lý:
-[ADR 004](adr/004-family-dispatch-and-multi-request-analysis.md).
-Tiêu chí gán nhãn testcase: [`backend/tests/fixtures/cases/README.md`](../backend/tests/fixtures/cases/README.md).
-
-## 6. Phép thử chủ động cho SQL Injection và NoSQL Injection (2026-12-06)
-
-Các analyzer ở mục 4 vẫn thụ động và không đổi. Từ ngày 2026-12-06 có thêm một lớp nằm
-ngoài analyzer, `app/services/family_probe_service.py`, tự gửi phép thử từ một request
-sạch rồi đưa từng response qua chính các analyzer đó. Route:
-`POST /api/v1/family/{sql_injection|nosql_injection}/probe`, yêu cầu `user_confirmed=true`,
-ngân sách mặc định 12 request. Thiết kế đầy đủ: [`workflow-redesign.md`](workflow-redesign.md)
-mục 8, [ADR 005](adr/005-behavior-driven-workflow.md).
-
-Lớp này chỉ dùng dấu nháy và cặp điều kiện đúng/sai. Nó không dùng `UNION`, không dùng hàm
-trễ thời gian và không ghi dữ liệu.
-
-Điều kiện để một finding được ghi Confirmed (bằng chứng `probe.confirmation`):
-
-- **Tính chẵn lẻ của dấu nháy:** `v'` cho chữ ký lỗi DBMS mà baseline không có, và `v''` không còn lỗi.
-- **Cặp boolean:** biến thể đúng trả trang giống baseline, biến thể sai trả trang khác, và baseline mới giống response đã chụp.
-
-Không đạt điều kiện nào thì finding ở mức Needs verification, kèm bằng chứng `probe.control`
-nêu phép đối chứng nào không đạt.
-
-Kết quả đo ngày 2026-12-06 trên lab SQLite thật (`backend/labs/sql_injection.py`, cổng 9009)
-và trang giả lập cũ (`scripts/tai_demo_target.py`, cổng 9000). Mỗi dòng là một lần chạy
-qua lớp giao diện, service và client của extension tới backend và lab; riêng phép thử
-chuyên sâu trên route đã vá được gọi thẳng qua API vì hộp thoại không đề xuất nó:
-
-- **`/vulnerable/product?productId=1` (ngữ cảnh số):** khảo sát sơ bộ 9 request, phép thử chuyên sâu 5 request. Confirmed theo cặp boolean số; nháy đôi vẫn lỗi nên phép chẵn lẻ không đạt.
-- **`/vulnerable/search?category=Gifts` (ngữ cảnh chuỗi):** khảo sát 7 request, phép thử 3 request. Confirmed theo tính chẵn lẻ của dấu nháy.
-- **`/patched/product?productId=1` (truy vấn tham số hoá):** khảo sát 9 request, không có đề xuất SQL Injection; phép thử chuyên sâu 6 request, 0 finding.
-- **Trang giả lập `:9000/product?productId=1`:** khảo sát 9 request, phép thử 7 request. Needs verification: trang trả lỗi với mọi dấu nháy và không thực thi điều kiện, nên cả ba phép đối chứng đều không đạt.
-
-Đây là bốn lần chạy trên lab tự dựng, chưa phải đánh giá độ chính xác. Lớp chủ động cần một
-bộ cặp vulnerable/patched có nhãn riêng trước khi báo cáo precision hay recall. Phép thử
-NoSQL mới chỉ được kiểm trên một endpoint mô phỏng `$where` trong test, chưa chạy trên
-MongoDB thật.
-
+Rate limit, dùng lại/hết hạn code và token, và nội dung e-mail vẫn chưa đánh giá được: chúng
+cần nhiều request hoặc một kênh ngoài HTTP. Tiêu chí gán nhãn testcase:
+[`backend/tests/fixtures/cases/README.md`](../backend/tests/fixtures/cases/README.md).

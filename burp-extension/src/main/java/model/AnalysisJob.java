@@ -29,7 +29,10 @@ public record AnalysisJob(
     AuthenticationActiveState authenticationActive,
     AuthorizationAnalysisResult authorizationResult,
     AuthorizationActiveState authorizationActive,
-    String authorizationError) {
+    String authorizationError,
+    CommandInjectionActiveState commandInjectionActive,
+    XxeActiveState xxeActive,
+    PreliminaryState preliminary) {
   public static AnalysisJob queued(String method, String url) {
     return new AnalysisJob(
         UUID.randomUUID().toString(),
@@ -57,7 +60,93 @@ public record AnalysisJob(
         null,
         null,
         null,
+        null,
+        null,
+        null,
         null);
+  }
+
+  /** Attaches the mapped inputs or a new run snapshot without changing the job status. */
+  public AnalysisJob withPreliminary(PreliminaryState next) {
+    return preliminaryCopy(status, next);
+  }
+
+  /** A preliminary test run is sending requests for this job. */
+  public AnalysisJob preliminaryRunning(PreliminaryState next) {
+    return preliminaryCopy(AnalysisStatus.PRELIMINARY_RUNNING, next);
+  }
+
+  /** The run ended; the job waits for a test choice again, or shows its triage failure. */
+  public AnalysisJob preliminaryFinished(PreliminaryState next) {
+    return preliminaryCopy(
+        triage == null ? AnalysisStatus.TRIAGE_FAILED : AnalysisStatus.WAITING_CONFIRMATION, next);
+  }
+
+  private AnalysisJob preliminaryCopy(AnalysisStatus nextStatus, PreliminaryState next) {
+    return new AnalysisJob(
+        id,
+        method,
+        url,
+        nextStatus,
+        result,
+        errorMessage,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        selectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError,
+        commandInjectionActive,
+        xxeActive,
+        next);
+  }
+
+  /** The same captured exchange, triage and state under a new id, so another test can run. */
+  public AnalysisJob duplicate() {
+    return new AnalysisJob(
+        UUID.randomUUID().toString(),
+        method,
+        url,
+        status,
+        result,
+        errorMessage,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        selectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError,
+        commandInjectionActive,
+        xxeActive,
+        preliminary);
   }
 
   public AnalysisJob withCapturedMessages(String requestText, String responseText) {
@@ -161,7 +250,10 @@ public record AnalysisJob(
         authenticationActive,
         authorizationResult,
         authorizationActive,
-        authorizationError);
+        authorizationError,
+        commandInjectionActive,
+        xxeActive,
+        preliminary);
   }
 
   public AnalysisJob withTransaction(HttpTransaction transaction) {
@@ -238,6 +330,88 @@ public record AnalysisJob(
         null,
         null,
         null);
+  }
+
+  public AnalysisJob xxeSelected() {
+    return copyXxeActive(
+        AnalysisStatus.WAITING_CONFIRMATION, null, null, new XxeActiveState(null, null, null));
+  }
+
+  public AnalysisJob xxePlanning() {
+    return copyXxeActive(
+        AnalysisStatus.ACTIVE_PLANNING,
+        null,
+        null,
+        new XxeActiveState(xxeActive == null ? null : xxeActive.plan(), null, null));
+  }
+
+  public AnalysisJob xxePlanReady(XxeActivePlan plan) {
+    return copyXxeActive(
+        AnalysisStatus.ACTIVE_READY,
+        null,
+        null,
+        new XxeActiveState(plan, plan.recommendedCandidateId(), null));
+  }
+
+  public AnalysisJob xxePlanFailed(String error) {
+    return copyXxeActive(
+        AnalysisStatus.ACTIVE_FAILED,
+        null,
+        error,
+        new XxeActiveState(
+            xxeActive == null ? null : xxeActive.plan(),
+            xxeActive == null ? null : xxeActive.selectedCandidateId(),
+            error));
+  }
+
+  public AnalysisJob xxeAnalyzing(String candidateId) {
+    return copyXxeActive(
+        AnalysisStatus.ACTIVE_RUNNING,
+        null,
+        null,
+        new XxeActiveState(xxeActive == null ? null : xxeActive.plan(), candidateId, null));
+  }
+
+  public AnalysisJob xxeCancelled(AnalysisResponse result) {
+    return copyXxeActive(
+        AnalysisStatus.ACTIVE_CANCELLED, result, "XXE active check cancelled by user.", xxeActive);
+  }
+
+  private AnalysisJob copyXxeActive(
+      AnalysisStatus nextStatus,
+      AnalysisResponse nextResult,
+      String nextError,
+      XxeActiveState nextXxeActive) {
+    return new AnalysisJob(
+        id,
+        method,
+        url,
+        nextStatus,
+        nextResult,
+        nextError,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        "xxe",
+        activePlan,
+        activeRun,
+        nextError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError,
+        commandInjectionActive,
+        nextXxeActive,
+        preliminary);
   }
 
   public AnalysisJob sstiChosen() {
@@ -475,6 +649,83 @@ public record AnalysisJob(
         bypassError);
   }
 
+  public AnalysisJob commandInjectionPlanning() {
+    return copyCommandInjectionActive(
+        AnalysisStatus.ACTIVE_PLANNING,
+        "os_command_injection",
+        new CommandInjectionActiveState(null, null, null));
+  }
+
+  public AnalysisJob commandInjectionPlanReady(CommandInjectionActivePlan plan) {
+    return copyCommandInjectionActive(
+        AnalysisStatus.ACTIVE_READY,
+        "os_command_injection",
+        new CommandInjectionActiveState(plan, null, null));
+  }
+
+  public AnalysisJob commandInjectionRunUpdated(CommandInjectionActiveRun run) {
+    AnalysisStatus nextStatus =
+        switch (run.state()) {
+          case "COMPLETED" -> AnalysisStatus.ACTIVE_COMPLETED;
+          case "FAILED", "STOPPED_BY_LIMIT" -> AnalysisStatus.ACTIVE_FAILED;
+          case "CANCELLED" -> AnalysisStatus.ACTIVE_CANCELLED;
+          default -> AnalysisStatus.ACTIVE_RUNNING;
+        };
+    return copyCommandInjectionActive(
+        nextStatus,
+        "os_command_injection",
+        new CommandInjectionActiveState(
+            commandInjectionActive == null ? null : commandInjectionActive.plan(),
+            run,
+            run.error()));
+  }
+
+  public AnalysisJob commandInjectionActiveFailed(String error) {
+    return copyCommandInjectionActive(
+        AnalysisStatus.ACTIVE_FAILED,
+        "os_command_injection",
+        new CommandInjectionActiveState(
+            commandInjectionActive == null ? null : commandInjectionActive.plan(),
+            commandInjectionActive == null ? null : commandInjectionActive.run(),
+            error));
+  }
+
+  private AnalysisJob copyCommandInjectionActive(
+      AnalysisStatus nextStatus,
+      String nextSelectionSource,
+      CommandInjectionActiveState nextCommandInjectionActive) {
+    return new AnalysisJob(
+        id,
+        method,
+        url,
+        nextStatus,
+        result,
+        null,
+        requestText,
+        responseText,
+        transaction,
+        triage,
+        triageError,
+        xssError,
+        nextSelectionSource,
+        activePlan,
+        activeRun,
+        activeError,
+        browserVerification,
+        browserVerificationError,
+        bypassRun,
+        bypassError,
+        authenticationResult,
+        authenticationError,
+        authenticationActive,
+        authorizationResult,
+        authorizationActive,
+        authorizationError,
+        nextCommandInjectionActive,
+        xxeActive,
+        preliminary);
+  }
+
   public AnalysisJob browserVerificationStarting() {
     return copy(
         AnalysisStatus.BROWSER_VERIFY_RUNNING,
@@ -606,6 +857,15 @@ public record AnalysisJob(
         AnalysisStatus.AUTHENTICATION_ANALYZING, null, null, "authentication_logic");
   }
 
+  public AnalysisJob jwtOauthAnalyzing() {
+    return copyAuthentication(AnalysisStatus.AUTHENTICATION_ANALYZING, null, null, "jwt_oauth");
+  }
+
+  public AnalysisJob contextAccessAnalyzing() {
+    return copyAuthentication(
+        AnalysisStatus.AUTHENTICATION_ANALYZING, null, null, "context_access_control");
+  }
+
   public AnalysisJob authenticationCompleted(AuthenticationAnalysisResult result) {
     return copyAuthentication(AnalysisStatus.AUTHENTICATION_COMPLETED, result, null, null);
   }
@@ -691,7 +951,10 @@ public record AnalysisJob(
         authenticationActive,
         authorizationResult,
         authorizationActive,
-        authorizationError);
+        authorizationError,
+        commandInjectionActive,
+        xxeActive,
+        preliminary);
   }
 
   private AnalysisJob copyAuthenticationActive(
@@ -722,7 +985,10 @@ public record AnalysisJob(
         nextActive,
         authorizationResult,
         authorizationActive,
-        authorizationError);
+        authorizationError,
+        commandInjectionActive,
+        xxeActive,
+        preliminary);
   }
 
   public AnalysisJob authorizationAnalyzing() {
@@ -815,7 +1081,10 @@ public record AnalysisJob(
         authenticationActive,
         nextResult,
         authorizationActive,
-        nextError);
+        nextError,
+        commandInjectionActive,
+        xxeActive,
+        preliminary);
   }
 
   private AnalysisJob copyAuthorizationActive(
@@ -846,6 +1115,9 @@ public record AnalysisJob(
         authenticationActive,
         authorizationResult,
         nextActive,
-        authorizationError);
+        authorizationError,
+        commandInjectionActive,
+        xxeActive,
+        preliminary);
   }
 }

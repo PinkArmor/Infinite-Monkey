@@ -1,0 +1,7 @@
+{
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "dimension": 384,
+  "note_count": 15,
+  "corpus_hash": "23166c221e9bee26ee6a61952f5aed537c6621e773a81a71abb8232c069bf98d",
+  "corpus": "context_access_control"
+}

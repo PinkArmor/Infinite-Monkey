@@ -15,7 +15,13 @@ _FORM = {"content-type": "application/x-www-form-urlencoded"}
 @pytest.fixture(scope="module")
 def runtimes():
     supervisor = RuntimeSupervisor()
-    supervisor.start()
+    try:
+        supervisor.start()
+    except (StopIteration, FileNotFoundError, NotADirectoryError) as error:
+        # The comparison runtimes ship as Windows binaries under .tools; skip
+        # the module where that tree is absent instead of failing every test.
+        supervisor.stop()
+        pytest.skip(f"comparison runtimes are not installed on this host: {error!r}")
     yield
     supervisor.stop()
 

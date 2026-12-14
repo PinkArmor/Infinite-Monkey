@@ -503,11 +503,13 @@ def test_browser_verification_does_not_confirm_without_execution_signal():
     assert "no_execution_signal_observed" in final["limitations"]
     attack_signal_types = {item["signal_type"] for item in final["attack_signals"]}
     assert "dialog_marker" in attack_signal_types
-    assert [item["payload_source"] for item in final["payload_attempts"]] == [
-        "qwen",
-        "fallback",
-    ]
-    assert {item["attempt_number"] for item in final["attack_signals"]} == {1, 2}
+    sources = [item["payload_source"] for item in final["payload_attempts"]]
+    assert sources[0] == "qwen"
+    assert 1 <= len(sources[1:]) <= 6
+    assert set(sources[1:]) == {"fallback"}
+    assert {item["attempt_number"] for item in final["attack_signals"]} == set(
+        range(1, len(sources) + 1)
+    )
 
 
 def test_escaped_angle_filter_not_confirmed_without_execution_signal():
@@ -661,12 +663,13 @@ def test_browser_attempt_budget_is_three_qwen_plus_six_fallbacks():
         created = start_verification(client)
         final = wait_done(client, created["verification_id"])
 
-    assert len(final["payload_attempts"]) == 4
+    # Three model payloads, then the catalog fallbacks of the observed context.
+    assert len(final["payload_attempts"]) == 9
     assert [item["payload_source"] for item in final["payload_attempts"]] == [
         "qwen",
         "qwen",
         "qwen",
-        "fallback",
+        *["fallback"] * 6,
     ]
     assert final["payload_attempts"][-1]["executed"] is True
     assert final["verdict"] == "not_confirmed"
@@ -675,12 +678,30 @@ def test_browser_attempt_budget_is_three_qwen_plus_six_fallbacks():
 def test_fallback_payloads_use_the_correlator_catalog_family():
     fallbacks = fallback_payload_candidates("q", ["HTML_TEXT"])
 
-    assert len(fallbacks) == 1
+    assert 1 <= len(fallbacks) <= 6
     assert fallbacks[0].payload_id == "fallback_catalog_family"
-    assert "alert(document.domain)" in fallbacks[0].payload_template
-    assert "__TOKEN__" not in fallbacks[0].payload_template
+    templates = [item.payload_template for item in fallbacks]
+    assert len(set(templates)) == len(templates)
+    assert all("alert(document.domain)" in item for item in templates)
+    assert all("__TOKEN__" not in item for item in templates)
     assert fallbacks[0].expected_signal == BrowserSignalType.DIALOG_MARKER
     assert all(validate_payload_candidate(item, "q") is None for item in fallbacks)
+
+
+def test_fallback_payloads_include_the_breakout_each_context_needs():
+    # The first family of an attribute context only has payloads that need a click, and the
+    # first family of a script context assumes quotes are not escaped.
+    attribute = fallback_payload_candidates("q", ["HTML_ATTRIBUTE", "UNKNOWN"])
+    script = fallback_payload_candidates("q", ["JAVASCRIPT"])
+
+    assert '"><svg onload=alert(document.domain)>' in [
+        item.payload_template for item in attribute
+    ]
+    assert "</script><script>alert(document.domain)</script>" in [
+        item.payload_template for item in script
+    ]
+    for item in [*attribute, *script]:
+        assert validate_payload_candidate(item, "q") is None
 
 
 def test_payload_generation_output_limit_falls_back_to_deterministic_payloads():

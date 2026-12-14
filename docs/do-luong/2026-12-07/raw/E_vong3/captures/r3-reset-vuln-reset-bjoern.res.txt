@@ -1,0 +1,17 @@
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: *
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+Feature-Policy: payment 'self'
+X-Recruiting: /#/jobs
+X-RateLimit-Limit: 100
+X-RateLimit-Remaining: 96
+Date: Mon, 07 Dec 2026 03:12:20 GMT
+X-RateLimit-Reset: 1796613441
+Content-Type: application/json; charset=utf-8
+ETag: W/"150-LCXkp2VQTTTM6RNxDYw3IQeRpSU"
+Vary: Accept-Encoding
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"user":{"id":12,"username":"","email":"bjoern@juice-sh.op","password":"fda2f873f7170dbc2e77cb4c6489e853","role":"admin","deluxeToken":"","lastLoginIp":"","profileImage":"assets/public/images/uploads/12.png","totpSecret":"","isActive":true,"createdAt":"2026-12-07T03:12:11.983Z","updatedAt":"2026-12-07T03:12:20.617Z","deletedAt":null}}

@@ -522,11 +522,20 @@ def test_qwen_opens_bypass_only_for_a_characteristic_filter():
             client,
             start_run(client, create_plan(client, transaction("/xss/html")))["run_id"],
         )
-    assert "llm_requested_bypass" not in (raw["result"]["limitations"] or [])
-    assert any(
-        item["rejection_code"] == "BYPASS_NOT_GROUNDED"
-        for item in raw["decision_trace"]
+    # The ungrounded request is rejected, and the run does not end there without a next
+    # step: it continues with the deterministic fresh-token verification.
+    stages = [item["stage"] for item in raw["decision_trace"]]
+    rejected = next(
+        index
+        for index, item in enumerate(raw["decision_trace"])
+        if item["rejection_code"] == "BYPASS_NOT_GROUNDED"
     )
+    assert "fresh_token_verification" in stages[rejected:]
+    assert raw["request_budget_used"] == 3
+    assert raw["result"]["final_classification"] in {
+        "reflected_but_needs_bypass_attempt",
+        "possible_xss_needs_browser_verify",
+    }
 
 
 def test_dom_sink_keeps_browser_confirm_when_qwen_asks_for_bypass():

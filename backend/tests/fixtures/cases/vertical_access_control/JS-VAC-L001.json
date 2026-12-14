@@ -1,0 +1,122 @@
+{
+ "id": "JS-VAC-L001",
+ "family": "vertical_access_control",
+ "label": "vulnerable",
+ "reference": "https://github.com/juice-shop/juice-shop/blob/master/data/static/challenges.yml",
+ "description": "adminSectionChallenge: token của jim (vai trò customer) đọc được /api/Users, response 200 trả 24 bản ghi người dùng. Chuyển sang regression 30/11: case này đã được dùng để sửa luật nên mất tính độc lập; từ đây nó ghim hành vi, không còn là số đo.",
+ "transaction": {
+  "request": {
+   "method": "GET",
+   "url": "http://127.0.0.1:3000/api/Users",
+   "headers": {
+    "Host": "127.0.0.1:3000",
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+    "Accept-Encoding": "identity",
+    "Accept": "application/json",
+    "Connection": "keep-alive",
+    "Authorization": "Bearer 0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0"
+   },
+   "header_entries": [
+    {
+     "name": "Host",
+     "value": "127.0.0.1:3000"
+    },
+    {
+     "name": "User-Agent",
+     "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+    },
+    {
+     "name": "Accept-Encoding",
+     "value": "identity"
+    },
+    {
+     "name": "Accept",
+     "value": "application/json"
+    },
+    {
+     "name": "Connection",
+     "value": "keep-alive"
+    },
+    {
+     "name": "Authorization",
+     "value": "Bearer 0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0"
+    }
+   ],
+   "body": null,
+   "parameters": {}
+  },
+  "response": {
+   "status_code": 200,
+   "headers": {
+    "Access-Control-Allow-Origin": "*",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "SAMEORIGIN",
+    "Feature-Policy": "payment 'self'",
+    "X-Recruiting": "/#/jobs",
+    "Content-Type": "application/json; charset=utf-8",
+    "ETag": "W/\"1aff-A5GoKWBQi4sSjx0F3ryjpG5rcj8\"",
+    "Vary": "Accept-Encoding",
+    "Date": "Sat, 28 Nov 2026 15:02:26 GMT",
+    "Connection": "keep-alive",
+    "Keep-Alive": "timeout=5"
+   },
+   "header_entries": [
+    {
+     "name": "Access-Control-Allow-Origin",
+     "value": "*"
+    },
+    {
+     "name": "X-Content-Type-Options",
+     "value": "nosniff"
+    },
+    {
+     "name": "X-Frame-Options",
+     "value": "SAMEORIGIN"
+    },
+    {
+     "name": "Feature-Policy",
+     "value": "payment 'self'"
+    },
+    {
+     "name": "X-Recruiting",
+     "value": "/#/jobs"
+    },
+    {
+     "name": "Content-Type",
+     "value": "application/json; charset=utf-8"
+    },
+    {
+     "name": "ETag",
+     "value": "W/\"1aff-A5GoKWBQi4sSjx0F3ryjpG5rcj8\""
+    },
+    {
+     "name": "Vary",
+     "value": "Accept-Encoding"
+    },
+    {
+     "name": "Date",
+     "value": "Sat, 28 Nov 2026 15:02:26 GMT"
+    },
+    {
+     "name": "Connection",
+     "value": "keep-alive"
+    },
+    {
+     "name": "Keep-Alive",
+     "value": "timeout=5"
+    }
+   ],
+   "body": "{\"status\":\"success\",\"data\":[{\"id\":1,\"username\":\"\",\"email\":\"admin@juice-sh.op\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.522Z\",\"updatedAt\":\"2026-11-28T14:52:16.522Z\",\"deletedAt\":null},{\"id\":2,\"username\":\"\",\"email\":\"jim@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.522Z\",\"updatedAt\":\"2026-11-28T14:59:40.798Z\",\"deletedAt\":null},{\"id\":3,\"username\":\"\",\"email\":\"bender@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.522Z\",\"updatedAt\":\"2026-11-28T14:52:16.522Z\",\"deletedAt\":null},{\"id\":4,\"username\":\"bkimminich\",\"email\":\"bjoern.kimminich@gmail.com\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.523Z\",\"updatedAt\":\"2026-11-28T14:52:16.523Z\",\"deletedAt\":null},{\"id\":5,\"username\":\"\",\"email\":\"ciso@juice-sh.op\",\"role\":\"deluxe\",\"deluxeToken\":\"d715c2c75d4a42d3825a050e0a0163c1959b51165373f17bd8eed7b1e05bf20d\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.524Z\",\"updatedAt\":\"2026-11-28T14:52:16.524Z\",\"deletedAt\":null},{\"id\":6,\"username\":\"\",\"email\":\"support@juice-sh.op\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.524Z\",\"updatedAt\":\"2026-11-28T14:52:16.524Z\",\"deletedAt\":null},{\"id\":7,\"username\":\"\",\"email\":\"morty@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.524Z\",\"updatedAt\":\"2026-11-28T14:52:16.524Z\",\"deletedAt\":null},{\"id\":8,\"username\":\"\",\"email\":\"mc.safesearch@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.524Z\",\"updatedAt\":\"2026-11-28T14:52:16.524Z\",\"deletedAt\":null},{\"id\":9,\"username\":\"\",\"email\":\"J12934@juice-sh.op\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.524Z\",\"updatedAt\":\"2026-11-28T14:52:16.524Z\",\"deletedAt\":null},{\"id\":10,\"username\":\"wurstbrot\",\"email\":\"wurstbrot@juice-sh.op\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.524Z\",\"updatedAt\":\"2026-11-28T14:52:16.524Z\",\"deletedAt\":null},{\"id\":11,\"username\":\"\",\"email\":\"amy@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.524Z\",\"updatedAt\":\"2026-11-28T14:52:16.524Z\",\"deletedAt\":null},{\"id\":12,\"username\":\"\",\"email\":\"bjoern@juice-sh.op\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/12.png\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.524Z\",\"updatedAt\":\"2026-11-28T14:52:16.524Z\",\"deletedAt\":null},{\"id\":13,\"username\":\"\",\"email\":\"bjoern@owasp.org\",\"role\":\"deluxe\",\"deluxeToken\":\"efe2f1599e2d93440d5243a1ffaf5a413b70cf3ac97156bd6fab9b5ddfcbe0e4\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/13.jpg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.525Z\",\"updatedAt\":\"2026-11-28T14:52:16.525Z\",\"deletedAt\":null},{\"id\":15,\"username\":\"\",\"email\":\"accountant@juice-sh.op\",\"role\":\"accounting\",\"deluxeToken\":\"\",\"lastLoginIp\":\"123.456.789\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.525Z\",\"updatedAt\":\"2026-11-28T14:52:16.525Z\",\"deletedAt\":null},{\"id\":16,\"username\":\"\",\"email\":\"uvogin@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.525Z\",\"updatedAt\":\"2026-11-28T14:52:16.525Z\",\"deletedAt\":null},{\"id\":17,\"username\":\"\",\"email\":\"demo\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.525Z\",\"updatedAt\":\"2026-11-28T14:52:16.525Z\",\"deletedAt\":null},{\"id\":18,\"username\":\"j0hNny\",\"email\":\"john@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.525Z\",\"updatedAt\":\"2026-11-28T14:52:16.525Z\",\"deletedAt\":null},{\"id\":19,\"username\":\"E=ma²\",\"email\":\"emma@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.525Z\",\"updatedAt\":\"2026-11-28T14:52:16.525Z\",\"deletedAt\":null},{\"id\":20,\"username\":\"SmilinStan\",\"email\":\"stan@juice-sh.op\",\"role\":\"deluxe\",\"deluxeToken\":\"8f70e0f4b05685efff1ab979e8f5d7e39850369309bb206c2ad3f7d51a1f4e39\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/20.jpg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.525Z\",\"updatedAt\":\"2026-11-28T14:52:16.525Z\",\"deletedAt\":null},{\"id\":21,\"username\":\"evmrox\",\"email\":\"ethereum@juice-sh.op\",\"role\":\"deluxe\",\"deluxeToken\":\"b49b30b294d8c76f5a34fc243b9b9cccb057b3f675b07a5782276a547957f8ff\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.526Z\",\"updatedAt\":\"2026-11-28T14:52:16.526Z\",\"deletedAt\":null},{\"id\":22,\"username\":\"\",\"email\":\"testing@juice-sh.op\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/defaultAdmin.png\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.526Z\",\"updatedAt\":\"2026-11-28T14:52:16.526Z\",\"deletedAt\":null},{\"id\":23,\"username\":\"\",\"email\":\"cloud-admin@juice-sh.op\",\"role\":\"admin\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.526Z\",\"updatedAt\":\"2026-11-28T14:52:16.526Z\",\"deletedAt\":null},{\"id\":24,\"username\":\"\",\"email\":\"basil@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.526Z\",\"updatedAt\":\"2026-11-28T14:52:16.526Z\",\"deletedAt\":null},{\"id\":25,\"username\":\"passkey-user\",\"email\":\"passkey-user@juice-sh.op\",\"role\":\"customer\",\"deluxeToken\":\"\",\"lastLoginIp\":\"\",\"profileImage\":\"assets/public/images/uploads/default.svg\",\"isActive\":true,\"createdAt\":\"2026-11-28T14:52:16.526Z\",\"updatedAt\":\"2026-11-28T14:52:16.526Z\",\"deletedAt\":null}]}",
+   "response_time_ms": null,
+   "time_to_first_byte_ms": null,
+   "request_sent_at": null,
+   "response_time_source": null
+  }
+ },
+ "expected": [
+  "Administrative function reachable without admin credentials"
+ ],
+ "dataset": "regression",
+ "captured_at": "2026-11-28T22:02:26.942070+07:00",
+ "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

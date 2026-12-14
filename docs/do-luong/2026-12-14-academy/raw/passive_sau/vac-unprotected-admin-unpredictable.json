@@ -1,0 +1,141 @@
+{
+ "key": "vac-unprotected-admin-unpredictable",
+ "family": "vertical_access_control",
+ "captured_at": "2026-12-14T21:21:53+0700",
+ "ca": [
+  {
+   "id": "trang_chu_co_script",
+   "loai": "tx",
+   "mong_doi": [
+    "Administrative interface path disclosed"
+   ],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0a9f002504df7bdd80e31c3900f600d3.web-security-academy.net/",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+       "Connection": "keep-alive",
+       "Host": "0a9f002504df7bdd80e31c3900f600d3.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 11237,
+      "location": null
+     }
+    }
+   ],
+   "findings": [
+    {
+     "weakness": "Administrative interface path disclosed",
+     "cwe": "CWE-200",
+     "severity": "low",
+     "confidence": 0.5
+    }
+   ]
+  },
+  {
+   "id": "trang_quan_tri_phien_vo_danh",
+   "loai": "tx",
+   "mong_doi": [
+    "Administrative function reachable without admin credentials"
+   ],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0a9f002504df7bdd80e31c3900f600d3.web-security-academy.net/admin-nzd1y7",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+       "Connection": "keep-alive",
+       "Cookie": "session=[che]",
+       "Host": "0a9f002504df7bdd80e31c3900f600d3.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 3640,
+      "location": null
+     }
+    }
+   ],
+   "findings": []
+  },
+  {
+   "id": "form_dang_nhap",
+   "loai": "tx",
+   "mong_doi": [
+    "Administrative interface path disclosed"
+   ],
+   "ghi_chu": "Nhãn ban đầu là ca âm; sửa trước khi chấm vì trang đăng nhập của bài này cũng nhúng đoạn script mang đường dẫn quản trị (kiểm trên thân response đã chụp).",
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0a9f002504df7bdd80e31c3900f600d3.web-security-academy.net/login",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "*/*",
+       "Connection": "keep-alive",
+       "Host": "0a9f002504df7bdd80e31c3900f600d3.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 3753,
+      "location": null
+     }
+    }
+   ],
+   "findings": [
+    {
+     "weakness": "Administrative interface path disclosed",
+     "cwe": "CWE-200",
+     "severity": "low",
+     "confidence": 0.5
+    }
+   ]
+  },
+  {
+   "id": "tep_css",
+   "loai": "tx",
+   "mong_doi": [],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0a9f002504df7bdd80e31c3900f600d3.web-security-academy.net/resources/css/labsEcommerce.css",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "*/*",
+       "Connection": "keep-alive",
+       "Host": "0a9f002504df7bdd80e31c3900f600d3.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 28217,
+      "location": null
+     }
+    }
+   ],
+   "findings": []
+  }
+ ]
+}

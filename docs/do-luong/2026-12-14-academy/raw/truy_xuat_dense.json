@@ -1,0 +1,3513 @@
+{
+  "backend": "dense",
+  "queries_sha256": "ab55e97110a15fab655b60e0a60a91ae0b898e703bda75c60aca0093ed38dbb6",
+  "corpus_sha256": "b6e9ef619b94cfaf88da119f078d100ebe2e6cd5781fdbdd03a6b00eedb43639",
+  "metrics": {
+    "mfa": {
+      "queries": 15,
+      "hit_at_1": 0.7333333333333333,
+      "hit_at_3": 0.9333333333333333,
+      "hit_at_5": 1.0,
+      "mrr": 0.8388888888888889
+    },
+    "kind:question": {
+      "queries": 69,
+      "hit_at_1": 0.782608695652174,
+      "hit_at_3": 0.9565217391304348,
+      "hit_at_5": 0.9855072463768116,
+      "mrr": 0.8623188405797102
+    },
+    "all": {
+      "queries": 107,
+      "hit_at_1": 0.822429906542056,
+      "hit_at_3": 0.9626168224299065,
+      "hit_at_5": 0.9906542056074766,
+      "mrr": 0.8870716510903427
+    },
+    "kind:weakness": {
+      "queries": 38,
+      "hit_at_1": 0.8947368421052632,
+      "hit_at_3": 0.9736842105263158,
+      "hit_at_5": 1.0,
+      "mrr": 0.9320175438596491
+    },
+    "nosql_injection": {
+      "queries": 20,
+      "hit_at_1": 0.8,
+      "hit_at_3": 0.95,
+      "hit_at_5": 1.0,
+      "mrr": 0.8708333333333333
+    },
+    "password_reset": {
+      "queries": 22,
+      "hit_at_1": 0.9545454545454546,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.9696969696969696
+    },
+    "sql_injection": {
+      "queries": 26,
+      "hit_at_1": 0.7307692307692307,
+      "hit_at_3": 0.9615384615384616,
+      "hit_at_5": 0.9615384615384616,
+      "mrr": 0.8269230769230769
+    },
+    "vertical_access_control": {
+      "queries": 24,
+      "hit_at_1": 0.875,
+      "hit_at_3": 0.9583333333333334,
+      "hit_at_5": 1.0,
+      "mrr": 0.9201388888888888
+    }
+  },
+  "rankings": [
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "after typing the password I can open my-account directly without entering the code",
+      "expected": [
+        "mfa/session-before-second-factor"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#mechanism",
+        "mfa/session-before-second-factor#confirmation",
+        "mfa/session-before-second-factor#mechanism",
+        "mfa/code-disclosed-in-response#mechanism",
+        "mfa/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "the verify cookie holds the username during the second step, what if I change it",
+      "expected": [
+        "mfa/client-supplied-account"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#mechanism",
+        "mfa/session-before-second-factor#trigger-conditions",
+        "mfa/client-supplied-account#confirmation",
+        "mfa/session-before-second-factor#confirmation",
+        "mfa/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "only four digits and it just logs me out after two wrong tries",
+      "expected": [
+        "mfa/code-brute-force"
+      ],
+      "ranked": [
+        "mfa/code-brute-force#confirmation",
+        "mfa/code-brute-force#mechanism",
+        "mfa/code-brute-force#trigger-conditions",
+        "mfa/session-before-second-factor#trigger-conditions",
+        "mfa/session-before-second-factor#confirmation"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "how likely is guessing a six digit code in one day at ten requests per second",
+      "expected": [
+        "mfa/code-brute-force"
+      ],
+      "ranked": [
+        "mfa/code-brute-force#mechanism",
+        "mfa/code-brute-force#trigger-conditions",
+        "mfa/code-brute-force#confirmation",
+        "mfa/code-disclosed-in-response#confirmation",
+        "mfa/code-disclosed-in-response#mechanism"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "the send-code API answers with the digits in its JSON",
+      "expected": [
+        "mfa/code-disclosed-in-response"
+      ],
+      "ranked": [
+        "mfa/code-disclosed-in-response#trigger-conditions",
+        "mfa/code-in-url#mechanism",
+        "mfa/code-brute-force#mechanism",
+        "mfa/code-disclosed-in-response#mechanism",
+        "mfa/code-in-url#trigger-conditions"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "there is a parameter saying two factor passed equals false in the request",
+      "expected": [
+        "mfa/client-controlled-state"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#confirmation",
+        "mfa/session-before-second-factor#trigger-conditions",
+        "mfa/client-controlled-state#mechanism",
+        "mfa/code-in-url#confirmation",
+        "mfa/client-controlled-state#trigger-conditions"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "the one time password is in the query string of a GET request",
+      "expected": [
+        "mfa/code-in-url"
+      ],
+      "ranked": [
+        "mfa/code-disclosed-in-response#mechanism",
+        "mfa/code-in-url#mechanism",
+        "mfa/code-disclosed-in-response#trigger-conditions",
+        "mfa/code-reuse-and-lifetime#mechanism",
+        "mfa/code-disclosed-in-response#confirmation"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "can the same code be used twice or after a new one was requested",
+      "expected": [
+        "mfa/code-reuse-and-lifetime"
+      ],
+      "ranked": [
+        "mfa/code-reuse-and-lifetime#trigger-conditions",
+        "mfa/code-reuse-and-lifetime#mechanism",
+        "mfa/code-reuse-and-lifetime#confirmation",
+        "mfa/code-in-url#confirmation",
+        "mfa/code-disclosed-in-response#confirmation"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "question",
+      "query": "how long should a TOTP code stay valid and how many time steps are accepted",
+      "expected": [
+        "mfa/code-reuse-and-lifetime"
+      ],
+      "ranked": [
+        "mfa/code-in-url#mechanism",
+        "mfa/code-in-url#confirmation",
+        "mfa/code-brute-force#mechanism",
+        "mfa/code-reuse-and-lifetime#mechanism",
+        "mfa/code-in-url#trigger-conditions"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "weakness",
+      "query": "Low-entropy MFA code (brute-force risk)",
+      "expected": [
+        "mfa/code-brute-force"
+      ],
+      "ranked": [
+        "mfa/code-brute-force#trigger-conditions",
+        "mfa/code-brute-force#mechanism",
+        "mfa/code-disclosed-in-response#trigger-conditions",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "weakness",
+      "query": "MFA code disclosed in response",
+      "expected": [
+        "mfa/code-disclosed-in-response"
+      ],
+      "ranked": [
+        "mfa/code-disclosed-in-response#trigger-conditions",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/client-controlled-state#trigger-conditions",
+        "mfa/client-controlled-state#confirmation",
+        "mfa/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "weakness",
+      "query": "MFA code sent in URL",
+      "expected": [
+        "mfa/code-in-url"
+      ],
+      "ranked": [
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/code-disclosed-in-response#trigger-conditions",
+        "mfa/code-in-url#mechanism",
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/client-controlled-state#confirmation"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "weakness",
+      "query": "MFA state controlled by client",
+      "expected": [
+        "mfa/client-controlled-state"
+      ],
+      "ranked": [
+        "mfa/client-controlled-state#trigger-conditions",
+        "mfa/client-controlled-state#confirmation",
+        "mfa/client-controlled-state#mechanism",
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/code-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "weakness",
+      "query": "MFA step trusts client-supplied account identifier",
+      "expected": [
+        "mfa/client-supplied-account"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/client-supplied-account#mechanism",
+        "mfa/client-supplied-account#confirmation",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/client-controlled-state#mechanism"
+      ]
+    },
+    {
+      "family": "mfa",
+      "kind": "weakness",
+      "query": "Session issued before second factor (verify enforcement)",
+      "expected": [
+        "mfa/session-before-second-factor"
+      ],
+      "ranked": [
+        "mfa/session-before-second-factor#trigger-conditions",
+        "mfa/session-before-second-factor#mechanism",
+        "mfa/session-before-second-factor#confirmation",
+        "mfa/client-controlled-state#mechanism",
+        "mfa/client-controlled-state#trigger-conditions"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "replace the password string with an object using not-equal in the JSON login",
+      "expected": [
+        "nosql_injection/operator-injection",
+        "nosql_injection/authentication-bypass"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#confirmation",
+        "nosql_injection/authentication-bypass#mechanism",
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/operator-injection#mechanism",
+        "nosql_injection/blind-extraction#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "form parameter with square brackets and a dollar sign becomes an object on the server",
+      "expected": [
+        "nosql_injection/operator-injection"
+      ],
+      "ranked": [
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/operator-injection#mechanism",
+        "nosql_injection/blind-extraction#mechanism",
+        "nosql_injection/where-javascript-injection#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "category filter breaks on a quote and the page says unterminated string literal in JavaScript",
+      "expected": [
+        "nosql_injection/where-javascript-injection",
+        "nosql_injection/error-disclosure"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/where-javascript-injection#confirmation",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/where-javascript-injection#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "always true condition with pipes shows unreleased products",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/blind-extraction#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/blind-extraction#confirmation",
+        "nosql_injection/where-javascript-injection#confirmation",
+        "nosql_injection/blind-extraction#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "how to switch off server-side scripting in MongoDB",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#confirmation",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/blind-extraction#mechanism",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/operator-injection#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "login returns account locked instead of invalid credentials when I send a regex",
+      "expected": [
+        "nosql_injection/authentication-bypass",
+        "nosql_injection/blind-extraction"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/authentication-bypass#confirmation",
+        "nosql_injection/authentication-bypass#mechanism",
+        "nosql_injection/blind-extraction#mechanism",
+        "nosql_injection/operator-injection#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "sign in as the first user of the collection with both fields not equal to something",
+      "expected": [
+        "nosql_injection/authentication-bypass"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#confirmation",
+        "nosql_injection/authentication-bypass#mechanism",
+        "nosql_injection/operator-injection#mechanism",
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/blind-extraction#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "guess the reset token letter by letter with a regex prefix",
+      "expected": [
+        "nosql_injection/blind-extraction"
+      ],
+      "ranked": [
+        "nosql_injection/blind-extraction#mechanism",
+        "nosql_injection/blind-extraction#confirmation",
+        "nosql_injection/operator-injection#confirmation",
+        "nosql_injection/operator-injection#mechanism",
+        "nosql_injection/operator-injection#trigger-conditions"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "find the names of hidden fields of the user document with Object.keys",
+      "expected": [
+        "nosql_injection/blind-extraction"
+      ],
+      "ranked": [
+        "nosql_injection/blind-extraction#mechanism",
+        "nosql_injection/blind-extraction#confirmation",
+        "nosql_injection/operator-injection#mechanism",
+        "nosql_injection/authentication-bypass#mechanism",
+        "nosql_injection/blind-extraction#trigger-conditions"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "MongoServerError unknown operator appears in the response body",
+      "expected": [
+        "nosql_injection/error-disclosure"
+      ],
+      "ranked": [
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/operator-injection#mechanism",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/blind-extraction#mechanism",
+        "nosql_injection/where-javascript-injection#confirmation"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "question",
+      "query": "which library strips keys that begin with a dollar sign in Express",
+      "expected": [
+        "nosql_injection/error-disclosure",
+        "nosql_injection/operator-injection"
+      ],
+      "ranked": [
+        "nosql_injection/operator-injection#mechanism",
+        "nosql_injection/blind-extraction#mechanism",
+        "nosql_injection/blind-extraction#confirmation",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/where-javascript-injection#confirmation"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "Injection confirmed by a time delay",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/blind-extraction#mechanism",
+        "nosql_injection/operator-injection#confirmation",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/where-javascript-injection#confirmation",
+        "nosql_injection/blind-extraction#confirmation"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "Injection confirmed by conditional responses",
+      "expected": [
+        "nosql_injection/blind-extraction"
+      ],
+      "ranked": [
+        "nosql_injection/blind-extraction#trigger-conditions",
+        "nosql_injection/operator-injection#confirmation",
+        "nosql_injection/where-javascript-injection#confirmation",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/blind-extraction#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "NoSQL Injection (boolean-based differential)",
+      "expected": [
+        "nosql_injection/blind-extraction"
+      ],
+      "ranked": [
+        "nosql_injection/blind-extraction#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/where-javascript-injection#trigger-conditions"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "NoSQL Injection (error-based indicator)",
+      "expected": [
+        "nosql_injection/error-disclosure",
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/blind-extraction#trigger-conditions"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "NoSQL Injection (possible authentication bypass)",
+      "expected": [
+        "nosql_injection/authentication-bypass"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/authentication-bypass#confirmation",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/error-disclosure#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "NoSQL JavaScript injection payload accepted (unverified)",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "NoSQL database error disclosure",
+      "expected": [
+        "nosql_injection/error-disclosure"
+      ],
+      "ranked": [
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/blind-extraction#trigger-conditions"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "NoSQL operator accepted (unverified)",
+      "expected": [
+        "nosql_injection/operator-injection"
+      ],
+      "ranked": [
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/operator-injection#confirmation",
+        "nosql_injection/operator-injection#mechanism"
+      ]
+    },
+    {
+      "family": "nosql_injection",
+      "kind": "weakness",
+      "query": "Possible NoSQL Injection (server error after operator payload)",
+      "expected": [
+        "nosql_injection/operator-injection"
+      ],
+      "ranked": [
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/error-disclosure#mechanism"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "change the Host header on the forgot password request so the mail link points to my server",
+      "expected": [
+        "password_reset/reset-poisoning-host-header"
+      ],
+      "ranked": [
+        "password_reset/reset-poisoning-host-header#confirmation",
+        "password_reset/reset-poisoning-host-header#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/change-without-current-password#confirmation",
+        "password_reset/client-supplied-account#mechanism"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "X-Forwarded-Host is accepted on the reset request but I cannot see the e-mail",
+      "expected": [
+        "password_reset/reset-poisoning-host-header"
+      ],
+      "ranked": [
+        "password_reset/reset-poisoning-host-header#confirmation",
+        "password_reset/reset-poisoning-host-header#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/token-disclosed-in-response#confirmation",
+        "password_reset/token-disclosed-in-response#mechanism"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "delete the token value from the reset form and it still sets the new password",
+      "expected": [
+        "password_reset/token-not-validated"
+      ],
+      "ranked": [
+        "password_reset/token-disclosed-in-response#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/client-supplied-account#confirmation"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "the reset POST has a username field next to the token",
+      "expected": [
+        "password_reset/client-supplied-account"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/token-disclosed-in-response#trigger-conditions",
+        "password_reset/token-disclosed-in-response#mechanism",
+        "password_reset/token-not-validated#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "change password form has a hidden username and tells me when the current password is wrong",
+      "expected": [
+        "password_reset/client-supplied-account"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/change-without-current-password#confirmation",
+        "password_reset/client-supplied-account#confirmation",
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "forgot password API returns the reset link in its JSON body",
+      "expected": [
+        "password_reset/token-disclosed-in-response"
+      ],
+      "ranked": [
+        "password_reset/token-disclosed-in-response#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/reset-poisoning-host-header#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "reset code is six digits, how many bits is that and what length is enough",
+      "expected": [
+        "password_reset/weak-token"
+      ],
+      "ranked": [
+        "password_reset/weak-token#mechanism",
+        "password_reset/weak-token#trigger-conditions",
+        "password_reset/weak-token#confirmation",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/weak-recovery-mechanisms#mechanism"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "is the token built from an md5 of the e-mail predictable",
+      "expected": [
+        "password_reset/weak-token"
+      ],
+      "ranked": [
+        "password_reset/weak-token#mechanism",
+        "password_reset/weak-token#confirmation",
+        "password_reset/weak-token#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "reset page loads a third party analytics script, does the token leak in the referrer",
+      "expected": [
+        "password_reset/token-referer-leak"
+      ],
+      "ranked": [
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/token-referer-leak#mechanism",
+        "password_reset/token-referer-leak#confirmation",
+        "password_reset/token-disclosed-in-response#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "the form says no account with that e-mail exists",
+      "expected": [
+        "password_reset/account-enumeration"
+      ],
+      "ranked": [
+        "password_reset/account-enumeration#trigger-conditions",
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "should the response time be the same for known and unknown users",
+      "expected": [
+        "password_reset/account-enumeration"
+      ],
+      "ranked": [
+        "password_reset/account-enumeration#trigger-conditions",
+        "password_reset/account-enumeration#confirmation",
+        "password_reset/weak-token#confirmation",
+        "password_reset/weak-token#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "new password is accepted without asking for the old one",
+      "expected": [
+        "password_reset/change-without-current-password"
+      ],
+      "ranked": [
+        "password_reset/change-without-current-password#mechanism",
+        "password_reset/change-without-current-password#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#confirmation",
+        "password_reset/token-not-validated#mechanism"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "question",
+      "query": "recovery only asks a security question and mails the old password",
+      "expected": [
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/weak-recovery-mechanisms#confirmation",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#mechanism",
+        "password_reset/change-without-current-password#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#confirmation"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Account enumeration via password reset response",
+      "expected": [
+        "password_reset/account-enumeration"
+      ],
+      "ranked": [
+        "password_reset/account-enumeration#trigger-conditions",
+        "password_reset/account-enumeration#confirmation",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Low-entropy password reset token",
+      "expected": [
+        "password_reset/weak-token"
+      ],
+      "ranked": [
+        "password_reset/weak-token#trigger-conditions",
+        "password_reset/weak-token#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-disclosed-in-response#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Password change without current password",
+      "expected": [
+        "password_reset/change-without-current-password"
+      ],
+      "ranked": [
+        "password_reset/change-without-current-password#mechanism",
+        "password_reset/change-without-current-password#trigger-conditions",
+        "password_reset/change-without-current-password#confirmation",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Password reset link built from attacker-controlled host",
+      "expected": [
+        "password_reset/reset-poisoning-host-header"
+      ],
+      "ranked": [
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/reset-poisoning-host-header#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#confirmation",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#mechanism"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Password reset poisoning via host header (unverified)",
+      "expected": [
+        "password_reset/reset-poisoning-host-header"
+      ],
+      "ranked": [
+        "password_reset/reset-poisoning-host-header#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/reset-poisoning-host-header#confirmation",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/token-referer-leak#confirmation"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Password reset token disclosed in response",
+      "expected": [
+        "password_reset/token-disclosed-in-response"
+      ],
+      "ranked": [
+        "password_reset/token-disclosed-in-response#trigger-conditions",
+        "password_reset/token-disclosed-in-response#mechanism",
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Password reset token may leak via Referer",
+      "expected": [
+        "password_reset/token-referer-leak"
+      ],
+      "ranked": [
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/token-referer-leak#confirmation",
+        "password_reset/token-referer-leak#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions",
+        "password_reset/token-not-validated#mechanism"
+      ]
+    },
+    {
+      "family": "password_reset",
+      "kind": "weakness",
+      "query": "Password reset trusts client-supplied account identifier",
+      "expected": [
+        "password_reset/client-supplied-account"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/client-supplied-account#confirmation",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "how many columns does the original query return and which one prints text",
+      "expected": [
+        "sql_injection/union-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#confirmation",
+        "sql_injection/union-based#trigger-conditions",
+        "sql_injection/union-based#mechanism",
+        "sql_injection/database-metadata#confirmation",
+        "sql_injection/order-by-and-identifiers#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "append a second select to read usernames and passwords from another table into the product list",
+      "expected": [
+        "sql_injection/union-based"
+      ],
+      "ranked": [
+        "sql_injection/second-order#trigger-conditions",
+        "sql_injection/second-order#confirmation",
+        "sql_injection/second-order#mechanism",
+        "sql_injection/database-metadata#confirmation",
+        "sql_injection/authentication-bypass#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "a quote in the cookie gives a 500 page with no database wording, is that enough",
+      "expected": [
+        "sql_injection/error-based",
+        "sql_injection/authentication-bypass"
+      ],
+      "ranked": [
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/authentication-bypass#confirmation",
+        "sql_injection/authentication-bypass#trigger-conditions",
+        "sql_injection/error-message-disclosure#mechanism"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "make the database print a secret value inside its own error message with a cast to integer",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-message-disclosure#mechanism",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#mechanism",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-based#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "stack trace with a JDBC exception on a normal page, nobody sent a payload",
+      "expected": [
+        "sql_injection/error-message-disclosure"
+      ],
+      "ranked": [
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/out-of-band#trigger-conditions",
+        "sql_injection/error-message-disclosure#mechanism",
+        "sql_injection/error-based#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "welcome back banner disappears when I add and 1=2 to the tracking cookie",
+      "expected": [
+        "sql_injection/boolean-blind"
+      ],
+      "ranked": [
+        "sql_injection/authentication-bypass#confirmation",
+        "sql_injection/boolean-blind#trigger-conditions",
+        "sql_injection/filter-bypass-encodings#confirmation",
+        "sql_injection/authentication-bypass#trigger-conditions",
+        "sql_injection/boolean-blind#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "read the admin password one character at a time from a page that only changes slightly",
+      "expected": [
+        "sql_injection/boolean-blind"
+      ],
+      "ranked": [
+        "sql_injection/authentication-bypass#confirmation",
+        "sql_injection/authentication-bypass#mechanism",
+        "sql_injection/boolean-blind#confirmation",
+        "sql_injection/authentication-bypass#trigger-conditions",
+        "sql_injection/filter-bypass-encodings#mechanism"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "nothing in the page changes but the request hangs for ten seconds with pg_sleep",
+      "expected": [
+        "sql_injection/time-based-blind"
+      ],
+      "ranked": [
+        "sql_injection/time-based-blind#mechanism",
+        "sql_injection/time-based-blind#confirmation",
+        "sql_injection/time-based-blind#trigger-conditions",
+        "sql_injection/out-of-band#trigger-conditions",
+        "sql_injection/dynamic-query-concatenation#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "which sleep function for Oracle and for Microsoft SQL Server",
+      "expected": [
+        "sql_injection/time-based-blind"
+      ],
+      "ranked": [
+        "sql_injection/time-based-blind#mechanism",
+        "sql_injection/time-based-blind#confirmation",
+        "sql_injection/out-of-band#trigger-conditions",
+        "sql_injection/database-metadata#trigger-conditions",
+        "sql_injection/authentication-bypass#mechanism"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "query runs in the background and neither content nor timing moves, need a DNS callback",
+      "expected": [
+        "sql_injection/out-of-band"
+      ],
+      "ranked": [
+        "sql_injection/out-of-band#trigger-conditions",
+        "sql_injection/out-of-band#mechanism",
+        "sql_injection/time-based-blind#mechanism",
+        "sql_injection/out-of-band#confirmation",
+        "sql_injection/dynamic-query-concatenation#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "Burp Collaborator payload with xp_dirtree to exfiltrate through a hostname",
+      "expected": [
+        "sql_injection/out-of-band"
+      ],
+      "ranked": [
+        "sql_injection/out-of-band#confirmation",
+        "sql_injection/out-of-band#trigger-conditions",
+        "sql_injection/database-metadata#trigger-conditions",
+        "sql_injection/filter-bypass-encodings#confirmation",
+        "sql_injection/filter-bypass-encodings#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "payload saved in my profile name fires later on a different page",
+      "expected": [
+        "sql_injection/second-order"
+      ],
+      "ranked": [
+        "sql_injection/second-order#trigger-conditions",
+        "sql_injection/out-of-band#trigger-conditions",
+        "sql_injection/authentication-bypass#confirmation",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/authentication-bypass#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "log in as administrator without the password using a comment after the username",
+      "expected": [
+        "sql_injection/authentication-bypass"
+      ],
+      "ranked": [
+        "sql_injection/authentication-bypass#mechanism",
+        "sql_injection/authentication-bypass#confirmation",
+        "sql_injection/authentication-bypass#trigger-conditions",
+        "sql_injection/out-of-band#confirmation",
+        "sql_injection/dynamic-query-concatenation#mechanism"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "sort parameter takes a column name, prepared statements cannot bind it",
+      "expected": [
+        "sql_injection/order-by-and-identifiers"
+      ],
+      "ranked": [
+        "sql_injection/order-by-and-identifiers#mechanism",
+        "sql_injection/order-by-and-identifiers#trigger-conditions",
+        "sql_injection/order-by-and-identifiers#confirmation",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/union-based#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "is the limit and offset of the pagination injectable",
+      "expected": [
+        "sql_injection/order-by-and-identifiers"
+      ],
+      "ranked": [
+        "sql_injection/order-by-and-identifiers#mechanism",
+        "sql_injection/order-by-and-identifiers#trigger-conditions",
+        "sql_injection/order-by-and-identifiers#confirmation",
+        "sql_injection/filter-bypass-encodings#confirmation",
+        "sql_injection/second-order#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "what does OWASP recommend as the primary defence, prepared statements or escaping",
+      "expected": [
+        "sql_injection/dynamic-query-concatenation"
+      ],
+      "ranked": [
+        "sql_injection/dynamic-query-concatenation#mechanism",
+        "sql_injection/second-order#mechanism",
+        "sql_injection/second-order#confirmation",
+        "sql_injection/authentication-bypass#confirmation",
+        "sql_injection/authentication-bypass#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "which entry points should be tested, are headers and cookies candidates too",
+      "expected": [
+        "sql_injection/dynamic-query-concatenation"
+      ],
+      "ranked": [
+        "sql_injection/authentication-bypass#confirmation",
+        "sql_injection/filter-bypass-encodings#confirmation",
+        "sql_injection/dynamic-query-concatenation#trigger-conditions",
+        "sql_injection/dynamic-query-concatenation#mechanism",
+        "sql_injection/boolean-blind#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "find out whether it is MySQL or PostgreSQL and list the tables with information_schema",
+      "expected": [
+        "sql_injection/database-metadata"
+      ],
+      "ranked": [
+        "sql_injection/database-metadata#mechanism",
+        "sql_injection/database-metadata#confirmation",
+        "sql_injection/out-of-band#trigger-conditions",
+        "sql_injection/database-metadata#trigger-conditions",
+        "sql_injection/time-based-blind#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "Oracle has no information_schema, where are the table names",
+      "expected": [
+        "sql_injection/database-metadata"
+      ],
+      "ranked": [
+        "sql_injection/database-metadata#confirmation",
+        "sql_injection/database-metadata#mechanism",
+        "sql_injection/database-metadata#trigger-conditions",
+        "sql_injection/error-message-disclosure#mechanism",
+        "sql_injection/order-by-and-identifiers#mechanism"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "question",
+      "query": "WAF answers Attack detected for SELECT inside the XML body, encode it as hex entities",
+      "expected": [
+        "sql_injection/filter-bypass-encodings"
+      ],
+      "ranked": [
+        "sql_injection/filter-bypass-encodings#mechanism",
+        "sql_injection/filter-bypass-encodings#trigger-conditions",
+        "sql_injection/filter-bypass-encodings#confirmation",
+        "sql_injection/dynamic-query-concatenation#mechanism",
+        "sql_injection/error-message-disclosure#mechanism"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "weakness",
+      "query": "Database error message disclosure",
+      "expected": [
+        "sql_injection/error-message-disclosure"
+      ],
+      "ranked": [
+        "sql_injection/error-message-disclosure#mechanism",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#mechanism",
+        "sql_injection/error-based#trigger-conditions"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "weakness",
+      "query": "Injection confirmed by a time delay",
+      "expected": [
+        "sql_injection/time-based-blind"
+      ],
+      "ranked": [
+        "sql_injection/time-based-blind#mechanism",
+        "sql_injection/time-based-blind#confirmation",
+        "sql_injection/time-based-blind#trigger-conditions",
+        "sql_injection/dynamic-query-concatenation#confirmation",
+        "sql_injection/error-message-disclosure#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "weakness",
+      "query": "Injection confirmed by conditional responses",
+      "expected": [
+        "sql_injection/boolean-blind"
+      ],
+      "ranked": [
+        "sql_injection/boolean-blind#trigger-conditions",
+        "sql_injection/boolean-blind#confirmation",
+        "sql_injection/boolean-blind#mechanism",
+        "sql_injection/filter-bypass-encodings#confirmation",
+        "sql_injection/error-message-disclosure#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "weakness",
+      "query": "Possible SQL Injection (server error after SQL payload)",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/authentication-bypass#trigger-conditions",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#confirmation"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "weakness",
+      "query": "SQL Injection (boolean-based differential)",
+      "expected": [
+        "sql_injection/boolean-blind"
+      ],
+      "ranked": [
+        "sql_injection/boolean-blind#confirmation",
+        "sql_injection/boolean-blind#trigger-conditions",
+        "sql_injection/boolean-blind#mechanism",
+        "sql_injection/dynamic-query-concatenation#mechanism",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "family": "sql_injection",
+      "kind": "weakness",
+      "query": "SQL Injection (error-based indicator)",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#mechanism",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#mechanism"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "the admin panel opens for a normal user who just types the address",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/admin-path-disclosure#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "an API returns every user's e-mail and role to a customer token",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function",
+        "vertical_access_control/role-comparison"
+      ],
+      "ranked": [
+        "vertical_access_control/role-comparison#mechanism",
+        "vertical_access_control/role-comparison#confirmation",
+        "vertical_access_control/role-comparison#trigger-conditions",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "robots.txt lists a disallowed administrator panel",
+      "expected": [
+        "vertical_access_control/admin-path-disclosure"
+      ],
+      "ranked": [
+        "vertical_access_control/admin-path-disclosure#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#confirmation",
+        "vertical_access_control/url-override-headers#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "a script in the page contains the secret admin link for non admin users too",
+      "expected": [
+        "vertical_access_control/admin-path-disclosure"
+      ],
+      "ranked": [
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/admin-path-disclosure#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#confirmation",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "cookie Admin=false, what happens with true",
+      "expected": [
+        "vertical_access_control/client-controlled-role"
+      ],
+      "ranked": [
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/unprotected-admin-function#confirmation",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/client-controlled-role#mechanism",
+        "vertical_access_control/method-referer-multistep#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "hidden profile field SysGuest can be changed to SysAdmin",
+      "expected": [
+        "vertical_access_control/client-controlled-role"
+      ],
+      "ranked": [
+        "vertical_access_control/client-controlled-role#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/client-controlled-role#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "adding roleid to the change-email JSON makes me an administrator",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/client-controlled-role#mechanism",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/mass-assignment-role#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "update response echoes isAdmin, should the framework bind only an allow list of fields",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/url-matching-discrepancies#mechanism",
+        "vertical_access_control/mass-assignment-role#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "front end blocks /admin but the framework honours X-Original-URL",
+      "expected": [
+        "vertical_access_control/url-override-headers"
+      ],
+      "ranked": [
+        "vertical_access_control/url-override-headers#mechanism",
+        "vertical_access_control/url-override-headers#confirmation",
+        "vertical_access_control/url-override-headers#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#mechanism"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "how to detect whether X-Rewrite-URL is supported before using it",
+      "expected": [
+        "vertical_access_control/url-override-headers"
+      ],
+      "ranked": [
+        "vertical_access_control/url-override-headers#confirmation",
+        "vertical_access_control/url-override-headers#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#confirmation",
+        "vertical_access_control/url-override-headers#mechanism",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "POST is refused for my user but the same action with GET goes through",
+      "expected": [
+        "vertical_access_control/method-referer-multistep"
+      ],
+      "ranked": [
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions",
+        "vertical_access_control/method-referer-multistep#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#confirmation",
+        "vertical_access_control/url-override-headers#confirmation",
+        "vertical_access_control/url-override-headers#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "upgrade request works when the Referer points at the admin page",
+      "expected": [
+        "vertical_access_control/method-referer-multistep"
+      ],
+      "ranked": [
+        "vertical_access_control/method-referer-multistep#trigger-conditions",
+        "vertical_access_control/method-referer-multistep#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/method-referer-multistep#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "skip to the confirmation step of the role change with confirmed=true",
+      "expected": [
+        "vertical_access_control/method-referer-multistep"
+      ],
+      "ranked": [
+        "vertical_access_control/role-comparison#confirmation",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/method-referer-multistep#confirmation",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/method-referer-multistep#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "replay the administrator's request with a customer session and compare the answers",
+      "expected": [
+        "vertical_access_control/role-comparison"
+      ],
+      "ranked": [
+        "vertical_access_control/role-comparison#mechanism",
+        "vertical_access_control/role-comparison#confirmation",
+        "vertical_access_control/method-referer-multistep#confirmation",
+        "vertical_access_control/role-comparison#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "which Burp extensions replay requests with a lower role automatically",
+      "expected": [
+        "vertical_access_control/role-comparison"
+      ],
+      "ranked": [
+        "vertical_access_control/role-comparison#mechanism",
+        "vertical_access_control/role-comparison#confirmation",
+        "vertical_access_control/role-comparison#trigger-conditions",
+        "vertical_access_control/client-controlled-role#trigger-conditions",
+        "vertical_access_control/method-referer-multistep#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "question",
+      "query": "uppercase path or a trailing slash reaches the blocked endpoint",
+      "expected": [
+        "vertical_access_control/url-matching-discrepancies"
+      ],
+      "ranked": [
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions",
+        "vertical_access_control/url-override-headers#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#confirmation",
+        "vertical_access_control/url-override-headers#mechanism",
+        "vertical_access_control/url-override-headers#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "weakness",
+      "query": "Access control bypass confirmed by a refused control request",
+      "expected": [
+        "vertical_access_control/method-referer-multistep"
+      ],
+      "ranked": [
+        "vertical_access_control/method-referer-multistep#trigger-conditions",
+        "vertical_access_control/url-override-headers#trigger-conditions",
+        "vertical_access_control/method-referer-multistep#confirmation",
+        "vertical_access_control/url-override-headers#confirmation",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "weakness",
+      "query": "Access control bypass via URL override header (unverified)",
+      "expected": [
+        "vertical_access_control/url-override-headers"
+      ],
+      "ranked": [
+        "vertical_access_control/url-override-headers#trigger-conditions",
+        "vertical_access_control/url-override-headers#mechanism",
+        "vertical_access_control/url-override-headers#confirmation",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions",
+        "vertical_access_control/method-referer-multistep#mechanism"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "weakness",
+      "query": "Administrative function reachable with low-privileged session",
+      "expected": [
+        "vertical_access_control/role-comparison"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#confirmation",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/role-comparison#trigger-conditions",
+        "vertical_access_control/role-comparison#mechanism"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "weakness",
+      "query": "Administrative function reachable without admin credentials",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/admin-path-disclosure#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "weakness",
+      "query": "Administrative interface path disclosed",
+      "expected": [
+        "vertical_access_control/admin-path-disclosure"
+      ],
+      "ranked": [
+        "vertical_access_control/admin-path-disclosure#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#confirmation",
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "weakness",
+      "query": "Privilege level controlled by client-supplied value",
+      "expected": [
+        "vertical_access_control/client-controlled-role"
+      ],
+      "ranked": [
+        "vertical_access_control/client-controlled-role#trigger-conditions",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/method-referer-multistep#mechanism",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/role-comparison#trigger-conditions"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "weakness",
+      "query": "Role attribute accepted in account update (mass assignment)",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#trigger-conditions",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/role-comparison#confirmation"
+      ]
+    },
+    {
+      "family": "vertical_access_control",
+      "kind": "weakness",
+      "query": "Role attribute returned by account update (mass assignment candidate)",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#trigger-conditions",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/role-comparison#mechanism",
+        "vertical_access_control/client-controlled-role#trigger-conditions"
+      ]
+    }
+  ],
+  "case_metrics": {
+    "mfa": {
+      "queries": 11,
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    "kind:lab_capture": {
+      "queries": 14,
+      "hit_at_1": 0.9285714285714286,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.9523809523809524
+    },
+    "all": {
+      "queries": 94,
+      "hit_at_1": 0.8829787234042553,
+      "hit_at_3": 0.9468085106382979,
+      "hit_at_5": 0.9787234042553191,
+      "mrr": 0.9193262411347518
+    },
+    "kind:regression": {
+      "queries": 64,
+      "hit_at_1": 0.921875,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.9583333333333334
+    },
+    "nosql_injection": {
+      "queries": 17,
+      "hit_at_1": 0.8235294117647058,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 0.9117647058823529
+    },
+    "kind:juice_shop": {
+      "queries": 16,
+      "hit_at_1": 0.6875,
+      "hit_at_3": 0.6875,
+      "hit_at_5": 0.875,
+      "mrr": 0.734375
+    },
+    "password_reset": {
+      "queries": 24,
+      "hit_at_1": 1.0,
+      "hit_at_3": 1.0,
+      "hit_at_5": 1.0,
+      "mrr": 1.0
+    },
+    "sql_injection": {
+      "queries": 19,
+      "hit_at_1": 0.6842105263157895,
+      "hit_at_3": 0.8421052631578947,
+      "hit_at_5": 1.0,
+      "mrr": 0.7850877192982456
+    },
+    "vertical_access_control": {
+      "queries": 23,
+      "hit_at_1": 0.9130434782608695,
+      "hit_at_3": 0.9130434782608695,
+      "hit_at_5": 0.9130434782608695,
+      "mrr": 0.9130434782608695
+    }
+  },
+  "case_rankings": [
+    {
+      "case": "MFA-L001",
+      "family": "mfa",
+      "kind": "lab_capture",
+      "query": "Session issued before second factor (verify enforcement)",
+      "expected": [
+        "mfa/session-before-second-factor"
+      ],
+      "ranked": [
+        "mfa/session-before-second-factor#trigger-conditions",
+        "mfa/session-before-second-factor#mechanism",
+        "mfa/session-before-second-factor#confirmation",
+        "mfa/client-controlled-state#mechanism",
+        "mfa/client-controlled-state#trigger-conditions"
+      ]
+    },
+    {
+      "case": "MFA-L003",
+      "family": "mfa",
+      "kind": "regression",
+      "query": "MFA step trusts client-supplied account identifier",
+      "expected": [
+        "mfa/client-supplied-account"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/client-supplied-account#mechanism",
+        "mfa/client-supplied-account#confirmation",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/client-controlled-state#mechanism"
+      ]
+    },
+    {
+      "case": "MFA-L004",
+      "family": "mfa",
+      "kind": "lab_capture",
+      "query": "MFA step trusts client-supplied account identifier Low-entropy MFA code (brute-force risk)",
+      "expected": [
+        "mfa/client-supplied-account",
+        "mfa/code-brute-force"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/client-supplied-account#mechanism",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/code-brute-force#trigger-conditions",
+        "mfa/client-supplied-account#confirmation"
+      ]
+    },
+    {
+      "case": "MFA-L005",
+      "family": "mfa",
+      "kind": "lab_capture",
+      "query": "MFA step trusts client-supplied account identifier Low-entropy MFA code (brute-force risk)",
+      "expected": [
+        "mfa/client-supplied-account",
+        "mfa/code-brute-force"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/client-supplied-account#mechanism",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/code-brute-force#trigger-conditions",
+        "mfa/client-supplied-account#confirmation"
+      ]
+    },
+    {
+      "case": "MFA-V001",
+      "family": "mfa",
+      "kind": "regression",
+      "query": "Session issued before second factor (verify enforcement)",
+      "expected": [
+        "mfa/session-before-second-factor"
+      ],
+      "ranked": [
+        "mfa/session-before-second-factor#trigger-conditions",
+        "mfa/session-before-second-factor#mechanism",
+        "mfa/session-before-second-factor#confirmation",
+        "mfa/client-controlled-state#mechanism",
+        "mfa/client-controlled-state#trigger-conditions"
+      ]
+    },
+    {
+      "case": "MFA-V002",
+      "family": "mfa",
+      "kind": "regression",
+      "query": "MFA step trusts client-supplied account identifier",
+      "expected": [
+        "mfa/client-supplied-account"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/client-supplied-account#mechanism",
+        "mfa/client-supplied-account#confirmation",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/client-controlled-state#mechanism"
+      ]
+    },
+    {
+      "case": "MFA-V003",
+      "family": "mfa",
+      "kind": "regression",
+      "query": "MFA step trusts client-supplied account identifier Low-entropy MFA code (brute-force risk)",
+      "expected": [
+        "mfa/client-supplied-account",
+        "mfa/code-brute-force"
+      ],
+      "ranked": [
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/client-supplied-account#mechanism",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/code-brute-force#trigger-conditions",
+        "mfa/client-supplied-account#confirmation"
+      ]
+    },
+    {
+      "case": "MFA-V004",
+      "family": "mfa",
+      "kind": "regression",
+      "query": "MFA code disclosed in response",
+      "expected": [
+        "mfa/code-disclosed-in-response"
+      ],
+      "ranked": [
+        "mfa/code-disclosed-in-response#trigger-conditions",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/client-controlled-state#trigger-conditions",
+        "mfa/client-controlled-state#confirmation",
+        "mfa/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "case": "MFA-V005",
+      "family": "mfa",
+      "kind": "regression",
+      "query": "MFA state controlled by client",
+      "expected": [
+        "mfa/client-controlled-state"
+      ],
+      "ranked": [
+        "mfa/client-controlled-state#trigger-conditions",
+        "mfa/client-controlled-state#confirmation",
+        "mfa/client-controlled-state#mechanism",
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/code-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "case": "MFA-V006",
+      "family": "mfa",
+      "kind": "regression",
+      "query": "MFA code sent in URL",
+      "expected": [
+        "mfa/code-in-url"
+      ],
+      "ranked": [
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/code-disclosed-in-response#trigger-conditions",
+        "mfa/code-in-url#mechanism",
+        "mfa/client-supplied-account#trigger-conditions",
+        "mfa/client-controlled-state#confirmation"
+      ]
+    },
+    {
+      "case": "MFA-V007",
+      "family": "mfa",
+      "kind": "regression",
+      "query": "MFA code disclosed in response",
+      "expected": [
+        "mfa/code-disclosed-in-response"
+      ],
+      "ranked": [
+        "mfa/code-disclosed-in-response#trigger-conditions",
+        "mfa/code-in-url#trigger-conditions",
+        "mfa/client-controlled-state#trigger-conditions",
+        "mfa/client-controlled-state#confirmation",
+        "mfa/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "case": "JS-NOSQLI-L001",
+      "family": "nosql_injection",
+      "kind": "juice_shop",
+      "query": "NoSQL operator accepted (unverified) json-operator",
+      "expected": [
+        "nosql_injection/operator-injection"
+      ],
+      "ranked": [
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/operator-injection#confirmation",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/operator-injection#mechanism"
+      ]
+    },
+    {
+      "case": "JS-NOSQLI-L002",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL JavaScript injection payload accepted (unverified) js-boolean",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/operator-injection#trigger-conditions"
+      ]
+    },
+    {
+      "case": "NOSQLI-L001",
+      "family": "nosql_injection",
+      "kind": "lab_capture",
+      "query": "NoSQL Injection (error-based indicator)",
+      "expected": [
+        "nosql_injection/error-disclosure",
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/blind-extraction#trigger-conditions"
+      ]
+    },
+    {
+      "case": "NOSQLI-L002",
+      "family": "nosql_injection",
+      "kind": "lab_capture",
+      "query": "NoSQL JavaScript injection payload accepted (unverified) js-logic",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "NOSQLI-L004",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "Possible NoSQL Injection (server error after operator payload) json-operator login",
+      "expected": [
+        "nosql_injection/operator-injection"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "NOSQLI-L005",
+      "family": "nosql_injection",
+      "kind": "lab_capture",
+      "query": "NoSQL Injection (possible authentication bypass) json-operator login",
+      "expected": [
+        "nosql_injection/authentication-bypass"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/authentication-bypass#confirmation",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/authentication-bypass#mechanism",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "NOSQLI-L007",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL JavaScript injection payload accepted (unverified) js-this-property",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "NOSQLI-L009",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL operator accepted (unverified) json-operator login",
+      "expected": [
+        "nosql_injection/operator-injection"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/authentication-bypass#confirmation",
+        "nosql_injection/authentication-bypass#mechanism"
+      ]
+    },
+    {
+      "case": "NOSQLI-V001",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL Injection (possible authentication bypass) json-operator login",
+      "expected": [
+        "nosql_injection/authentication-bypass"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/authentication-bypass#confirmation",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/authentication-bypass#mechanism",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "NOSQLI-V002",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL Injection (error-based indicator)",
+      "expected": [
+        "nosql_injection/error-disclosure",
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/blind-extraction#trigger-conditions"
+      ]
+    },
+    {
+      "case": "NOSQLI-V003",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL JavaScript injection payload accepted (unverified) js-logic",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "NOSQLI-V004",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL Injection (possible authentication bypass) bracket-operator login",
+      "expected": [
+        "nosql_injection/authentication-bypass"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/authentication-bypass#confirmation",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/error-disclosure#trigger-conditions"
+      ]
+    },
+    {
+      "case": "NOSQLI-V005",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL JavaScript injection payload accepted (unverified) js-boolean js-this-property",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "NOSQLI-V006",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL Injection (error-based indicator) login",
+      "expected": [
+        "nosql_injection/error-disclosure",
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/authentication-bypass#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/authentication-bypass#confirmation"
+      ]
+    },
+    {
+      "case": "NOSQLI-V007",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL operator accepted (unverified) bracket-operator",
+      "expected": [
+        "nosql_injection/operator-injection"
+      ],
+      "ranked": [
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/operator-injection#mechanism",
+        "nosql_injection/operator-injection#confirmation",
+        "nosql_injection/error-disclosure#mechanism"
+      ]
+    },
+    {
+      "case": "NOSQLI-V008",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL database error disclosure",
+      "expected": [
+        "nosql_injection/error-disclosure"
+      ],
+      "ranked": [
+        "nosql_injection/error-disclosure#confirmation",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/blind-extraction#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R2-NOSQLI-01",
+      "family": "nosql_injection",
+      "kind": "regression",
+      "query": "NoSQL JavaScript injection payload accepted (unverified) js-call",
+      "expected": [
+        "nosql_injection/where-javascript-injection"
+      ],
+      "ranked": [
+        "nosql_injection/where-javascript-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#trigger-conditions",
+        "nosql_injection/error-disclosure#mechanism",
+        "nosql_injection/operator-injection#trigger-conditions",
+        "nosql_injection/error-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "JS-RESET-L001",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R2-RESET-01",
+      "family": "password_reset",
+      "kind": "juice_shop",
+      "query": "Password change without current password",
+      "expected": [
+        "password_reset/change-without-current-password"
+      ],
+      "ranked": [
+        "password_reset/change-without-current-password#mechanism",
+        "password_reset/change-without-current-password#trigger-conditions",
+        "password_reset/change-without-current-password#confirmation",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R2-RESET-03",
+      "family": "password_reset",
+      "kind": "juice_shop",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R3-RESET-01",
+      "family": "password_reset",
+      "kind": "juice_shop",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R3-RESET-04",
+      "family": "password_reset",
+      "kind": "juice_shop",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R3-RESET-07",
+      "family": "password_reset",
+      "kind": "juice_shop",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R3-RESET-10",
+      "family": "password_reset",
+      "kind": "juice_shop",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R3-RESET-13",
+      "family": "password_reset",
+      "kind": "juice_shop",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R3-RESET-16",
+      "family": "password_reset",
+      "kind": "juice_shop",
+      "query": "Password reset accepted without a token",
+      "expected": [
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/change-without-current-password#trigger-conditions"
+      ]
+    },
+    {
+      "case": "RESET-L001",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset poisoning via host header (unverified)",
+      "expected": [
+        "password_reset/reset-poisoning-host-header"
+      ],
+      "ranked": [
+        "password_reset/reset-poisoning-host-header#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/reset-poisoning-host-header#confirmation",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/token-referer-leak#confirmation"
+      ]
+    },
+    {
+      "case": "RESET-L002",
+      "family": "password_reset",
+      "kind": "lab_capture",
+      "query": "Password reset accepted without a token Password reset trusts client-supplied account identifier",
+      "expected": [
+        "password_reset/client-supplied-account",
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/client-supplied-account#confirmation"
+      ]
+    },
+    {
+      "case": "RESET-L004",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset trusts client-supplied account identifier",
+      "expected": [
+        "password_reset/client-supplied-account"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/client-supplied-account#confirmation",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "case": "RESET-L005",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset trusts client-supplied account identifier",
+      "expected": [
+        "password_reset/client-supplied-account"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/client-supplied-account#confirmation",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "case": "RESET-V001",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset poisoning via host header (unverified)",
+      "expected": [
+        "password_reset/reset-poisoning-host-header"
+      ],
+      "ranked": [
+        "password_reset/reset-poisoning-host-header#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/reset-poisoning-host-header#confirmation",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/token-referer-leak#confirmation"
+      ]
+    },
+    {
+      "case": "RESET-V002",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset poisoning via host header (unverified)",
+      "expected": [
+        "password_reset/reset-poisoning-host-header"
+      ],
+      "ranked": [
+        "password_reset/reset-poisoning-host-header#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/reset-poisoning-host-header#confirmation",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/token-referer-leak#confirmation"
+      ]
+    },
+    {
+      "case": "RESET-V003",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset link built from attacker-controlled host",
+      "expected": [
+        "password_reset/reset-poisoning-host-header"
+      ],
+      "ranked": [
+        "password_reset/reset-poisoning-host-header#mechanism",
+        "password_reset/reset-poisoning-host-header#trigger-conditions",
+        "password_reset/reset-poisoning-host-header#confirmation",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#mechanism"
+      ]
+    },
+    {
+      "case": "RESET-V004",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset accepted without a token Password reset trusts client-supplied account identifier",
+      "expected": [
+        "password_reset/client-supplied-account",
+        "password_reset/token-not-validated",
+        "password_reset/weak-recovery-mechanisms"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/token-not-validated#mechanism",
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/client-supplied-account#confirmation"
+      ]
+    },
+    {
+      "case": "RESET-V005",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset trusts client-supplied account identifier",
+      "expected": [
+        "password_reset/client-supplied-account"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/client-supplied-account#confirmation",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "case": "RESET-V006",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset token disclosed in response",
+      "expected": [
+        "password_reset/token-disclosed-in-response"
+      ],
+      "ranked": [
+        "password_reset/token-disclosed-in-response#trigger-conditions",
+        "password_reset/token-disclosed-in-response#mechanism",
+        "password_reset/token-not-validated#trigger-conditions",
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions"
+      ]
+    },
+    {
+      "case": "RESET-V007",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Account enumeration via password reset response",
+      "expected": [
+        "password_reset/account-enumeration"
+      ],
+      "ranked": [
+        "password_reset/account-enumeration#trigger-conditions",
+        "password_reset/account-enumeration#confirmation",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions"
+      ]
+    },
+    {
+      "case": "RESET-V008",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Low-entropy password reset token",
+      "expected": [
+        "password_reset/weak-token"
+      ],
+      "ranked": [
+        "password_reset/weak-token#trigger-conditions",
+        "password_reset/weak-token#mechanism",
+        "password_reset/weak-recovery-mechanisms#trigger-conditions",
+        "password_reset/token-disclosed-in-response#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "case": "RESET-V009",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset token may leak via Referer",
+      "expected": [
+        "password_reset/token-referer-leak"
+      ],
+      "ranked": [
+        "password_reset/token-referer-leak#trigger-conditions",
+        "password_reset/token-referer-leak#confirmation",
+        "password_reset/token-referer-leak#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions",
+        "password_reset/token-not-validated#mechanism"
+      ]
+    },
+    {
+      "case": "RESET-V010",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password change without current password",
+      "expected": [
+        "password_reset/change-without-current-password"
+      ],
+      "ranked": [
+        "password_reset/change-without-current-password#mechanism",
+        "password_reset/change-without-current-password#trigger-conditions",
+        "password_reset/change-without-current-password#confirmation",
+        "password_reset/token-not-validated#confirmation",
+        "password_reset/client-supplied-account#trigger-conditions"
+      ]
+    },
+    {
+      "case": "RESET-V011",
+      "family": "password_reset",
+      "kind": "regression",
+      "query": "Password reset trusts client-supplied account identifier",
+      "expected": [
+        "password_reset/client-supplied-account"
+      ],
+      "ranked": [
+        "password_reset/client-supplied-account#trigger-conditions",
+        "password_reset/client-supplied-account#mechanism",
+        "password_reset/client-supplied-account#confirmation",
+        "password_reset/account-enumeration#mechanism",
+        "password_reset/token-disclosed-in-response#trigger-conditions"
+      ]
+    },
+    {
+      "case": "JS-SQLI-L001",
+      "family": "sql_injection",
+      "kind": "juice_shop",
+      "query": "SQL Injection (error-based indicator) SQLite union-select",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/union-based#trigger-conditions",
+        "sql_injection/union-based#confirmation",
+        "sql_injection/union-based#mechanism",
+        "sql_injection/error-based#mechanism",
+        "sql_injection/error-based#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R2-SQLI-01",
+      "family": "sql_injection",
+      "kind": "juice_shop",
+      "query": "SQL Injection (error-based indicator) SQLite union-select",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/union-based#trigger-conditions",
+        "sql_injection/union-based#confirmation",
+        "sql_injection/union-based#mechanism",
+        "sql_injection/error-based#mechanism",
+        "sql_injection/error-based#trigger-conditions"
+      ]
+    },
+    {
+      "case": "R2-SQLI-02",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "SQL Injection (error-based indicator) SQLite trailing-quote",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "R3-SQLI-01",
+      "family": "sql_injection",
+      "kind": "juice_shop",
+      "query": "SQL Injection (error-based indicator) SQLite trailing-quote",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "R3-SQLI-03",
+      "family": "sql_injection",
+      "kind": "juice_shop",
+      "query": "SQL Injection (error-based indicator) Generic SQL SQLite trailing-quote",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "R3-SQLI-04",
+      "family": "sql_injection",
+      "kind": "juice_shop",
+      "query": "SQL Injection (error-based indicator) Generic SQL SQLite union-select",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/union-based#trigger-conditions",
+        "sql_injection/union-based#confirmation",
+        "sql_injection/union-based#mechanism",
+        "sql_injection/error-based#mechanism",
+        "sql_injection/error-based#trigger-conditions"
+      ]
+    },
+    {
+      "case": "SQLI-L001",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "SQL Injection (error-based indicator) Generic SQL trailing-quote",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "SQLI-L002",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "SQL Injection (error-based indicator) PostgreSQL error-function quote-boolean quote-comment",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-based#mechanism",
+        "sql_injection/error-message-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "SQLI-L004",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "Possible SQL Injection (server error after SQL payload) case-when concat-subquery",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/out-of-band#trigger-conditions",
+        "sql_injection/out-of-band#confirmation",
+        "sql_injection/dynamic-query-concatenation#mechanism"
+      ]
+    },
+    {
+      "case": "SQLI-L006",
+      "family": "sql_injection",
+      "kind": "lab_capture",
+      "query": "Possible SQL Injection (server error after SQL payload) union-select",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/union-based#trigger-conditions",
+        "sql_injection/union-based#mechanism",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/union-based#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions"
+      ]
+    },
+    {
+      "case": "SQLI-V001",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "SQL Injection (error-based indicator) MySQL trailing-quote",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "SQLI-V002",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "SQL Injection (error-based indicator) PostgreSQL union-select",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/union-based#trigger-conditions",
+        "sql_injection/union-based#mechanism",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "SQLI-V003",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "SQL Injection (error-based indicator) Microsoft SQL Server numeric-boolean",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/boolean-blind#confirmation",
+        "sql_injection/error-based#mechanism",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/boolean-blind#trigger-conditions",
+        "sql_injection/boolean-blind#mechanism"
+      ]
+    },
+    {
+      "case": "SQLI-V004",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "SQL Injection (error-based indicator) Oracle stacked-query",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-based#mechanism",
+        "sql_injection/union-based#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "SQLI-V005",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "Possible SQL Injection (server error after SQL payload) time-delay",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/time-based-blind#mechanism",
+        "sql_injection/time-based-blind#confirmation",
+        "sql_injection/time-based-blind#trigger-conditions",
+        "sql_injection/error-message-disclosure#trigger-conditions"
+      ]
+    },
+    {
+      "case": "SQLI-V006",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "Possible SQL Injection (server error after SQL payload) quote-comment",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/authentication-bypass#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "SQLI-V007",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "Database error message disclosure Generic SQL",
+      "expected": [
+        "sql_injection/error-message-disclosure"
+      ],
+      "ranked": [
+        "sql_injection/error-message-disclosure#mechanism",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "SQLI-V008",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "Database error message disclosure SQLite",
+      "expected": [
+        "sql_injection/error-message-disclosure"
+      ],
+      "ranked": [
+        "sql_injection/error-message-disclosure#mechanism",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "SQLI-V009",
+      "family": "sql_injection",
+      "kind": "regression",
+      "query": "SQL Injection (error-based indicator) MySQL error-function quote-comment",
+      "expected": [
+        "sql_injection/error-based"
+      ],
+      "ranked": [
+        "sql_injection/error-based#trigger-conditions",
+        "sql_injection/error-based#confirmation",
+        "sql_injection/error-message-disclosure#trigger-conditions",
+        "sql_injection/error-message-disclosure#confirmation",
+        "sql_injection/error-based#mechanism"
+      ]
+    },
+    {
+      "case": "JS-VAC-L001",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Administrative function reachable without admin credentials",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/admin-path-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "JS-VAC-L002",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Administrative function reachable without admin credentials",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/admin-path-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "JS-VAC-L003",
+      "family": "vertical_access_control",
+      "kind": "juice_shop",
+      "query": "",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": []
+    },
+    {
+      "case": "R2-VAC-01",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Role attribute accepted in account update (mass assignment)",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#trigger-conditions",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/role-comparison#confirmation"
+      ]
+    },
+    {
+      "case": "R2-VAC-03",
+      "family": "vertical_access_control",
+      "kind": "juice_shop",
+      "query": "",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": []
+    },
+    {
+      "case": "VAC-L001",
+      "family": "vertical_access_control",
+      "kind": "lab_capture",
+      "query": "Privilege level controlled by client-supplied value",
+      "expected": [
+        "vertical_access_control/client-controlled-role"
+      ],
+      "ranked": [
+        "vertical_access_control/client-controlled-role#trigger-conditions",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/method-referer-multistep#mechanism",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/role-comparison#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-L002",
+      "family": "vertical_access_control",
+      "kind": "lab_capture",
+      "query": "Privilege level controlled by client-supplied value",
+      "expected": [
+        "vertical_access_control/client-controlled-role"
+      ],
+      "ranked": [
+        "vertical_access_control/client-controlled-role#trigger-conditions",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/method-referer-multistep#mechanism",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/role-comparison#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-L003",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Role attribute accepted in account update (mass assignment)",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#trigger-conditions",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/role-comparison#confirmation"
+      ]
+    },
+    {
+      "case": "VAC-L004",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Role attribute returned by account update (mass assignment candidate)",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#trigger-conditions",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/role-comparison#mechanism",
+        "vertical_access_control/client-controlled-role#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-L005",
+      "family": "vertical_access_control",
+      "kind": "lab_capture",
+      "query": "Administrative interface path disclosed",
+      "expected": [
+        "vertical_access_control/admin-path-disclosure"
+      ],
+      "ranked": [
+        "vertical_access_control/admin-path-disclosure#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#confirmation",
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-L006",
+      "family": "vertical_access_control",
+      "kind": "lab_capture",
+      "query": "Administrative interface path disclosed",
+      "expected": [
+        "vertical_access_control/admin-path-disclosure"
+      ],
+      "ranked": [
+        "vertical_access_control/admin-path-disclosure#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#confirmation",
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-L007",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Administrative function reachable without admin credentials",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/admin-path-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "VAC-L008",
+      "family": "vertical_access_control",
+      "kind": "lab_capture",
+      "query": "vertical access control privilege escalation admin",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/client-controlled-role#trigger-conditions",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/method-referer-multistep#mechanism"
+      ]
+    },
+    {
+      "case": "VAC-L009",
+      "family": "vertical_access_control",
+      "kind": "lab_capture",
+      "query": "Access control bypass via URL override header (unverified)",
+      "expected": [
+        "vertical_access_control/url-override-headers"
+      ],
+      "ranked": [
+        "vertical_access_control/url-override-headers#trigger-conditions",
+        "vertical_access_control/url-override-headers#mechanism",
+        "vertical_access_control/url-override-headers#confirmation",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions",
+        "vertical_access_control/method-referer-multistep#mechanism"
+      ]
+    },
+    {
+      "case": "VAC-V001",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Administrative interface path disclosed",
+      "expected": [
+        "vertical_access_control/admin-path-disclosure"
+      ],
+      "ranked": [
+        "vertical_access_control/admin-path-disclosure#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#confirmation",
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-V002",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Administrative interface path disclosed",
+      "expected": [
+        "vertical_access_control/admin-path-disclosure"
+      ],
+      "ranked": [
+        "vertical_access_control/admin-path-disclosure#trigger-conditions",
+        "vertical_access_control/admin-path-disclosure#confirmation",
+        "vertical_access_control/admin-path-disclosure#mechanism",
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-V003",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Privilege level controlled by client-supplied value",
+      "expected": [
+        "vertical_access_control/client-controlled-role"
+      ],
+      "ranked": [
+        "vertical_access_control/client-controlled-role#trigger-conditions",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/method-referer-multistep#mechanism",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/role-comparison#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-V004",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Privilege level controlled by client-supplied value",
+      "expected": [
+        "vertical_access_control/client-controlled-role"
+      ],
+      "ranked": [
+        "vertical_access_control/client-controlled-role#trigger-conditions",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/method-referer-multistep#mechanism",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/role-comparison#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-V005",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Role attribute returned by account update (mass assignment candidate)",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#trigger-conditions",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/role-comparison#mechanism",
+        "vertical_access_control/client-controlled-role#trigger-conditions"
+      ]
+    },
+    {
+      "case": "VAC-V006",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Role attribute accepted in account update (mass assignment)",
+      "expected": [
+        "vertical_access_control/mass-assignment-role"
+      ],
+      "ranked": [
+        "vertical_access_control/mass-assignment-role#trigger-conditions",
+        "vertical_access_control/mass-assignment-role#confirmation",
+        "vertical_access_control/mass-assignment-role#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/role-comparison#confirmation"
+      ]
+    },
+    {
+      "case": "VAC-V007",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Access control bypass via URL override header (unverified)",
+      "expected": [
+        "vertical_access_control/url-override-headers"
+      ],
+      "ranked": [
+        "vertical_access_control/url-override-headers#trigger-conditions",
+        "vertical_access_control/url-override-headers#mechanism",
+        "vertical_access_control/url-override-headers#confirmation",
+        "vertical_access_control/url-matching-discrepancies#trigger-conditions",
+        "vertical_access_control/method-referer-multistep#mechanism"
+      ]
+    },
+    {
+      "case": "VAC-V008",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Administrative function reachable without admin credentials",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/admin-path-disclosure#confirmation"
+      ]
+    },
+    {
+      "case": "VAC-V009",
+      "family": "vertical_access_control",
+      "kind": "regression",
+      "query": "Administrative function reachable without admin credentials",
+      "expected": [
+        "vertical_access_control/unprotected-admin-function"
+      ],
+      "ranked": [
+        "vertical_access_control/unprotected-admin-function#trigger-conditions",
+        "vertical_access_control/unprotected-admin-function#confirmation",
+        "vertical_access_control/unprotected-admin-function#mechanism",
+        "vertical_access_control/client-controlled-role#confirmation",
+        "vertical_access_control/admin-path-disclosure#confirmation"
+      ]
+    }
+  ],
+  "gate": [
+    {
+      "family": "mfa",
+      "case": "OOS-static-css",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-static-css",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-static-css",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-static-css",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-static-css",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-static-js",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-static-js",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-static-js",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-static-js",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-static-js",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-image",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-image",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-image",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-image",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-image",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-health",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-health",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-health",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-health",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-health",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-home",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-home",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-home",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-home",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-home",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-product",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-product",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-product",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-product",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-product",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-search",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-search",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-search",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-search",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-search",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-blog-comment",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-blog-comment",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-blog-comment",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-blog-comment",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-blog-comment",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-cart",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-cart",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-cart",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-cart",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-cart",
+      "retrieved": false
+    },
+    {
+      "family": "mfa",
+      "case": "OOS-not-found",
+      "retrieved": false
+    },
+    {
+      "family": "nosql_injection",
+      "case": "OOS-not-found",
+      "retrieved": false
+    },
+    {
+      "family": "password_reset",
+      "case": "OOS-not-found",
+      "retrieved": false
+    },
+    {
+      "family": "sql_injection",
+      "case": "OOS-not-found",
+      "retrieved": false
+    },
+    {
+      "family": "vertical_access_control",
+      "case": "OOS-not-found",
+      "retrieved": false
+    }
+  ],
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "packages": {
+    "fastembed": "0.9.1",
+    "faiss-cpu": "1.15.1",
+    "onnxruntime": "1.31.1"
+  }
+}

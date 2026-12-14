@@ -1,0 +1,8 @@
+ma_ca,cong,tuyen,ghi_chu
+H-1,9009,/vulnerable/product?productId=1,khảo sát + phép thử chủ động SQL Injection
+H-2,9009,/vulnerable/search?category=Gifts,khảo sát + phép thử chủ động SQL Injection
+H-3,9009,/patched/product?productId=1,khảo sát + phép thử chủ động SQL Injection (gọi thẳng API)
+H-4,9009,/vulnerable/echo?msg=hi,chỉ khảo sát; không chạy phép thử chủ động
+H-5,9000,/product?productId=1,trang giả lập; khảo sát + phép thử chủ động SQL Injection
+H-6,9009,/patched/search?category=Gifts,lời gọi thêm: phép thử chủ động SQL Injection
+H-7,9009,/patched/echo?msg=hi,lời gọi thêm: phép thử chủ động SQL Injection

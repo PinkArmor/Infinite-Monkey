@@ -1,0 +1,782 @@
+{
+ "key": "sqli-time-delays-info",
+ "family": "sql_injection",
+ "started_at": "2026-12-14T21:48:11+0700",
+ "instance": "https://0af100210344796480ca282e0024003a.web-security-academy.net",
+ "requests": [
+  {
+   "name": "trang_chu",
+   "transaction": {
+    "request": {
+     "method": "GET",
+     "url": "https://0af100210344796480ca282e0024003a.web-security-academy.net/",
+     "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "Accept-Encoding": "identity",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Connection": "keep-alive",
+      "Cookie": "TrackingId=dte8NhgZ5Mt6dQvy; session=[che]",
+      "Host": "0af100210344796480ca282e0024003a.web-security-academy.net"
+     },
+     "body": null
+    },
+    "response": {
+     "status_code": 200,
+     "length": 11481,
+     "location": null
+    }
+   },
+   "inputs": [
+    {
+     "input_id": "cookie:TrackingId:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "cookie:session:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "header:User-Agent:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    }
+   ],
+   "probes": [
+    {
+     "family": "sql_injection",
+     "input_ids": null,
+     "http": 200,
+     "elapsed_ms": 13349,
+     "response": {
+      "status": "success",
+      "findings": [
+       {
+        "weakness": "Injection confirmed by a time delay",
+        "cwe": "CWE-89",
+        "severity": "high",
+        "confidence": 0.85,
+        "evidence": [
+         {
+          "location": "probe.request",
+          "description": "Probe #5 (3-second delay) on TrackingId (cookie): GET / → HTTP 200 in 4043 ms; baseline HTTP 200."
+         },
+         {
+          "location": "probe.request",
+          "description": "Probe #6 (zero-delay control) on TrackingId (cookie): GET / → HTTP 200 in 975 ms; baseline HTTP 200."
+         },
+         {
+          "location": "probe.request",
+          "description": "Probe #7 (3-second delay again) on TrackingId (cookie): GET / → HTTP 200 in 3947 ms; baseline HTTP 200."
+         },
+         {
+          "location": "cookie.TrackingId",
+          "description": "Delay payload appended to the value (PostgreSQL): '||(SELECT '' FROM pg_sleep(3))||'"
+         },
+         {
+          "location": "probe.control",
+          "description": "TRUE/FALSE pair (string context, probes #3 and #4): the FALSE condition returned the same page as the TRUE condition."
+         },
+         {
+          "location": "probe.confirmation",
+          "description": "Probe #5 (3-second sleep, PostgreSQL syntax) took 4043 ms and its repeat #7 took 3947 ms; control #6, the same payload with a zero delay, took 975 ms. The median of the other requests is 1084 ms. The response time follows the injected delay."
+         }
+        ],
+        "explanation": "A sleep expression appended to TrackingId (cookie) delayed the response twice, and the same expression with a zero delay did not, so the injected expression is executed by the database (PostgreSQL syntax). Nothing else in the response changes.",
+        "recommendation": "Use parameterized queries or prepared statements for every value that reaches SQL; never build queries by string concatenation. Apply least-privilege DB accounts and return generic error pages while logging details server-side."
+       }
+      ],
+      "probe": {
+       "family": "sql_injection",
+       "request_budget": 12,
+       "requests_used": 7,
+       "inputs": [
+        {
+         "input_id": "cookie:TrackingId:1",
+         "tested": true,
+         "reaction": "Confirmed: time delay (PostgreSQL syntax)"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "sql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 1112,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 1057,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_true",
+         "payload": "' AND '1'='1",
+         "sent_value": "dte8NhgZ5Mt6dQvy' AND '1'='1",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 1052,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_false",
+         "payload": "' AND '1'='2",
+         "sent_value": "dte8NhgZ5Mt6dQvy' AND '1'='2",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 1120,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 5,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "time_delay",
+         "payload": "'||(SELECT '' FROM pg_sleep(3))||'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'||(SELECT '' FROM pg_sleep(3))||'",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 4043,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 6,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "time_control",
+         "payload": "'||(SELECT '' FROM pg_sleep(0))||'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'||(SELECT '' FROM pg_sleep(0))||'",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 975,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 7,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "time_repeat",
+         "payload": "'||(SELECT '' FROM pg_sleep(3))||'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'||(SELECT '' FROM pg_sleep(3))||'",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 3947,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [
+       {
+        "logic_id": "sql_injection/time-based-blind#trigger-conditions",
+        "category": "Time-based blind SQL injection: Trigger conditions",
+        "source_url": "https://portswigger.net/web-security/sql-injection/blind",
+        "score": 7.8147,
+        "mechanism": "The query is executed synchronously and nothing else in the response changes: the same status, the same body, with or without quotes and conditions. In a captured request the input carries one of the delay functions above or BENCHMARK (payload kind time-delay), and the response time is several seconds above the same request without it. The sequence analysis reports a slow and a fast capture of the same endpoint, and the active probe reports its own measurement, as Injection confirmed by a time delay. If the query runs asynchronously the response time does not move either, and only an out-of-band channel can show the injection."
+       },
+       {
+        "logic_id": "sql_injection/time-based-blind#confirmation",
+        "category": "Time-based blind SQL injection: Confirmation",
+        "source_url": "https://portswigger.net/web-security/sql-injection/blind",
+        "score": 5.8519,
+        "mechanism": "Three requests are needed. The delay payload must be slow, the same payload with a zero delay must answer in the normal time, and the delay payload sent again must be slow again. PortSwigger's pair for SQL Server is '; IF (1=2) WAITFOR DELAY '0:0:10'-- (no delay) against '; IF (1=1) WAITFOR DELAY '0:0:10'-- (delay). Conditional forms: SELECT CASE WHEN (condition) THEN pg_sleep(10) ELSE pg_sleep(0) END on PostgreSQL, SELECT IF(condition,SLEEP(10),'a') on MySQL. Place the sleep in a subquery or a separate statement so that it runs once per statement; a sleep evaluated for every row of a large table can hold the query for a very long time."
+       },
+       {
+        "logic_id": "sql_injection/time-based-blind#mechanism",
+        "category": "Time-based blind SQL injection: Mechanism",
+        "source_url": "https://portswigger.net/web-security/sql-injection/blind",
+        "score": 5.0139,
+        "mechanism": "When the application handles errors quietly and its response does not depend on the query result, the only channel left is time. The query runs synchronously, so an injected sleep delays the HTTP response, and a condition that decides whether the sleep runs turns the delay into a yes/no answer. Each engine has its own function: pg_sleep(10) on PostgreSQL, SLEEP(10) on MySQL, WAITFOR DELAY '0:0:10' on Microsoft SQL Server and dbms_pipe.receive_message(('a'),10) on Oracle. Timing is sensitive to database load and network jitter, so one slow response proves nothing. Fix: parameterised queries."
+       },
+       {
+        "logic_id": "sql_injection/dynamic-query-concatenation#confirmation",
+        "category": "Root cause and detection: queries built by concatenation: Confirmation",
+        "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+        "score": 3.8381,
+        "mechanism": "Escalate from the cheapest signal. A single quote that produces an engine error and a doubled quote that removes it confirm string concatenation. If no error is shown, a TRUE/FALSE condition pair confirms through the content, and if the content never changes, a delay payload with a zero-delay control confirms through time. Each step keeps a control request, because a lone error, a lone difference or a lone slow response can have other causes. In code review, check that every variable item is bound through the database API, for example PreparedStatement with setString in Java, and that identifiers and sort directions come from a fixed mapping."
+       },
+       {
+        "logic_id": "sql_injection/dynamic-query-concatenation#trigger-conditions",
+        "category": "Root cause and detection: queries built by concatenation: Trigger conditions",
+        "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+        "score": 3.1467,
+        "mechanism": "Every entry point is a candidate, including the ones a browser never shows: tracking cookies, User-Agent and Referer headers, hidden fields. PortSwigger's manual detection list is: a single quote, looking for errors or anomalies; SQL syntax that evaluates to the original value and to a different value, looking for systematic differences; boolean conditions such as OR 1=1 and OR 1=2; payloads that cause a time delay; and out-of-band payloads. A clean request with no payload gives a passive analyzer nothing to read, so the first probes must be sent by the tester or by the active probe."
+       }
+      ],
+      "knowledge_retriever": "bm25"
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": null,
+     "http": 200,
+     "elapsed_ms": 4164,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "cookie:TrackingId:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 1090,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 1086,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "dte8NhgZ5Mt6dQvy' && 1 && 'x",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 969,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "dte8NhgZ5Mt6dQvy' && 0 && 'x",
+         "request_line": "GET /",
+         "status_code": 200,
+         "length": 11481,
+         "response_time_ms": 990,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [],
+      "knowledge_retriever": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "trang_san_pham",
+   "transaction": {
+    "request": {
+     "method": "GET",
+     "url": "https://0af100210344796480ca282e0024003a.web-security-academy.net/product?productId=1",
+     "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "Accept-Encoding": "identity",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Connection": "keep-alive",
+      "Cookie": "TrackingId=dte8NhgZ5Mt6dQvy; session=[che]",
+      "Host": "0af100210344796480ca282e0024003a.web-security-academy.net"
+     },
+     "body": null
+    },
+    "response": {
+     "status_code": 200,
+     "length": 4442,
+     "location": null
+    }
+   },
+   "inputs": [
+    {
+     "input_id": "query:productId:1",
+     "testable": true,
+     "suggested": true,
+     "data_type": "integer"
+    },
+    {
+     "input_id": "cookie:TrackingId:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "cookie:session:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "header:User-Agent:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    }
+   ],
+   "probes": [
+    {
+     "family": "sql_injection",
+     "input_ids": null,
+     "http": 200,
+     "elapsed_ms": 18766,
+     "response": {
+      "status": "success",
+      "findings": [
+       {
+        "weakness": "Injection confirmed by a time delay",
+        "cwe": "CWE-89",
+        "severity": "high",
+        "confidence": 0.85,
+        "evidence": [
+         {
+          "location": "probe.request",
+          "description": "Probe #10 (3-second delay) on TrackingId (cookie): GET /product?productId=1 → HTTP 200 in 4028 ms; baseline HTTP 200."
+         },
+         {
+          "location": "probe.request",
+          "description": "Probe #11 (zero-delay control) on TrackingId (cookie): GET /product?productId=1 → HTTP 200 in 1073 ms; baseline HTTP 200."
+         },
+         {
+          "location": "probe.request",
+          "description": "Probe #12 (3-second delay again) on TrackingId (cookie): GET /product?productId=1 → HTTP 200 in 4125 ms; baseline HTTP 200."
+         },
+         {
+          "location": "cookie.TrackingId",
+          "description": "Delay payload appended to the value (PostgreSQL): '||(SELECT '' FROM pg_sleep(3))||'"
+         },
+         {
+          "location": "probe.control",
+          "description": "TRUE/FALSE pair (string context, probes #8 and #9): the FALSE condition returned the same page as the TRUE condition."
+         },
+         {
+          "location": "probe.confirmation",
+          "description": "Probe #10 (3-second sleep, PostgreSQL syntax) took 4028 ms and its repeat #12 took 4125 ms; control #11, the same payload with a zero delay, took 1073 ms. The median of the other requests is 1036 ms. The response time follows the injected delay."
+         }
+        ],
+        "explanation": "A sleep expression appended to TrackingId (cookie) delayed the response twice, and the same expression with a zero delay did not, so the injected expression is executed by the database (PostgreSQL syntax). Nothing else in the response changes.",
+        "recommendation": "Use parameterized queries or prepared statements for every value that reaches SQL; never build queries by string concatenation. Apply least-privilege DB accounts and return generic error pages while logging details server-side."
+       }
+      ],
+      "probe": {
+       "family": "sql_injection",
+       "request_budget": 12,
+       "requests_used": 12,
+       "inputs": [
+        {
+         "input_id": "query:productId:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        },
+        {
+         "input_id": "cookie:TrackingId:1",
+         "tested": true,
+         "reaction": "Confirmed: time delay (PostgreSQL syntax)"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "sql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 1101,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "1'",
+         "request_line": "GET /product?productId=1%27",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1053,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 3,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_true",
+         "payload": "' AND '1'='1",
+         "sent_value": "1' AND '1'='1",
+         "request_line": "GET /product?productId=1%27+AND+%271%27%3D%271",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1082,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 4,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_false",
+         "payload": "' AND '1'='2",
+         "sent_value": "1' AND '1'='2",
+         "request_line": "GET /product?productId=1%27+AND+%271%27%3D%272",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1014,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 5,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "numeric_true",
+         "payload": " AND 1=1",
+         "sent_value": "1 AND 1=1",
+         "request_line": "GET /product?productId=1+AND+1%3D1",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1161,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 6,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "numeric_false",
+         "payload": " AND 1=2",
+         "sent_value": "1 AND 1=2",
+         "request_line": "GET /product?productId=1+AND+1%3D2",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1029,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 7,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 1001,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 8,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_true",
+         "payload": "' AND '1'='1",
+         "sent_value": "dte8NhgZ5Mt6dQvy' AND '1'='1",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 1072,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 9,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_false",
+         "payload": "' AND '1'='2",
+         "sent_value": "dte8NhgZ5Mt6dQvy' AND '1'='2",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 993,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 10,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "time_delay",
+         "payload": "'||(SELECT '' FROM pg_sleep(3))||'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'||(SELECT '' FROM pg_sleep(3))||'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 4028,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 11,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "time_control",
+         "payload": "'||(SELECT '' FROM pg_sleep(0))||'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'||(SELECT '' FROM pg_sleep(0))||'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 1073,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 12,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "time_repeat",
+         "payload": "'||(SELECT '' FROM pg_sleep(3))||'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'||(SELECT '' FROM pg_sleep(3))||'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 4125,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [
+       {
+        "logic_id": "sql_injection/time-based-blind#trigger-conditions",
+        "category": "Time-based blind SQL injection: Trigger conditions",
+        "source_url": "https://portswigger.net/web-security/sql-injection/blind",
+        "score": 7.8147,
+        "mechanism": "The query is executed synchronously and nothing else in the response changes: the same status, the same body, with or without quotes and conditions. In a captured request the input carries one of the delay functions above or BENCHMARK (payload kind time-delay), and the response time is several seconds above the same request without it. The sequence analysis reports a slow and a fast capture of the same endpoint, and the active probe reports its own measurement, as Injection confirmed by a time delay. If the query runs asynchronously the response time does not move either, and only an out-of-band channel can show the injection."
+       },
+       {
+        "logic_id": "sql_injection/time-based-blind#confirmation",
+        "category": "Time-based blind SQL injection: Confirmation",
+        "source_url": "https://portswigger.net/web-security/sql-injection/blind",
+        "score": 5.8519,
+        "mechanism": "Three requests are needed. The delay payload must be slow, the same payload with a zero delay must answer in the normal time, and the delay payload sent again must be slow again. PortSwigger's pair for SQL Server is '; IF (1=2) WAITFOR DELAY '0:0:10'-- (no delay) against '; IF (1=1) WAITFOR DELAY '0:0:10'-- (delay). Conditional forms: SELECT CASE WHEN (condition) THEN pg_sleep(10) ELSE pg_sleep(0) END on PostgreSQL, SELECT IF(condition,SLEEP(10),'a') on MySQL. Place the sleep in a subquery or a separate statement so that it runs once per statement; a sleep evaluated for every row of a large table can hold the query for a very long time."
+       },
+       {
+        "logic_id": "sql_injection/time-based-blind#mechanism",
+        "category": "Time-based blind SQL injection: Mechanism",
+        "source_url": "https://portswigger.net/web-security/sql-injection/blind",
+        "score": 5.0139,
+        "mechanism": "When the application handles errors quietly and its response does not depend on the query result, the only channel left is time. The query runs synchronously, so an injected sleep delays the HTTP response, and a condition that decides whether the sleep runs turns the delay into a yes/no answer. Each engine has its own function: pg_sleep(10) on PostgreSQL, SLEEP(10) on MySQL, WAITFOR DELAY '0:0:10' on Microsoft SQL Server and dbms_pipe.receive_message(('a'),10) on Oracle. Timing is sensitive to database load and network jitter, so one slow response proves nothing. Fix: parameterised queries."
+       },
+       {
+        "logic_id": "sql_injection/dynamic-query-concatenation#confirmation",
+        "category": "Root cause and detection: queries built by concatenation: Confirmation",
+        "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+        "score": 3.8381,
+        "mechanism": "Escalate from the cheapest signal. A single quote that produces an engine error and a doubled quote that removes it confirm string concatenation. If no error is shown, a TRUE/FALSE condition pair confirms through the content, and if the content never changes, a delay payload with a zero-delay control confirms through time. Each step keeps a control request, because a lone error, a lone difference or a lone slow response can have other causes. In code review, check that every variable item is bound through the database API, for example PreparedStatement with setString in Java, and that identifiers and sort directions come from a fixed mapping."
+       },
+       {
+        "logic_id": "sql_injection/dynamic-query-concatenation#trigger-conditions",
+        "category": "Root cause and detection: queries built by concatenation: Trigger conditions",
+        "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html",
+        "score": 3.1467,
+        "mechanism": "Every entry point is a candidate, including the ones a browser never shows: tracking cookies, User-Agent and Referer headers, hidden fields. PortSwigger's manual detection list is: a single quote, looking for errors or anomalies; SQL syntax that evaluates to the original value and to a different value, looking for systematic differences; boolean conditions such as OR 1=1 and OR 1=2; payloads that cause a time delay; and out-of-band payloads. A clean request with no payload gives a passive analyzer nothing to read, so the first probes must be sent by the tester or by the active probe."
+       }
+      ],
+      "knowledge_retriever": "bm25"
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": null,
+     "http": 200,
+     "elapsed_ms": 9186,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 9,
+       "inputs": [
+        {
+         "input_id": "query:productId:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        },
+        {
+         "input_id": "cookie:TrackingId:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 1047,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "1'",
+         "request_line": "GET /product?productId=1%27",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 954,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 3,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "1' && 1 && 'x",
+         "request_line": "GET /product?productId=1%27+%26%26+1+%26%26+%27x",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1059,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 4,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "1' && 0 && 'x",
+         "request_line": "GET /product?productId=1%27+%26%26+0+%26%26+%27x",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 985,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 5,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "operator_ne",
+         "payload": "[$ne]",
+         "sent_value": "productId[$ne]=36a35f16",
+         "request_line": "GET /product?productId%5B%24ne%5D=36a35f16",
+         "status_code": 400,
+         "length": 30,
+         "response_time_ms": 1040,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 6,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "operator_eq",
+         "payload": "[$eq]",
+         "sent_value": "productId[$eq]=36a35f16",
+         "request_line": "GET /product?productId%5B%24eq%5D=36a35f16",
+         "status_code": 400,
+         "length": 30,
+         "response_time_ms": 1006,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 7,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "dte8NhgZ5Mt6dQvy'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 942,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 8,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "dte8NhgZ5Mt6dQvy' && 1 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 1059,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 9,
+         "input_id": "cookie:TrackingId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "dte8NhgZ5Mt6dQvy' && 0 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4442,
+         "response_time_ms": 1063,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [],
+      "knowledge_retriever": null
+     }
+    }
+   ]
+  }
+ ],
+ "finished_at": "2026-12-14T21:49:15+0700",
+ "mode": "mac_dinh"
+}

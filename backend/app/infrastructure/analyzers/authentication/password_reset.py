@@ -15,6 +15,7 @@ from app.domain.models.finding import Evidence, Finding, Severity
 from app.infrastructure.analyzers.common.context import TransactionContext
 from app.infrastructure.analyzers.common.family_analyzer import (
     FamilyAnalyzer,
+    input_evidence,
     marker_evidence,
 )
 from app.infrastructure.analyzers.common.http import (
@@ -49,14 +50,18 @@ TOKEN_NAME = re.compile(
     re.IGNORECASE,
 )
 NEW_PASSWORD_NAME = re.compile(
+    # Juice Shop sends `new` + `repeat`; many other APIs use `password1/2`.
     r"^(?:new[-_]?password(?:[-_]?\d|[-_]?confirm(?:ation)?)?|"
     r"password[-_]?(?:new|confirm(?:ation)?|again|[12])|confirm[-_]?password|"
-    r"new[-_]?pass(?:word)?|newpass)$",
+    r"new[-_]?pass(?:word)?|newpass|new|repeat|repeat[-_]?password)$",
     re.IGNORECASE,
 )
 CURRENT_PASSWORD_NAME = re.compile(
-    r"^(?:current[-_]?password|old[-_]?password|password[-_]?(?:current|old)|"
-    r"password)$",
+    # Symmetric with NEW_PASSWORD_NAME: an API that takes a bare `new`/`repeat`
+    # takes a bare `current`/`old` too, like Juice Shop's change-password.
+    r"^(?:current[-_]?password|old[-_]?password|existing[-_]?password|"
+    r"password[-_]?(?:current|old)|current[-_]?pass|old[-_]?pass|"
+    r"password|current|old)$",
     re.IGNORECASE,
 )
 ACCOUNT_NAME = re.compile(
@@ -88,9 +93,15 @@ ENUMERATION_TEXT = re.compile(
 FAILURE_TEXT = re.compile(
     r"invalid|expired|error|incorrect|not valid|failed", re.IGNORECASE
 )
+# Only resources the browser fetches on its own leak a Referer: a script, image
+# or iframe src, or a stylesheet link. An anchor the user may never click does not.
 EXTERNAL_RESOURCE = re.compile(
-    r"\b(?:src|href)\s*=\s*[\"']https?://([^/\"':]+)", re.IGNORECASE
+    r"\bsrc\s*=\s*[\"']https?://([^/\"':]+)|"
+    r"<link\b[^>]*?href\s*=\s*[\"']https?://([^/\"':]+)",
+    re.IGNORECASE,
 )
+# A reset link names the flow in its path or carries the token in the query.
+RESET_URL_PART = re.compile(r"reset|forgot|token|verify", re.IGNORECASE)
 STRICT_REFERRER = {
     "no-referrer",
     "same-origin",
@@ -151,6 +162,12 @@ def _host_overrides(context: TransactionContext) -> list[Marker]:
 
 
 def _reflected(body: str, overrides: list[Marker]) -> list[Marker]:
+    """The override host echoed inside a reset URL, not merely somewhere in the page.
+
+    A page can link to a foreign host for its own reasons (a support site, a
+    lab banner). Only a link that carries the reset flow — a reset/forgot path
+    or a token parameter — shows that the mail link was built from the header.
+    """
     markers = []
     for item in overrides:
         # The host part only: dangling-markup payloads follow a ':' after it.
@@ -159,15 +176,21 @@ def _reflected(body: str, overrides: list[Marker]) -> list[Marker]:
             if item.kind == "host-header"
             else item.excerpt
         )
-        index = body.find(needle) if needle else -1
-        if index >= 0:
+        if not needle:
+            continue
+        for match in re.finditer(
+            rf"https?://{re.escape(needle)}(?::\d+)?([^\s\"'<>]*)", body, re.IGNORECASE
+        ):
+            if not RESET_URL_PART.search(match.group(1)):
+                continue
             markers.append(
                 Marker(
                     "response.body",
                     "host-in-link",
-                    excerpt(body, index, index + len(needle)),
+                    excerpt(body, match.start(), match.end()),
                 )
             )
+            break
     return markers
 
 
@@ -229,8 +252,10 @@ def extract_reset_features(context: TransactionContext) -> ResetFeatures:
         external_hosts=sorted(
             {
                 host.lower()
-                for host in EXTERNAL_RESOURCE.findall(body)
-                if host.lower() != (urlsplit(transaction.request.url).hostname or "")
+                for match in EXTERNAL_RESOURCE.findall(body)
+                for host in match
+                if host
+                and host.lower() != (urlsplit(transaction.request.url).hostname or "")
             }
         )
         if stage == "landing"
@@ -240,13 +265,6 @@ def extract_reset_features(context: TransactionContext) -> ResetFeatures:
         or bool(200 <= response.status_code < 300 and FAILURE_TEXT.search(body)),
         status_code=response.status_code,
     )
-
-
-def _input_evidence(items: list[InputValue], what: str) -> list[Evidence]:
-    return [
-        Evidence(location=i.location, description=f"{what}: {i.name}={i.value[:60]}")
-        for i in items
-    ]
 
 
 def _weak(value: str) -> bool:
@@ -354,6 +372,42 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
             return []
         findings: list[Finding] = []
         empty = [i for i in features.token_inputs if not i.value.strip()]
+        if not features.token_inputs and not features.response_failed:
+            # No token field at all, yet the new password is accepted: the
+            # security-question flow of Juice Shop (resetPasswordJimChallenge).
+            findings.append(
+                Finding(
+                    weakness=RESET_TOKEN_NOT_VALIDATED,
+                    cwe="CWE-640",
+                    severity=Severity.HIGH,
+                    confidence=0.7,
+                    evidence=input_evidence(
+                        features.new_password_inputs, "New password accepted"
+                    )
+                    + [
+                        Evidence(
+                            location="request",
+                            description="no reset token field in the request",
+                        ),
+                        Evidence(
+                            location="response.status_code",
+                            description=(
+                                f"Reset accepted with status {features.status_code}"
+                            ),
+                        ),
+                    ],
+                    explanation=(
+                        "The new password was accepted although the request carries "
+                        "no reset token at all, so whatever the server checked "
+                        "instead (a security question, an account id) is the only "
+                        "barrier and it travels in the same request."
+                    ),
+                    recommendation=(
+                        "Require a single-use token looked up server-side on submit; "
+                        "a knowledge answer sent next to the new password is not one."
+                    ),
+                )
+            )
         if empty and not features.response_failed:
             findings.append(
                 Finding(
@@ -361,7 +415,7 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
                     cwe="CWE-640",
                     severity=Severity.HIGH,
                     confidence=0.7,
-                    evidence=_input_evidence(empty, "Empty token")
+                    evidence=input_evidence(empty, "Empty token")
                     + [
                         Evidence(
                             location="response.status_code",
@@ -380,15 +434,18 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
                     ),
                 )
             )
-        if features.account_inputs:
+        # The trigger is an account next to a token. A flow with no token at all
+        # is already reported above as RESET_TOKEN_NOT_VALIDATED; reporting it
+        # here as well would only add noise.
+        if features.account_inputs and features.token_inputs:
             findings.append(
                 Finding(
                     weakness=RESET_CLIENT_ACCOUNT,
                     cwe="CWE-640",
                     severity=Severity.MEDIUM,
                     confidence=0.5,
-                    evidence=_input_evidence(features.account_inputs, "Account value")
-                    + _input_evidence(
+                    evidence=input_evidence(features.account_inputs, "Account value")
+                    + input_evidence(
                         features.new_password_inputs[:1], "New password field"
                     ),
                     explanation=(
@@ -475,7 +532,7 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
                     cwe="CWE-598",
                     severity=Severity.LOW,
                     confidence=0.6 if explicit else 0.3,
-                    evidence=_input_evidence(in_url, "Token in URL")
+                    evidence=input_evidence(in_url, "Token in URL")
                     + [
                         Evidence(
                             location="response.body",
@@ -504,29 +561,58 @@ class PasswordResetAnalyzer(FamilyAnalyzer[ResetFeatures]):
         return findings
 
     def _change_findings(self, features: ResetFeatures) -> list[Finding]:
-        if (
-            features.stage != "submit"
-            or features.has_current_password
-            or features.token_inputs
-        ):
+        if features.stage != "submit":
             return []
-        return [
-            Finding(
-                weakness=UNVERIFIED_PASSWORD_CHANGE,
-                cwe="CWE-620",
-                severity=Severity.MEDIUM,
-                confidence=0.5,
-                evidence=_input_evidence(
-                    features.new_password_inputs[:2], "New password"
+        findings: list[Finding] = []
+        if features.account_inputs:
+            # A username next to the current password: the server may test and
+            # change that account instead of the session's own, which turns the
+            # form into a password oracle for any user. Password managers also ask
+            # for such a field, so on its own this stays a hypothesis.
+            findings.append(
+                Finding(
+                    weakness=RESET_CLIENT_ACCOUNT,
+                    cwe="CWE-640",
+                    severity=Severity.MEDIUM,
+                    confidence=0.4,
+                    evidence=input_evidence(features.account_inputs, "Account value")
+                    + input_evidence(
+                        features.new_password_inputs[:1], "New password field"
+                    ),
+                    explanation=(
+                        "The password change request names the account in a client "
+                        "field. If the server checks and changes that account instead "
+                        "of the one bound to the session, the current password of any "
+                        "user can be guessed through this form, and a correct guess "
+                        "changes that user's password."
+                    ),
+                    recommendation=(
+                        "Take the account from the session only. Lock or delay after "
+                        "wrong current passwords and return one message for every "
+                        "failed change."
+                    ),
                 )
-                + _input_evidence(features.account_inputs, "Account value"),
-                explanation=(
-                    "The password change request has no current-password field, so "
-                    "a stolen session (or CSRF) is enough to take over the account."
-                ),
-                recommendation=(
-                    "Require the current password (or a fresh re-authentication) "
-                    "for every password change."
-                ),
             )
-        ]
+        if not features.has_current_password and not features.token_inputs:
+            findings.append(
+                Finding(
+                    weakness=UNVERIFIED_PASSWORD_CHANGE,
+                    cwe="CWE-620",
+                    severity=Severity.MEDIUM,
+                    confidence=0.5,
+                    evidence=input_evidence(
+                        features.new_password_inputs[:2], "New password"
+                    )
+                    + input_evidence(features.account_inputs, "Account value"),
+                    explanation=(
+                        "The password change request has no current-password field, "
+                        "so a stolen session (or CSRF) is enough to take over the "
+                        "account."
+                    ),
+                    recommendation=(
+                        "Require the current password (or a fresh re-authentication) "
+                        "for every password change."
+                    ),
+                )
+            )
+        return findings

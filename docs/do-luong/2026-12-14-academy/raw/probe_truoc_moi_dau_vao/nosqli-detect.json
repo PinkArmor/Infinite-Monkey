@@ -1,0 +1,601 @@
+{
+ "key": "nosqli-detect",
+ "family": "nosql_injection",
+ "started_at": "2026-12-14T21:05:02+0700",
+ "instance": "https://0af1009d03ecd6dd8230483600f40038.web-security-academy.net",
+ "requests": [
+  {
+   "name": "bo_loc_danh_muc",
+   "transaction": {
+    "request": {
+     "method": "GET",
+     "url": "https://0af1009d03ecd6dd8230483600f40038.web-security-academy.net/filter?category=Clothing%2C+shoes+and+accessories",
+     "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "Accept-Encoding": "identity",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Connection": "keep-alive",
+      "Cookie": "session=[che]",
+      "Host": "0af1009d03ecd6dd8230483600f40038.web-security-academy.net"
+     },
+     "body": null
+    },
+    "response": {
+     "status_code": 200,
+     "length": 4838,
+     "location": null
+    }
+   },
+   "inputs": [
+    {
+     "input_id": "query:category:1",
+     "testable": true,
+     "suggested": true,
+     "data_type": "string"
+    },
+    {
+     "input_id": "cookie:session:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "header:User-Agent:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    }
+   ],
+   "probes": [
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "query:category:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 4256,
+     "response": {
+      "status": "success",
+      "findings": [
+       {
+        "weakness": "NoSQL Injection (error-based indicator)",
+        "cwe": "CWE-943",
+        "severity": "high",
+        "confidence": 0.7,
+        "evidence": [
+         {
+          "location": "probe.request",
+          "description": "Probe #2 (single quote) on category (query): GET /filter?category=Clothing%2C+shoes+and+accessories%27 → HTTP 500; baseline HTTP 200."
+         },
+         {
+          "location": "query.category",
+          "description": "Injected input [syntax-breaker]: Clothing, shoes and accessories'"
+         },
+         {
+          "location": "response.body",
+          "description": "NoSQL error [MongoDB]: <p class=is-warning>Command failed with error 139 (JSInterpreterFailure): &apos;SyntaxError: unterminated string literal : functionExpressionParser@src/"
+         },
+         {
+          "location": "probe.control",
+          "description": "TRUE/FALSE pair (JavaScript context, probes #3 and #4): the TRUE condition did not return the baseline page (HTTP 200, similarity 0.98)."
+         }
+        ],
+        "explanation": "A single quote appended to category (query) produced a MongoDB error that the baseline does not show. The controls did not confirm injection: TRUE/FALSE pair (JavaScript context, probes #3 and #4): the TRUE condition did not return the baseline page (HTTP 200, similarity 0.98). Verify manually before reporting.",
+        "recommendation": "Validate the type of every input before building queries (reject objects and arrays where a string is expected), strip or reject keys starting with '$', avoid $where/server-side JavaScript, and use the driver's typed query API (e.g. mongo-sanitize, express-mongo-sanitize, Mongoose strictQuery)."
+       }
+      ],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "query:category:1",
+         "tested": true,
+         "reaction": "Error on a single quote; controls did not confirm"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 1109,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "query:category:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "Clothing, shoes and accessories'",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories%27",
+         "status_code": 500,
+         "length": 2857,
+         "response_time_ms": 1092,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.49)"
+        },
+        {
+         "number": 3,
+         "input_id": "query:category:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "Clothing, shoes and accessories' && 1 && 'x",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories%27+%26%26+1+%26%26+%27x",
+         "status_code": 200,
+         "length": 4867,
+         "response_time_ms": 1019,
+         "observation": "HTTP 200 (baseline 200); content differs from baseline (similarity 0.98)"
+        },
+        {
+         "number": 4,
+         "input_id": "query:category:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "Clothing, shoes and accessories' && 0 && 'x",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories%27+%26%26+0+%26%26+%27x",
+         "status_code": 200,
+         "length": 3681,
+         "response_time_ms": 1012,
+         "observation": "HTTP 200 (baseline 200); content differs from baseline (similarity 0.75)"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "cookie:session:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 4140,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "cookie:session:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 1053,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "[original value]'",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 1015,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "[original value]' && 1 && 'x",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 1082,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "[original value]' && 0 && 'x",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 967,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "header:User-Agent:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 4145,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "header:User-Agent:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 976,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36'",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 946,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' && 1 && 'x",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 1126,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' && 0 && 'x",
+         "request_line": "GET /filter?category=Clothing%2C+shoes+and+accessories",
+         "status_code": 200,
+         "length": 4838,
+         "response_time_ms": 1075,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "trang_san_pham",
+   "transaction": {
+    "request": {
+     "method": "GET",
+     "url": "https://0af1009d03ecd6dd8230483600f40038.web-security-academy.net/product?productId=1",
+     "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "Accept-Encoding": "identity",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Connection": "keep-alive",
+      "Cookie": "session=[che]",
+      "Host": "0af1009d03ecd6dd8230483600f40038.web-security-academy.net"
+     },
+     "body": null
+    },
+    "response": {
+     "status_code": 404,
+     "length": 11,
+     "location": null
+    }
+   },
+   "inputs": [
+    {
+     "input_id": "query:productId:1",
+     "testable": true,
+     "suggested": true,
+     "data_type": "integer"
+    },
+    {
+     "input_id": "cookie:session:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "header:User-Agent:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    }
+   ],
+   "probes": [
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "query:productId:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 4178,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "query:productId:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 961,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "1'",
+         "request_line": "GET /product?productId=1%27",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 953,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "1' && 1 && 'x",
+         "request_line": "GET /product?productId=1%27+%26%26+1+%26%26+%27x",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1056,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "1' && 0 && 'x",
+         "request_line": "GET /product?productId=1%27+%26%26+0+%26%26+%27x",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1190,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "cookie:session:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 4156,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "cookie:session:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1056,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "[original value]'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1118,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "[original value]' && 1 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1030,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "[original value]' && 0 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 940,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "header:User-Agent:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 4185,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "header:User-Agent:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1035,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1069,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' && 1 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 980,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' && 0 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1089,
+         "observation": "HTTP 404 (baseline 404); content matches baseline"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "finished_at": "2026-12-14T21:05:32+0700",
+ "mode": "moi_dau_vao"
+}

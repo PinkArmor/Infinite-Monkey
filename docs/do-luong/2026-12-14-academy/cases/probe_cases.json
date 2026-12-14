@@ -1,0 +1,27 @@
+{
+ "_ghi_chu": "Một dòng một bài thực hành. 'recipe' là cách dựng request sạch (scripts/do_probe.py); 'nhan' là các đầu vào mà mô tả công khai của bài nêu là có lỗi (cases/mo_ta_lab.json). Mọi đầu vào khác của các request sạch là ca âm.",
+ "labs": [
+  {"key": "sqli-hidden-data", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-login-bypass", "family": "sql_injection", "recipe": "login_form_failed", "nhan": ["form:username:1", "form:password:1"], "can_cu": "login function"},
+  {"key": "sqli-oracle-version", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-version-mysql-mssql", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-list-contents-non-oracle", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-list-contents-oracle", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-union-columns", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-union-text-column", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-union-other-tables", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-union-single-column", "family": "sql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "sqli-conditional-responses", "family": "sql_injection", "recipe": "tracking", "nhan": ["cookie:TrackingId:1"], "can_cu": "tracking cookie"},
+  {"key": "sqli-conditional-errors", "family": "sql_injection", "recipe": "tracking", "nhan": ["cookie:TrackingId:1"], "can_cu": "tracking cookie"},
+  {"key": "sqli-visible-error", "family": "sql_injection", "recipe": "tracking", "nhan": ["cookie:TrackingId:1"], "can_cu": "tracking cookie"},
+  {"key": "sqli-time-delays", "family": "sql_injection", "recipe": "tracking", "nhan": ["cookie:TrackingId:1"], "can_cu": "tracking cookie"},
+  {"key": "sqli-time-delays-info", "family": "sql_injection", "recipe": "tracking", "nhan": ["cookie:TrackingId:1"], "can_cu": "tracking cookie"},
+  {"key": "sqli-oob", "family": "sql_injection", "recipe": "tracking", "nhan": ["cookie:TrackingId:1"], "can_cu": "tracking cookie; truy vấn chạy bất đồng bộ, không ảnh hưởng response"},
+  {"key": "sqli-oob-exfil", "family": "sql_injection", "recipe": "tracking", "nhan": ["cookie:TrackingId:1"], "can_cu": "tracking cookie; truy vấn chạy bất đồng bộ, không ảnh hưởng response"},
+  {"key": "sqli-xml-filter-bypass", "family": "sql_injection", "recipe": "stock_xml", "nhan": ["xml:storeId:1", "xml:productId:1"], "can_cu": "stock check feature"},
+  {"key": "nosqli-detect", "family": "nosql_injection", "recipe": "category", "nhan": ["query:category:1"], "can_cu": "product category filter"},
+  {"key": "nosqli-bypass-auth", "family": "nosql_injection", "recipe": "login_json_wiener", "nhan": ["json:/username:1", "json:/password:1"], "can_cu": "login functionality, MongoDB operators"},
+  {"key": "nosqli-extract-data", "family": "nosql_injection", "recipe": "user_lookup", "nhan": ["query:user:1"], "can_cu": "user lookup functionality"},
+  {"key": "nosqli-unknown-fields", "family": "nosql_injection", "recipe": "login_json_carlos_invalid", "nhan": ["json:/username:1", "json:/password:1"], "can_cu": "lời giải chính thức tiêm toán tử vào thân JSON của POST /login (username carlos, password invalid)"}
+ ]
+}

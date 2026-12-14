@@ -1,0 +1,15 @@
+ma_ca,ho,lab,cong,phuong_thuc,tuyen,headers,body,chuan_bi,vi_tri_input,nhan,mau,can_cu_nhan,ghi_chu
+B-XSS-P01,xss,labs.xss.service,9001,GET,/xss/html?q=seed,{},,,query q,duong,in-sample,labs/xss/service.py:17-22 phản chiếu thô vào thân HTML,
+B-XSS-P02,xss,labs.xss.service,9001,GET,/xss/attr?q=seed,{},,,query q,duong,in-sample,labs/xss/service.py:25-30 phản chiếu thô vào thuộc tính nháy kép,
+B-XSS-P03,xss,labs.xss.service,9001,GET,/xss/js?q=seed,{},,,query q,duong,in-sample,labs/xss/service.py:33-38 phản chiếu thô vào chuỗi JavaScript nháy đơn,
+B-XSS-P04,xss,labs.xss.service,9001,GET,/xss/filter/strip-script?q=seed,{},,,query q,duong,in-sample,"labs/xss/service.py:61-70 chỉ gỡ thẻ script một lần, thẻ khác kèm trình xử lý sự kiện vẫn qua","nhãn theo đọc mã, kiểm lại bằng trình duyệt ở cases/B_xss_kiem_nhan.txt"
+B-XSS-P05,xss,labs.xss.service,9001,GET,/xss/filter/block-onerror?q=seed,{},,,query q,duong,in-sample,"labs/xss/service.py:73-88 chỉ chặn từ onerror, thẻ script vẫn qua","nhãn theo đọc mã, kiểm lại bằng trình duyệt ở cases/B_xss_kiem_nhan.txt"
+B-XSS-P06,xss,labs.xss.service,9001,GET,/xss/filter/js-string?q=seed,{},,,query q,duong,in-sample,labs/xss/service.py:103-109 thoát nháy đơn và gạch chéo ngược nhưng không chặn </script>,"nhãn theo đọc mã, kiểm lại bằng trình duyệt ở cases/B_xss_kiem_nhan.txt"
+B-XSS-P07,xss,labs.xss.service,9001,POST,/xss/form,"{""Content-Type"": ""application/x-www-form-urlencoded""}",name=alice,,form name,duong,in-sample,labs/xss/service.py:120-131 phản chiếu thô trường form name,
+B-XSS-P08,xss,labs.sql_injection,9009,GET,/vulnerable/echo?msg=hello,{},,,query msg,duong,ngoai-mau,labs/sql_injection.py:128-130 phản chiếu thô vào thẻ h2,lab commit 848a3fb (06/12) sau lần sửa cuối của dịch vụ XSS (01/12)
+B-XSS-N01,xss,labs.xss.service,9001,GET,/xss/encoded?q=seed,{},,,query q,am,in-sample,labs/xss/service.py:41-46 html.escape toàn bộ,
+B-XSS-N02,xss,labs.xss.service,9001,GET,/xss/filter/escape-angle?q=seed,{},,,query q,am,in-sample,labs/xss/service.py:49-58 thoát dấu < > trong ngữ cảnh nút văn bản,
+B-XSS-N03,xss,labs.xss.service,9001,GET,/xss/filter/attribute-double-quote?q=seed,{},,,query q,am,in-sample,labs/xss/service.py:91-100 thoát nháy kép trong thuộc tính nháy kép,
+B-XSS-N04,xss,labs.xss.service,9001,GET,/xss/none?q=seed,{},,,query q,am,in-sample,labs/xss/service.py:112-117 không phản chiếu input,
+B-XSS-N05,xss,labs.sql_injection,9009,GET,/patched/echo?msg=hello,{},,,query msg,am,ngoai-mau,labs/sql_injection.py:133-134 html.escape,
+B-XSS-N06,xss,labs.sql_injection,9009,GET,/patched/search?category=Gifts,{},,,query category,am,ngoai-mau,"labs/sql_injection.py:74-80,117-125 giá trị được html.escape, truy vấn tham số hóa",

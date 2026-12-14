@@ -27,9 +27,9 @@ Rules:
   "response.headers.<name>" or "response.status_code". Never invent inputs.
 - Confidence is your certainty in [0, 1]. Severity is one of info, low, medium,
   high, critical.
-- You may keep, adjust, or drop the candidate findings produced by passive rules.
-  Candidates with confidence >= 0.7 rest on deterministic evidence and are kept
-  even if you omit them.
+- You may add findings and re-word the candidate findings produced by passive
+  rules. You cannot remove a candidate: every candidate rests on evidence in the
+  transaction and is kept even if you omit it.
 
 Answer with JSON only, no prose, exactly in this shape:
 {"findings": [{"weakness": "...", "cwe": "CWE-285", "severity": "high",
@@ -37,7 +37,9 @@ Answer with JSON only, no prose, exactly in this shape:
   "explanation": "...", "recommendation": "..."}]}
 Return {"findings": []} when nothing is supported by the evidence.
 
-Reference knowledge (OWASP/CWE/PortSwigger excerpts; may be empty):
+Reference knowledge (notes on mechanism, trigger conditions and confirmation,
+with their public source; may be empty). Use it to explain a finding and to name
+its confirmation step; it is not evidence about this transaction:
 {{context}}
 
 Transaction (secrets redacted, bodies truncated):

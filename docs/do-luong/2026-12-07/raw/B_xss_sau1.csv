@@ -1,0 +1,15 @@
+ma_ca,ho,lab,cong,tuyen,nhan,mau,ket_luan_goc,nhan_ui,duong_chat,duong_long,confidence,so_request,thoi_gian_s,goi_y_triage,loi,log
+B-XSS-P01,xss,labs.xss.service,9001,/xss/html?q=seed,duong,in-sample,run=possible_xss_needs_browser_verify; verify=confirmed_xss,Confirmed,1,1,1.0,3,45.3,ssti,,B_xss_sau1.jsonl
+B-XSS-P02,xss,labs.xss.service,9001,/xss/attr?q=seed,duong,in-sample,run=reflected_but_needs_bypass_attempt; verify=confirmed_xss; bypass=confirmed_xss,Confirmed,1,1,1.0,4,41.4,ssti,,B_xss_sau1.jsonl
+B-XSS-P03,xss,labs.xss.service,9001,/xss/js?q=seed,duong,in-sample,run=reflected_but_needs_bypass_attempt; verify=confirmed_xss; bypass=confirmed_xss,Confirmed,1,1,1.0,5,59.4,ssti,,B_xss_sau1.jsonl
+B-XSS-P04,xss,labs.xss.service,9001,/xss/filter/strip-script?q=seed,duong,in-sample,run=possible_xss_needs_browser_verify; verify=confirmed_xss,Confirmed,1,1,1.0,3,35.2,ssti,,B_xss_sau1.jsonl
+B-XSS-P05,xss,labs.xss.service,9001,/xss/filter/block-onerror?q=seed,duong,in-sample,run=active_reflection_evidence; verify=confirmed_xss; bypass=confirmed_xss,Confirmed,1,1,1.0,4,50.3,ssti,,B_xss_sau1.jsonl
+B-XSS-P06,xss,labs.xss.service,9001,/xss/filter/js-string?q=seed,duong,in-sample,run=reflected_but_needs_bypass_attempt; verify=confirmed_xss; bypass=confirmed_xss,Confirmed,1,1,1.0,9,89.8,ssti,,B_xss_sau1.jsonl
+B-XSS-P07,xss,labs.xss.service,9001,/xss/form,duong,in-sample,run=possible_xss_needs_browser_verify; verify=unsupported_browser_flow,Not confirmed,0,0,0.0,3,18.1,ssti,"Browser verification supports GET query reflection, or a POST form whose active probe followed a redirect to the stored page.",B_xss_sau1.jsonl
+B-XSS-P08,xss,labs.sql_injection,9009,/vulnerable/echo?msg=hello,duong,ngoai-mau,run=possible_xss_needs_browser_verify; verify=confirmed_xss,Confirmed,1,1,1.0,3,37.4,ssti,,B_xss_sau1.jsonl
+B-XSS-N01,xss,labs.xss.service,9001,/xss/encoded?q=seed,am,in-sample,run=harmless_encoded_reflection; verify=not_confirmed; bypass=not_confirmed_after_bypass_budget,Not confirmed,0,0,0.6,9,69.4,ssti,,B_xss_sau1.jsonl
+B-XSS-N02,xss,labs.xss.service,9001,/xss/filter/escape-angle?q=seed,am,in-sample,run=harmless_encoded_reflection; verify=not_confirmed; bypass=not_confirmed_after_bypass_budget,Not confirmed,0,0,0.6,9,92.2,ssti,,B_xss_sau1.jsonl
+B-XSS-N03,xss,labs.xss.service,9001,/xss/filter/attribute-double-quote?q=seed,am,in-sample,run=reflected_but_needs_bypass_attempt; verify=not_confirmed; bypass=not_confirmed_after_bypass_budget,Not confirmed,0,0,0.6,10,103.6,ssti,,B_xss_sau1.jsonl
+B-XSS-N04,xss,labs.xss.service,9001,/xss/none?q=seed,am,in-sample,run=no_active_reflection_signal,Not confirmed,0,0,0.8,1,1.1,ssti,,B_xss_sau1.jsonl
+B-XSS-N05,xss,labs.sql_injection,9009,/patched/echo?msg=hello,am,ngoai-mau,run=harmless_encoded_reflection; verify=not_confirmed; bypass=not_confirmed_after_bypass_budget,Not confirmed,0,0,0.6,9,72.4,ssti,,B_xss_sau1.jsonl
+B-XSS-N06,xss,labs.sql_injection,9009,/patched/search?category=Gifts,am,ngoai-mau,run=harmless_encoded_reflection; verify=not_confirmed; bypass=not_confirmed_after_bypass_budget,Not confirmed,0,0,0.6,9,78.6,xss,,B_xss_sau1.jsonl

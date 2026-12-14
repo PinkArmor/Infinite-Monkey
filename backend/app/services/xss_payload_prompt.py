@@ -308,10 +308,37 @@ def fallback_template(contexts: list[str] | None = None) -> str:
         family.representatives,
         key=lambda item: (item.requires_interaction, item.order),
     )[0]
-    template = strip_token_comment(
-        representative.payload_template.replace("{token}", "__TOKEN__")
-    )
-    return template.replace("{closing_tag}", "textarea")
+    return _fallback_text(representative.payload_template, contexts)
+
+
+def fallback_templates(contexts: list[str] | None = None, limit: int = 6) -> list[str]:
+    """Catalog templates to try, in order, when the model's payloads did not execute.
+
+    The first one is ``fallback_template``. The others walk the catalog families of every
+    observed context in priority order and keep the representatives that run without a
+    click, so the check does not rest on the one family the first context maps to: a value
+    inside an attribute or a script block needs a break-out that the first family lacks.
+    """
+    observed = list(dict.fromkeys(contexts or ["UNKNOWN"]))
+    templates = [fallback_template(contexts)]
+    catalog = PayloadCatalog()
+    for context in observed:
+        for family in catalog.context_families([context]):
+            for representative in sorted(
+                family.representatives, key=lambda item: item.order
+            ):
+                if representative.requires_interaction:
+                    continue
+                template = _fallback_text(representative.payload_template, observed)
+                if template not in templates:
+                    templates.append(template)
+    return templates[:limit]
+
+
+def _fallback_text(payload_template: str, contexts: list[str] | None) -> str:
+    template = strip_token_comment(payload_template.replace("{token}", "__TOKEN__"))
+    closing_tag = "script" if "JAVASCRIPT" in (contexts or []) else "textarea"
+    return template.replace("{closing_tag}", closing_tag)
 
 
 def _content_type(response: Any) -> str | None:

@@ -39,6 +39,12 @@ class SqlInjectionAnalyzer(FamilyAnalyzer[InjectionFeatures]):
     def is_relevant(self, features: InjectionFeatures) -> bool:
         return bool(features.sql_payloads or features.sql_errors)
 
+    def rag_query(self, features: InjectionFeatures, findings: list[Finding]) -> str:
+        # The payload kind (union-select, time-delay...) and the engine named by the
+        # error pick the technique note; the weakness name alone cannot.
+        observed = sorted({m.kind for m in features.sql_payloads + features.sql_errors})
+        return " ".join([super().rag_query(features, findings), *observed])
+
     def rule_findings(self, features: InjectionFeatures) -> list[Finding]:
         payloads, errors = features.sql_payloads, features.sql_errors
         dbms = ", ".join(sorted({m.kind for m in errors}))

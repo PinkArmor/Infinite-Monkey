@@ -265,3 +265,123 @@ def test_diagnostic_findings_are_not_false_positives():
     result = run_case(case, Partial())
     assert result.predicted == []
     assert result.diagnostics == ["Analysis incomplete (X)"]
+    assert not result.passed
+
+
+def test_zero_true_positives_has_zero_f1_not_an_undefined_score():
+    cases = [case("V1", "vulnerable", ["A"])]
+    summary = evaluate(cases, {"demo": FixedAnalyzer({})})["demo"]
+    assert summary.f1 == 0.0
+
+
+def test_latency_percentiles_and_diagnostics_do_not_count_as_true_negatives():
+    from app.evaluation.metrics import FamilySummary
+
+    diagnostic = run_case(case("B1", "benign", []), FixedAnalyzer({}))
+    diagnostic.diagnostics.append("Analysis incomplete (demo)")
+    diagnostic.duration_ms = 50
+    summary = FamilySummary("demo", [diagnostic])
+    assert summary.tn == 0
+    assert summary.report()["passed_cases"] == 0
+    assert summary.median_ms == 50
+    assert summary.p95_ms == 50
+
+
+def lab_case(case_id="LAB1", family="sql_injection"):
+    return {
+        **raw(case_id, family),
+        "dataset": "lab_capture",
+        "reference": "https://portswigger.net/web-security/sql-injection/lab-login-bypass",
+        "captured_at": "2026-11-11T20:00:00+07:00",
+        "collected_by": "test collector",
+        "description": "Normal login, no payload",
+    }
+
+
+@pytest.mark.parametrize(
+    "missing", ["reference", "captured_at", "collected_by", "description"]
+)
+def test_lab_cases_require_provenance(missing):
+    data = lab_case()
+    data.pop(missing)
+    with pytest.raises(ValueError, match="lab_capture"):
+        TestCase.model_validate(data)
+
+
+def test_dataset_filter_does_not_mix_regression_and_captures(tmp_path):
+    write_case(tmp_path, "sql_injection", raw("REG1", "sql_injection"))
+    write_case(tmp_path, "sql_injection", lab_case())
+    assert [c.id for c in load_cases(tmp_path, dataset="lab_capture")] == ["LAB1"]
+    assert [c.id for c in load_cases(tmp_path, dataset="regression")] == ["REG1"]
+
+
+def test_comparison_uses_same_snapshot_and_reports_actual_family_modes(tmp_path):
+    from app.evaluation.compare import main as compare
+
+    root = tmp_path / "cases"
+    write_case(root, "sql_injection", raw("SQL1", "sql_injection"))
+    write_case(root, "mfa", raw("MFA1", "mfa"))
+    out = tmp_path / "run"
+    assert (
+        compare(
+            [
+                "--cases-dir",
+                str(root),
+                "--modes",
+                "rule",
+                "llm",
+                "rag",
+                "--llm",
+                f"{__name__}:make_llm",
+                "--out-dir",
+                str(out),
+            ]
+        )
+        == 0
+    )
+    report = json.loads((out / "results.json").read_text())
+    runs = report["runs"]
+    assert len({run["dataset"]["sha256"] for run in runs}) == 1
+    assert runs[-1]["family_modes"] == {"mfa": "rag", "sql_injection": "rag"}
+    assert runs[0]["dataset"]["sources"] == {"regression": 2}
+    assert (out / "summary.csv").read_text().count("sql_injection") == 3
+    with pytest.raises(SystemExit):
+        compare(["--out-dir", str(out)])
+
+
+def test_comparison_without_lab_data_fails_without_creating_results(tmp_path):
+    from app.evaluation.compare import main as compare
+
+    out = tmp_path / "empty-run"
+    empty_cases = tmp_path / "cases"
+    empty_cases.mkdir()
+    # Point at an empty tree: the repository now ships real lab captures, so the
+    # "no lab data" condition has to be constructed instead of assumed.
+    with pytest.raises(SystemExit):
+        compare(
+            [
+                "--dataset",
+                "lab_capture",
+                "--cases-dir",
+                str(empty_cases),
+                "--out-dir",
+                str(out),
+            ]
+        )
+    assert not out.exists()
+
+
+def test_dataset_hash_binds_both_labels_and_transactions():
+    from app.evaluation.__main__ import dataset_metadata
+
+    original = TestCase.model_validate(raw("REG1"))
+    changed_label = original.model_copy(
+        update={"label": "vulnerable", "expected": ["A"]}
+    )
+    changed_response = original.model_copy(deep=True)
+    changed_response.transaction.response.body = "Changed capture"
+    hashes = {
+        dataset_metadata([c])["sha256"]
+        for c in (original, changed_label, changed_response)
+    }
+    assert len(hashes) == 3

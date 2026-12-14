@@ -12,10 +12,17 @@ from app.api.authentication import router as authentication_router
 from app.api.authentication_active import router as authentication_active_router
 from app.api.authorization import router as authorization_router
 from app.api.authorization_active import router as authorization_active_router
+from app.api.command_injection_active import router as command_injection_active_router
+from app.api.context_access import router as context_access_router
+from app.api.family import router as family_router
+from app.api.jwt_oauth import router as jwt_oauth_router
+from app.api.preliminary import router as preliminary_router
+from app.api.sequence import router as sequence_router
 from app.api.ssti_active import router as ssti_active_router
 from app.api.triage import router as triage_router
 from app.api.xss_active import router as xss_active_router
 from app.api.xss_bypass import router as xss_bypass_router
+from app.api.xxe_active import router as xxe_active_router
 from app.domain.errors import AnalysisError
 from app.domain.interfaces.analyzer import Analyzer
 from app.domain.interfaces.llm_client import LLMClientError
@@ -31,9 +38,12 @@ from app.infrastructure.analyzers.llm_context_analyzer import (
     max_calls_from_env,
 )
 from app.infrastructure.analyzers.mock_analyzer import MockAnalyzer
-from app.infrastructure.analyzers.registry import build_family_suite
+from app.infrastructure.analyzers.registry import (
+    build_family_analyzers,
+    build_family_suite,
+)
 from app.infrastructure.analyzers.rule_analyzer import RuleAnalyzer
-from app.infrastructure.llm.family_review import family_review_client
+from app.infrastructure.llm.family_review import family_review
 from app.infrastructure.llm.ollama_client import OllamaClient
 from app.infrastructure.llm.ollama_config import OllamaConfig
 from app.parsers.xss_structured_output_parser import (
@@ -45,6 +55,11 @@ from app.rag.auth_analysis_service import AuthenticationAnalysisService
 from app.rag.auth_retrieval import AuthenticationRetrievalService
 from app.rag.authorization_analysis_service import AuthorizationAnalysisService
 from app.rag.authorization_retrieval import AuthorizationRetrievalService
+from app.rag.context_access_analysis_service import ContextAccessAnalysisService
+from app.rag.context_access_retrieval import ContextAccessRetrievalService
+from app.rag.jwt_oauth_analysis_service import JwtOauthAnalysisService
+from app.rag.jwt_oauth_retrieval import JwtOauthRetrievalService
+from app.rag.lookup import KnowledgeLookup
 from app.services.analysis_service import AnalysisService
 from app.services.analysis_trace import job_id_context, stage_event
 from app.services.authentication_active_service import (
@@ -53,8 +68,20 @@ from app.services.authentication_active_service import (
 )
 from app.services.authorization_active_service import AuthorizationActiveService
 from app.services.bug_boundary_service import BugBoundaryService
+from app.services.command_injection_active_service import (
+    CommandInjectionActiveError,
+    CommandInjectionActiveService,
+)
+from app.services.context_access_active_service import ContextAccessActiveService
 from app.services.error_codes import error_code
+from app.services.family_probe_service import FamilyProbeError, FamilyProbeService
 from app.services.http_normalizer import HttpNormalizer
+from app.services.jwt_oauth_active_service import JwtOauthActiveService
+from app.services.preliminary_test_service import (
+    PreliminaryError,
+    PreliminaryTestService,
+)
+from app.services.sequence_analysis_service import SequenceAnalysisService
 from app.services.ssti_active_service import SstiActiveError, SstiActiveService
 from app.services.xss_active_service import XssActiveError, XssActiveService
 from app.services.xss_analysis_input_builder import XssAnalysisInputBuilder
@@ -64,6 +91,7 @@ from app.services.xss_browser_verification_service import (
 )
 from app.services.xss_bypass_service import XssBypassError, XssBypassService
 from app.services.xss_finding_mapper import XssFindingMapper
+from app.services.xxe_active_service import XxeActiveError, XxeActiveService
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -79,10 +107,28 @@ def completion_stage(request: Request) -> str:
         return "xss_bypass_complete"
     if request.url.path.startswith("/api/v1/ssti/active"):
         return "ssti_active_complete"
+    if request.url.path.startswith("/api/v1/command-injection/active"):
+        return "command_injection_active_complete"
+    if request.url.path.startswith("/api/v1/xxe/active"):
+        return "xxe_active_complete"
     if request.url.path.startswith("/api/v1/authentication/active"):
         return "authentication_active_complete"
     if request.url.path.startswith("/api/v1/authentication/"):
         return "authentication_retrieve_complete"
+    if request.url.path.startswith("/api/v1/family/"):
+        return "family_analysis_complete"
+    if request.url.path.startswith("/api/v1/preliminary/"):
+        return "preliminary_test_complete"
+    if request.url.path == "/api/v1/sequence/analyze":
+        return "sequence_analysis_complete"
+    if request.url.path.startswith("/api/v1/jwt-oauth/active"):
+        return "jwt_oauth_active_complete"
+    if request.url.path.startswith("/api/v1/jwt-oauth/"):
+        return "jwt_oauth_retrieve_complete"
+    if request.url.path.startswith("/api/v1/context-access/active"):
+        return "context_access_active_complete"
+    if request.url.path.startswith("/api/v1/context-access/"):
+        return "context_access_retrieve_complete"
     return "analysis_complete"
 
 
@@ -119,10 +165,11 @@ def build_analyzer(mode: str | None = None) -> Analyzer:
     if selected_mode == "family":
         # Baseline rules plus the vulnerability-family analyzers;
         # ANALYZER_FAMILIES (comma-separated registry keys) narrows the set and
-        # FAMILY_REVIEW=llm adds the Ollama review step for relevant requests.
+        # FAMILY_REVIEW=llm|rag adds the Ollama review (rag: + knowledge base).
         selected = os.getenv("ANALYZER_FAMILIES", "").strip()
         families = [f.strip() for f in selected.split(",")] if selected else None
-        suite = build_family_suite(families, llm_client=family_review_client())
+        llm_client, retriever = family_review()
+        suite = build_family_suite(families, llm_client, retriever)
         return CompositeAnalyzer([RuleAnalyzer(), suite])
     raise ValueError("ANALYZER_MODE must be rule, mock, llm, llm_context or family")
 
@@ -139,6 +186,12 @@ def create_app(
     authorization_retrieval_service: AuthorizationRetrievalService | None = None,
     authorization_analysis_service: AuthorizationAnalysisService | None = None,
     authorization_active_service: AuthorizationActiveService | None = None,
+    jwt_oauth_retrieval_service: JwtOauthRetrievalService | None = None,
+    jwt_oauth_analysis_service: JwtOauthAnalysisService | None = None,
+    jwt_oauth_active_service: JwtOauthActiveService | None = None,
+    context_access_retrieval_service: ContextAccessRetrievalService | None = None,
+    context_access_analysis_service: ContextAccessAnalysisService | None = None,
+    context_access_active_service: ContextAccessActiveService | None = None,
 ) -> FastAPI:
     """Composition root: swap the analyzer here without changing the router."""
     application = FastAPI(title="Infinite Monkey Backend", version="0.0")
@@ -148,7 +201,20 @@ def create_app(
     else:
         configured_mode = "unknown"
     application.state.analysis_service = AnalysisService(analyzer)
+    family_llm, family_retriever = (
+        family_review() if configured_mode == "family" else (None, None)
+    )
+    application.state.family_analysis_services = {
+        name: AnalysisService(family_analyzer)
+        for name, family_analyzer in build_family_analyzers(
+            llm_client=family_llm,
+            retriever=family_retriever,
+        ).items()
+    }
     application.state.triage_service = BugBoundaryService()
+    application.state.sequence_analysis_service = SequenceAnalysisService()
+    # Rule-only analyzers build the query; the index is loaded on first use.
+    application.state.knowledge_lookup = KnowledgeLookup(build_family_analyzers())
 
     def llm_factory():
         return OllamaClient(OllamaConfig.from_env(), response_schema=None)
@@ -172,6 +238,15 @@ def create_app(
         application.state.xss_bypass_service
     )
     application.state.llm_client_factory = llm_factory
+    command_planner = os.getenv("COMMAND_INJECTION_PLANNER", "qwen").strip().lower()
+    if command_planner not in {"qwen", "rule"}:
+        raise ValueError("COMMAND_INJECTION_PLANNER must be qwen or rule")
+    application.state.command_injection_active_service = CommandInjectionActiveService(
+        llm_client_factory=llm_factory if command_planner == "qwen" else None,
+    )
+    application.state.xxe_active_service = XxeActiveService(
+        llm_client_factory=llm_factory if command_planner == "qwen" else None,
+    )
     application.state.ssti_active_service = ssti_active_service or SstiActiveService(
         llm_client_factory=llm_factory,
     )
@@ -190,10 +265,14 @@ def create_app(
     )
     application.state.analyzer_mode = configured_mode
     application.include_router(router)
+    application.include_router(family_router)
+    application.include_router(sequence_router)
     application.include_router(triage_router)
     application.include_router(xss_active_router)
     application.include_router(xss_bypass_router)
     application.include_router(ssti_active_router)
+    application.include_router(command_injection_active_router)
+    application.include_router(xxe_active_router)
     application.state.authorization_retrieval = (
         authorization_retrieval_service or AuthorizationRetrievalService()
     )
@@ -212,17 +291,62 @@ def create_app(
     application.include_router(authentication_active_router)
     application.include_router(authorization_router)
     application.include_router(authorization_active_router)
+    application.state.jwt_oauth_retrieval = (
+        jwt_oauth_retrieval_service or JwtOauthRetrievalService()
+    )
+    application.state.jwt_oauth_analysis = (
+        jwt_oauth_analysis_service
+        or JwtOauthAnalysisService(application.state.jwt_oauth_retrieval)
+    )
+    application.state.jwt_oauth_active_service = (
+        jwt_oauth_active_service
+        or JwtOauthActiveService(
+            retrieval=application.state.jwt_oauth_retrieval,
+            llm_client_factory=llm_factory,
+        )
+    )
+    application.include_router(jwt_oauth_router)
+    application.state.context_access_retrieval = (
+        context_access_retrieval_service or ContextAccessRetrievalService()
+    )
+    application.state.context_access_analysis = (
+        context_access_analysis_service
+        or ContextAccessAnalysisService(application.state.context_access_retrieval)
+    )
+    application.state.context_access_active_service = (
+        context_access_active_service
+        or ContextAccessActiveService(
+            retrieval=application.state.context_access_retrieval,
+            llm_client_factory=llm_factory,
+        )
+    )
+    application.include_router(context_access_router)
+    # Behaviour-driven workflow: input surface, preliminary test, SQLi/NoSQLi probes.
+    application.state.preliminary_test_service = PreliminaryTestService(
+        application.state.triage_service, configured_mode
+    )
+    application.state.family_probe_service = FamilyProbeService()
+    application.include_router(preliminary_router)
 
     @application.middleware("http")
     async def analysis_trace(request: Request, call_next):
+        if request.url.path.startswith("/api/v1/xxe/active/callback/"):
+            return await call_next(request)
         if (
             request.url.path not in {"/api/v1/analyze", "/api/v1/triage"}
+            and not request.url.path.startswith("/api/v1/family/")
+            and request.url.path != "/api/v1/sequence/analyze"
             and not request.url.path.startswith("/api/v1/xss/active")
             and not request.url.path.startswith("/api/v1/xss/browser-verifications")
             and not request.url.path.startswith("/api/v1/xss/bypass-runs")
             and not request.url.path.startswith("/api/v1/ssti/")
+            and not request.url.path.startswith("/api/v1/command-injection/")
+            and not request.url.path.startswith("/api/v1/xxe/active/")
             and not request.url.path.startswith("/api/v1/authentication/")
             and not request.url.path.startswith("/api/v1/authorization/")
+            and not request.url.path.startswith("/api/v1/jwt-oauth/")
+            and not request.url.path.startswith("/api/v1/context-access/")
+            and not request.url.path.startswith("/api/v1/preliminary/")
         ):
             return await call_next(request)
         candidate = request.headers.get("X-Infinite-Monkey-Job-Id")
@@ -291,6 +415,62 @@ def create_app(
         )
         return JSONResponse(
             status_code=500,
+            content={
+                "status": "error",
+                "error": {"code": exc.code, "message": str(exc)},
+            },
+        )
+
+    @application.exception_handler(CommandInjectionActiveError)
+    async def command_injection_active_failed(
+        request: Request, exc: CommandInjectionActiveError
+    ) -> JSONResponse:
+        logger.error("command_injection_active_failed error_code=%s", exc.code)
+        stage_event(
+            completion_stage(request),
+            "failed",
+            request.state.analysis_started,
+            error_code=exc.code,
+        )
+        return JSONResponse(
+            status_code=422,
+            content={
+                "status": "error",
+                "error": {"code": exc.code, "message": str(exc)},
+            },
+        )
+
+    @application.exception_handler(PreliminaryError)
+    @application.exception_handler(FamilyProbeError)
+    async def behavior_workflow_failed(
+        request: Request, exc: PreliminaryError | FamilyProbeError
+    ) -> JSONResponse:
+        logger.error("behavior_workflow_failed error_code=%s", exc.code)
+        stage_event(
+            completion_stage(request),
+            "failed",
+            request.state.analysis_started,
+            error_code=exc.code,
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={
+                "status": "error",
+                "error": {"code": exc.code, "message": str(exc)},
+            },
+        )
+
+    @application.exception_handler(XxeActiveError)
+    async def xxe_active_failed(request: Request, exc: XxeActiveError) -> JSONResponse:
+        logger.error("xxe_active_failed error_code=%s", exc.code)
+        stage_event(
+            completion_stage(request),
+            "failed",
+            request.state.analysis_started,
+            error_code=exc.code,
+        )
+        return JSONResponse(
+            status_code=422,
             content={
                 "status": "error",
                 "error": {"code": exc.code, "message": str(exc)},

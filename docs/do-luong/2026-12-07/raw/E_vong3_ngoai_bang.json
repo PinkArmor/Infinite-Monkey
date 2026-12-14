@@ -1,0 +1,13 @@
+{
+ "ghi_chu": "hai capture khai thác 2xx nằm ngoài bảng TPR/FPR; X3-SQLI-01 = r3-sqli-vuln-search-comment-out-deleted, X3-SQLI-02 = r3-sqli-vuln-login-union-ephemeral-user",
+ "ket_qua": [
+  {
+   "capture": "X3-SQLI-01",
+   "predicted": []
+  },
+  {
+   "capture": "X3-SQLI-02",
+   "predicted": []
+  }
+ ]
+}

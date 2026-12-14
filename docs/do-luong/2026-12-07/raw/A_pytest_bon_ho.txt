@@ -1,0 +1,8 @@
+2026-12-07T11:06:20+07:00
+c62a4b062ade29f99424a54aa57f375ddeb303e0
+cmd: ../.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_command_injection_active.py tests/test_xxe_active.py tests/test_jwt_oauth_active.py tests/test_jwt_oauth_rag.py tests/test_context_access_active.py tests/test_context_access_rag.py
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+55 passed, 1 warning in 14.00s
+2026-12-07T11:06:38+07:00

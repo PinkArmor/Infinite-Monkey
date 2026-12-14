@@ -1,0 +1,104 @@
+[
+  {
+    "logic_id": "LOGIC-JWT-001",
+    "category": "jwt_alg_none",
+    "source_url": "https://portswigger.net/web-security/jwt#accepting-tokens-with-no-signature",
+    "text": "A JSON Web Token header declares its signing algorithm in the alg field, including the special value none for unsecured tokens. When a server or JWT verification library fails to enforce an explicit algorithm allowlist, an attacker can change the header alg to none, modify payload claims such as sub or role, strip the signature bytes while keeping the trailing dot, and bypass signature verification entirely. The original signed token alone does not prove acceptance of unsigned tokens; active testing must submit an alg=none variant and compare authorization behavior against the baseline."
+  },
+  {
+    "logic_id": "LOGIC-JWT-002",
+    "category": "jwt_alg_none",
+    "source_url": "https://datatracker.ietf.org/doc/html/rfc8725#section-3.1",
+    "text": "Case variations of the none algorithm such as None, NONE, or nOnE can bypass naive string blacklists that only reject exact lowercase none. RFC 8725 recommends restricting verification to explicitly configured algorithms per key rather than trusting the token header's alg value. Seeing an alg header in a captured JWT only indicates JWT usage and is not proof that unsigned tokens are accepted."
+  },
+  {
+    "logic_id": "LOGIC-JWT-003",
+    "category": "jwt_unverified_signature",
+    "source_url": "https://portswigger.net/web-security/jwt#accepting-arbitrary-signatures",
+    "text": "Some applications decode a JWT payload directly from base64url or invoke a library decode helper instead of verifying the cryptographic signature. When signature verification is omitted, tokens with tampered payload claims such as elevated role, is_admin, or another user identifier continue to be accepted even when the signature segment is invalid or unchanged. A single valid request carrying a JWT only shows token presence; verification requires mutating a claim without re-signing and observing whether privileged state is accepted."
+  },
+  {
+    "logic_id": "LOGIC-JWT-004",
+    "category": "jwt_unverified_signature",
+    "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html",
+    "text": "Parsing a JWT without enforcing signature validation allows any client holding a valid token structure to forge claims. Calling decode-only APIs or catching verification exceptions without rejecting the request breaks authentication integrity. Confirming this flaw requires comparing an authorized baseline response against a request carrying modified payload claims and an invalid or stripped signature."
+  },
+  {
+    "logic_id": "LOGIC-JWT-005",
+    "category": "jwt_weak_hmac_or_alg_confusion",
+    "source_url": "https://portswigger.net/web-security/jwt/algorithm-confusion",
+    "text": "Algorithm confusion occurs when a server verifies RS256 tokens using an RSA public key, yet allows the incoming JWT header to switch alg to HS256 and passes the same public key bytes as an HMAC secret. Because the public key may be exposed via JWKS or predictable, an attacker can forge HMAC-signed tokens. Observing an asymmetric JWT header such as RS256 is only a review signal; algorithm confusion requires checking whether HS256 tokens are accepted by the endpoint."
+  },
+  {
+    "logic_id": "LOGIC-JWT-006",
+    "category": "jwt_weak_hmac_or_alg_confusion",
+    "source_url": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_for_Java_Cheat_Sheet.html",
+    "text": "Symmetric HMAC JWT algorithms such as HS256 rely on a high-entropy secret shared by issuer and verifier. Weak, default, or short signing secrets allow offline brute-force recovery and arbitrary token forgery. A captured HS256 token does not prove weak key entropy; verification requires checking secret strength against bounded known test keys or reviewing server key management."
+  },
+  {
+    "logic_id": "LOGIC-JWT-007",
+    "category": "jwt_header_injection",
+    "source_url": "https://portswigger.net/web-security/jwt#jwt-header-parameter-injections",
+    "text": "JWT headers may contain jwk or jku parameters intended to identify the signing key. If a server directly trusts an embedded jwk public key or fetches keys from an unvalidated jku URL inside the untrusted header, an attacker can sign forged tokens with their own private key and match the verification check. Presence of jwk or jku in a header warrants active verification, not an immediate vulnerability claim."
+  },
+  {
+    "logic_id": "LOGIC-JWT-008",
+    "category": "jwt_header_injection",
+    "source_url": "https://portswigger.net/web-security/jwt#injecting-self-signed-jwts-via-the-kid-parameter",
+    "text": "The kid header parameter selects which server-side key verifies a JWT. When kid is concatenated into a file path or database query without validation, values such as directory traversal to an empty or predictable file (for example /dev/null) can force verification against a known empty HMAC secret. Observing a kid header field only signals key-lookup logic and requires testing whether mutated kid values change verification behavior."
+  },
+  {
+    "logic_id": "LOGIC-JWT-009",
+    "category": "jwt_claim_validation",
+    "source_url": "https://datatracker.ietf.org/doc/html/rfc8725#section-3.11",
+    "text": "Even with a valid signature, JWT security depends on validating standard claims including exp (expiration time), iss (issuer), and aud (audience). Omitting exp verification or accepting tokens whose exp claim has been removed or expired permits indefinite session reuse after logout or token expiry. Confirming missing claim validation requires submitting a token with an omitted or past exp claim and observing whether access remains granted."
+  },
+  {
+    "logic_id": "LOGIC-OAUTH-001",
+    "category": "oauth_redirect_uri_bypass",
+    "source_url": "https://portswigger.net/web-security/oauth/grant-types#leaking-authorization-codes-and-access-tokens",
+    "text": "In OAuth 2.0 authorization flows, the authorization server redirects the user agent back to redirect_uri carrying the authorization code or access token. When the server validates redirect_uri using loose prefix, suffix, substring, or regex matching instead of exact pre-registered URI comparison, an attacker can supply a redirect_uri on an attacker-controlled host or subdomain and intercept the credential. Seeing redirect_uri on an authorization request only indicates redirection logic; active testing must check whether an untrusted redirect_uri is reflected in a 3xx Location header."
+  },
+  {
+    "logic_id": "LOGIC-OAUTH-002",
+    "category": "oauth_redirect_uri_bypass",
+    "source_url": "https://datatracker.ietf.org/doc/html/rfc9700#section-4.1",
+    "text": "RFC 9700 requires exact string matching of redirect_uri against pre-registered values for confidential and public OAuth clients. Partial path matching or open redirect vulnerabilities on a whitelisted client origin allow chaining the OAuth callback to leak the authorization code via Referer or query parameters. Observation of redirect_uri parameters requires testing alternative URI variants to confirm whether strict matching is enforced."
+  },
+  {
+    "logic_id": "LOGIC-OAUTH-003",
+    "category": "oauth_missing_state_csrf",
+    "source_url": "https://portswigger.net/web-security/oauth#insufficient-csrf-protection",
+    "text": "The OAuth 2.0 state parameter binds an authorization request to the initiating browser session to prevent cross-site request forgery. If an authorization request omits state or the client callback accepts an authorization code without verifying state against a per-session nonce, an attacker can force a victim to link or log into the attacker's OAuth account. Observing an absent state parameter on /authorize or /callback is a CSRF review indicator that must be confirmed by replaying the callback without a matching state."
+  },
+  {
+    "logic_id": "LOGIC-OAUTH-004",
+    "category": "oauth_missing_state_csrf",
+    "source_url": "https://datatracker.ietf.org/doc/html/rfc6749#section-10.12",
+    "text": "RFC 6749 Section 10.12 requires clients to bind an opaque, unguessable state value to the user agent session and reject callbacks whose state is missing or mismatched. Accepting callbacks with a static, empty, or mismatched state enables login CSRF and social account hijacking. Verification requires sending a callback request with state omitted or altered and observing whether the session is still granted."
+  },
+  {
+    "logic_id": "LOGIC-OAUTH-005",
+    "category": "oauth_code_pkce_replay",
+    "source_url": "https://datatracker.ietf.org/doc/html/rfc9700#section-4.10",
+    "text": "OAuth authorization codes must be single-use, bound to client_id and redirect_uri, and protected with PKCE (code_challenge and code_verifier) for public clients. If the token endpoint accepts a code without validating code_verifier or allows the same authorization code to be exchanged more than once, an intercepted code can be replayed to obtain tokens. Observing a /token or /callback exchange without PKCE parameters warrants active testing of missing code_verifier or code replay."
+  },
+  {
+    "logic_id": "LOGIC-OAUTH-006",
+    "category": "oauth_code_pkce_replay",
+    "source_url": "https://oauth.net/2/pkce/",
+    "text": "Proof Key for Code Exchange (PKCE, RFC 7636) prevents authorization code interception by requiring a cryptographic code_verifier during token redemption that matches the code_challenge sent to /authorize. A server that accepts code_challenge at authorization time yet skips code_verifier checking on /token silently downgrades PKCE protection. Confirming this requires testing /token without code_verifier or with a mismatched verifier."
+  },
+  {
+    "logic_id": "LOGIC-OAUTH-007",
+    "category": "oauth_scope_client_trust",
+    "source_url": "https://portswigger.net/web-security/oauth#flawed-scope-validation",
+    "text": "An OAuth client or resource server can suffer privilege escalation when requested scope values (such as admin or write) are accepted without verifying user consent and client authorization, or when a client trusts an access token without verifying its audience (aud) and client_id. Observing scope or response_type=token parameters only identifies OAuth token flow; confirming scope escalation requires requesting an elevated scope and verifying whether the granted token or response reflects it."
+  },
+  {
+    "logic_id": "LOGIC-OAUTH-008",
+    "category": "oauth_scope_client_trust",
+    "source_url": "https://datatracker.ietf.org/doc/html/rfc9700#section-2.1.2",
+    "text": "RFC 9700 deprecates the OAuth implicit grant (response_type=token) because access tokens returned in URL fragments or trusted directly by the client without server-side code exchange can be replayed across clients (confused deputy) or leaked in browser history and referrers. A single implicit-flow request requires testing whether tokens or elevated scopes are accepted without server-side validation."
+  }
+]

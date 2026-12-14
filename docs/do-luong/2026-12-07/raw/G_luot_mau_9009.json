@@ -1,0 +1,2529 @@
+[
+ {
+  "ma_ca": "/vulnerable/product?productId=1",
+  "started_at": "2026-12-07T01:57:12+07:00",
+  "notes": [],
+  "lab_requests": [
+   {
+    "at": "2026-12-07T01:57:12+07:00",
+    "purpose": "chup_request_binh_thuong",
+    "method": "GET",
+    "url": "http://127.0.0.1:9009/vulnerable/product?productId=1",
+    "headers": {
+     "Accept-Encoding": "identity"
+    },
+    "body": "",
+    "status_code": 200,
+    "response_headers": {
+     "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+     "server": "uvicorn",
+     "content-length": "60",
+     "content-type": "text/html; charset=utf-8"
+    },
+    "response_body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+    "elapsed_ms": 6
+   }
+  ],
+  "backend_calls": [
+   {
+    "at": "2026-12-07T01:57:12+07:00",
+    "method": "POST",
+    "path": "triage",
+    "request": {
+     "request": {
+      "method": "GET",
+      "url": "http://127.0.0.1:9009/vulnerable/product?productId=1",
+      "headers": {
+       "Host": "127.0.0.1:9009"
+      },
+      "header_entries": [
+       {
+        "name": "Host",
+        "value": "127.0.0.1:9009"
+       }
+      ],
+      "body": "",
+      "parameters": {
+       "productId": "1"
+      }
+     },
+     "response": {
+      "status_code": 200,
+      "headers": {
+       "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+       "server": "uvicorn",
+       "content-length": "60",
+       "content-type": "text/html; charset=utf-8"
+      },
+      "header_entries": [
+       {
+        "name": "date",
+        "value": "Sun, 06 Dec 2026 18:57:12 GMT"
+       },
+       {
+        "name": "server",
+        "value": "uvicorn"
+       },
+       {
+        "name": "content-length",
+        "value": "60"
+       },
+       {
+        "name": "content-type",
+        "value": "text/html; charset=utf-8"
+       }
+      ],
+      "body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+      "response_time_ms": 6,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": "2026-12-06T18:57:12.455344Z",
+      "response_time_source": "captured_http_history"
+     }
+    },
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "technologies": [
+      {
+       "technology": "Uvicorn",
+       "category": "APPLICATION_SERVER",
+       "confidence": "HIGH",
+       "version": null,
+       "version_state": "UNKNOWN",
+       "source": "DIRECT",
+       "evidence_rule_ids": [
+        "uvicorn.server"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request method: GET",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.method"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request scheme: http",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.scheme"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request host: 127.0.0.1:9009",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.host"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "HTTP status code: 200",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.status_code"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "User-Agent: not present",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.user_agent"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request Cookie header: not present",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.cookie"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Response Set-Cookie headers: not present",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.set_cookie"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request headers observed: 1",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.headers.count"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Response headers observed: 4",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.headers.count"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Captured response time: 6 ms",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.time.captured"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request sent at: 2026-12-06T18:57:12.455344Z",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.sent_at"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Response Content-Type: text/html; charset=utf-8",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.content_type"
+       ],
+       "version_evidence_rule_ids": []
+      }
+     ],
+     "family_catalog": [
+      {
+       "domain": "injection",
+       "family": "xss",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "sql_injection",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "nosql_injection",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "os_command_injection",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "ssti",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "xxe",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "ssrf",
+       "support_status": "triage_only"
+      },
+      {
+       "domain": "authentication",
+       "family": "authentication_logic",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authentication",
+       "family": "jwt_oauth",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authorization",
+       "family": "authorization_logic",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authorization",
+       "family": "context_access_control",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authorization",
+       "family": "object_access",
+       "support_status": "future"
+      },
+      {
+       "domain": "authentication",
+       "family": "mfa",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authentication",
+       "family": "password_reset",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authorization",
+       "family": "vertical_access_control",
+       "support_status": "supported_now"
+      }
+     ],
+     "bug_boundary": {
+      "review_hints": [
+       {
+        "rule_id": "boundary.sqli.input",
+        "domain": "injection",
+        "family": "sql_injection",
+        "confidence": "low",
+        "support_status": "supported_now",
+        "reason": "An input name or shape may be relevant to database-query review; no SQL injection is confirmed.",
+        "evidence_ids": [
+         "b1"
+        ]
+       },
+       {
+        "rule_id": "boundary.nosqli.input",
+        "domain": "injection",
+        "family": "nosql_injection",
+        "confidence": "low",
+        "support_status": "supported_now",
+        "reason": "An input may reach a document-database query; no NoSQL injection is confirmed.",
+        "evidence_ids": [
+         "b2"
+        ]
+       }
+      ],
+      "evidence": [
+       {
+        "id": "b1",
+        "source": "request.input",
+        "description": "Input query:'productId' occurrence=1 has routing tags IDENTIFIER_LIKE."
+       },
+       {
+        "id": "b2",
+        "source": "request.input",
+        "description": "Input query:'productId' occurrence=1 has routing tags IDENTIFIER_LIKE."
+       }
+      ],
+      "actions": {
+       "run_xss_analysis": {
+        "state": "disabled",
+        "reason_code": "weak_correlation",
+        "reason": "No sufficiently grounded XSS correlation was observed.",
+        "requires_confirmation": false,
+        "evidence_ids": []
+       },
+       "analyze_xss_anyway": {
+        "state": "enabled",
+        "reason_code": "manual_override_available",
+        "reason": "Manual XSS analysis is available for this captured response.",
+        "requires_confirmation": true,
+        "evidence_ids": []
+       }
+      },
+      "suggested_family": null
+     },
+     "backend_capabilities": {
+      "analyzer_mode": "rule",
+      "xss_analysis_supported": true,
+      "authentication_analysis_supported": true,
+      "authorization_analysis_supported": true,
+      "family_analysis_supported": true
+     }
+    },
+    "elapsed_ms": 14
+   },
+   {
+    "at": "2026-12-07T01:57:12+07:00",
+    "method": "POST",
+    "path": "preliminary/inputs",
+    "request": {
+     "transaction": {
+      "request": {
+       "method": "GET",
+       "url": "http://127.0.0.1:9009/vulnerable/product?productId=1",
+       "headers": {
+        "Host": "127.0.0.1:9009"
+       },
+       "header_entries": [
+        {
+         "name": "Host",
+         "value": "127.0.0.1:9009"
+        }
+       ],
+       "body": "",
+       "parameters": {
+        "productId": "1"
+       }
+      },
+      "response": {
+       "status_code": 200,
+       "headers": {
+        "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+        "server": "uvicorn",
+        "content-length": "60",
+        "content-type": "text/html; charset=utf-8"
+       },
+       "header_entries": [
+        {
+         "name": "date",
+         "value": "Sun, 06 Dec 2026 18:57:12 GMT"
+        },
+        {
+         "name": "server",
+         "value": "uvicorn"
+        },
+        {
+         "name": "content-length",
+         "value": "60"
+        },
+        {
+         "name": "content-type",
+         "value": "text/html; charset=utf-8"
+        }
+       ],
+       "body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+       "response_time_ms": 6,
+       "time_to_first_byte_ms": null,
+       "request_sent_at": "2026-12-06T18:57:12.455344Z",
+       "response_time_source": "captured_http_history"
+      }
+     }
+    },
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "inputs": [
+      {
+       "input_id": "query:productId:1",
+       "location": "query",
+       "name": "productId",
+       "value_preview": "1",
+       "data_type": "integer",
+       "occurrence": 1,
+       "testable": true,
+       "suggested": true,
+       "note": null
+      }
+     ],
+     "profiles": [
+      {
+       "profile_id": "reflection",
+       "label": "Unique marker",
+       "purpose": "Checks whether the value comes back in the response.",
+       "max_requests_per_input": 1,
+       "default": true
+      },
+      {
+       "profile_id": "special_characters",
+       "label": "Character handling",
+       "purpose": "Sends one composite string of special characters; when the response reacts, splits it into quote, markup and expression groups.",
+       "max_requests_per_input": 4,
+       "default": true
+      },
+      {
+       "profile_id": "type_validation",
+       "label": "Type validation",
+       "purpose": "Sends a value of the wrong type for the detected data type.",
+       "max_requests_per_input": 2,
+       "default": true
+      },
+      {
+       "profile_id": "encoding",
+       "label": "Encoding handling",
+       "purpose": "Sends a double-URL-encoded marker to see whether it is decoded twice.",
+       "max_requests_per_input": 1,
+       "default": false
+      },
+      {
+       "profile_id": "boundary",
+       "label": "Input boundary",
+       "purpose": "Sends an empty value and a 2,000-character value.",
+       "max_requests_per_input": 2,
+       "default": false
+      }
+     ],
+     "request_budget_default": 12,
+     "request_budget_min": 3,
+     "request_budget_max": 40,
+     "limitations": []
+    },
+    "elapsed_ms": 3
+   },
+   {
+    "at": "2026-12-07T01:57:12+07:00",
+    "method": "POST",
+    "path": "preliminary/runs",
+    "request": {
+     "transaction": {
+      "request": {
+       "method": "GET",
+       "url": "http://127.0.0.1:9009/vulnerable/product?productId=1",
+       "headers": {
+        "Host": "127.0.0.1:9009"
+       },
+       "header_entries": [
+        {
+         "name": "Host",
+         "value": "127.0.0.1:9009"
+        }
+       ],
+       "body": "",
+       "parameters": {
+        "productId": "1"
+       }
+      },
+      "response": {
+       "status_code": 200,
+       "headers": {
+        "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+        "server": "uvicorn",
+        "content-length": "60",
+        "content-type": "text/html; charset=utf-8"
+       },
+       "header_entries": [
+        {
+         "name": "date",
+         "value": "Sun, 06 Dec 2026 18:57:12 GMT"
+        },
+        {
+         "name": "server",
+         "value": "uvicorn"
+        },
+        {
+         "name": "content-length",
+         "value": "60"
+        },
+        {
+         "name": "content-type",
+         "value": "text/html; charset=utf-8"
+        }
+       ],
+       "body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+       "response_time_ms": 6,
+       "time_to_first_byte_ms": null,
+       "request_sent_at": "2026-12-06T18:57:12.455344Z",
+       "response_time_source": "captured_http_history"
+      }
+     },
+     "input_ids": [
+      "query:productId:1"
+     ],
+     "profiles": [
+      "reflection",
+      "special_characters",
+      "type_validation"
+     ],
+     "custom_payloads": [],
+     "custom_mode": "append",
+     "request_budget": 12,
+     "user_confirmed": true
+    },
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "run_id": "33fec4198fb14e9ab697790b1b6cadae",
+     "state": "RUNNING",
+     "request_budget_total": 12,
+     "request_budget_used": 0,
+     "baseline": null,
+     "exchanges": [],
+     "observations": [],
+     "recommendations": [],
+     "limitations": [],
+     "error": null
+    },
+    "elapsed_ms": 9
+   },
+   {
+    "at": "2026-12-07T01:57:12+07:00",
+    "method": "GET",
+    "path": "preliminary/runs/33fec4198fb14e9ab697790b1b6cadae",
+    "request": null,
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "run_id": "33fec4198fb14e9ab697790b1b6cadae",
+     "state": "RUNNING",
+     "request_budget_total": 12,
+     "request_budget_used": 0,
+     "baseline": null,
+     "exchanges": [],
+     "observations": [],
+     "recommendations": [],
+     "limitations": [],
+     "error": null
+    },
+    "elapsed_ms": 2
+   },
+   {
+    "at": "2026-12-07T01:57:12+07:00",
+    "method": "GET",
+    "path": "preliminary/runs/33fec4198fb14e9ab697790b1b6cadae",
+    "request": null,
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "run_id": "33fec4198fb14e9ab697790b1b6cadae",
+     "state": "COMPLETED",
+     "request_budget_total": 12,
+     "request_budget_used": 9,
+     "baseline": {
+      "status_code": 200,
+      "length": 60,
+      "content_type": "text/html",
+      "response_time_ms": 4,
+      "redirect_location": null,
+      "set_cookie_names": [],
+      "stable": true,
+      "note": null
+     },
+     "exchanges": [
+      {
+       "number": 1,
+       "input_id": null,
+       "profile_id": "baseline",
+       "probe_id": "baseline_1",
+       "payload": "",
+       "sent_value": "",
+       "request_line": "GET /vulnerable/product?productId=1",
+       "status_code": 200,
+       "length": 60,
+       "response_time_ms": 4,
+       "observation": "HTTP 200, 60 bytes"
+      },
+      {
+       "number": 2,
+       "input_id": null,
+       "profile_id": "baseline",
+       "probe_id": "baseline_2",
+       "payload": "",
+       "sent_value": "",
+       "request_line": "GET /vulnerable/product?productId=1",
+       "status_code": 200,
+       "length": 60,
+       "response_time_ms": 1,
+       "observation": "HTTP 200, 60 bytes"
+      },
+      {
+       "number": 3,
+       "input_id": "query:productId:1",
+       "profile_id": "reflection",
+       "probe_id": "marker",
+       "payload": "im91726d2a",
+       "sent_value": "1im91726d2a",
+       "request_line": "GET /vulnerable/product?productId=1im91726d2a",
+       "status_code": 500,
+       "length": 59,
+       "response_time_ms": 1,
+       "observation": "HTTP 500 (baseline 200); SQLite database error signature; marker reflected"
+      },
+      {
+       "number": 4,
+       "input_id": "query:productId:1",
+       "profile_id": "special_characters",
+       "probe_id": "composite",
+       "payload": "'\"<im-8fe6e678>{{191*7}}${191*7}%;",
+       "sent_value": "1'\"<im-8fe6e678>{{191*7}}${191*7}%;",
+       "request_line": "GET /vulnerable/product?productId=1%27%22%3Cim-8fe6e678%3E%7B%7B191%2A7%7D%7D%24%7B191%2A7%7D%25%3B",
+       "status_code": 500,
+       "length": 82,
+       "response_time_ms": 2,
+       "observation": "HTTP 500 (baseline 200); SQLite database error signature; marker reflected"
+      },
+      {
+       "number": 5,
+       "input_id": "query:productId:1",
+       "profile_id": "special_characters",
+       "probe_id": "quote",
+       "payload": "'",
+       "sent_value": "1'",
+       "request_line": "GET /vulnerable/product?productId=1%27",
+       "status_code": 500,
+       "length": 49,
+       "response_time_ms": 1,
+       "observation": "HTTP 500 (baseline 200); SQLite database error signature"
+      },
+      {
+       "number": 6,
+       "input_id": "query:productId:1",
+       "profile_id": "special_characters",
+       "probe_id": "markup",
+       "payload": "<im-6161f114 x=\"1\">",
+       "sent_value": "1<im-6161f114 x=\"1\">",
+       "request_line": "GET /vulnerable/product?productId=1%3Cim-6161f114+x%3D%221%22%3E",
+       "status_code": 500,
+       "length": 56,
+       "response_time_ms": 1,
+       "observation": "HTTP 500 (baseline 200); SQLite database error signature"
+      },
+      {
+       "number": 7,
+       "input_id": "query:productId:1",
+       "profile_id": "special_characters",
+       "probe_id": "expression",
+       "payload": "{{191*7}}${191*7}",
+       "sent_value": "1{{191*7}}${191*7}",
+       "request_line": "GET /vulnerable/product?productId=1%7B%7B191%2A7%7D%7D%24%7B191%2A7%7D",
+       "status_code": 500,
+       "length": 49,
+       "response_time_ms": 2,
+       "observation": "HTTP 500 (baseline 200); SQLite database error signature"
+      },
+      {
+       "number": 8,
+       "input_id": "query:productId:1",
+       "profile_id": "type_validation",
+       "probe_id": "wrong_type",
+       "payload": "abc",
+       "sent_value": "abc",
+       "request_line": "GET /vulnerable/product?productId=abc",
+       "status_code": 500,
+       "length": 45,
+       "response_time_ms": 1,
+       "observation": "HTTP 500 (baseline 200); SQLite database error signature"
+      },
+      {
+       "number": 9,
+       "input_id": "query:productId:1",
+       "profile_id": "type_validation",
+       "probe_id": "negative",
+       "payload": "-1",
+       "sent_value": "-1",
+       "request_line": "GET /vulnerable/product?productId=-1",
+       "status_code": 404,
+       "length": 26,
+       "response_time_ms": 1,
+       "observation": "HTTP 404 (baseline 200)"
+      }
+     ],
+     "observations": [
+      {
+       "observation_id": "obs-1",
+       "input_id": "query:productId:1",
+       "kind": "reflection",
+       "summary": "The marker sent in productId (query) is reflected in the response (plain text).",
+       "detail": "Occurrences: 1. First context: plain text.",
+       "exchange_numbers": [
+        3
+       ],
+       "evidence_excerpt": "sqlite3.OperationalError: unrecognized token: \"1im91726d2a\"",
+       "possible_families": [],
+       "strength": "weak",
+       "limitations": [
+        "The reflection context is a lexical guess from the surrounding text, not a parse of the page."
+       ]
+      },
+      {
+       "observation_id": "obs-2",
+       "input_id": "query:productId:1",
+       "kind": "status_differential",
+       "summary": "4 probes on productId (query) (marker, composite, markup, expression) returned HTTP 500; the baseline returned HTTP 200.",
+       "detail": "Some responses also show: SQLite database error text. This probe does not single out one cause, so no test is suggested from it.",
+       "exchange_numbers": [
+        3,
+        4,
+        6,
+        7
+       ],
+       "evidence_excerpt": "",
+       "possible_families": [],
+       "strength": "weak",
+       "limitations": [
+        "A different status can be input validation or routing."
+       ]
+      },
+      {
+       "observation_id": "obs-3",
+       "input_id": "query:productId:1",
+       "kind": "reflection",
+       "summary": "The marker inside the composite string sent in productId (query) is reflected in the response (plain text).",
+       "detail": "Occurrences: 1. First context: plain text.",
+       "exchange_numbers": [
+        4
+       ],
+       "evidence_excerpt": "sqlite3.OperationalError: unrecognized token: \"'\"<im-8fe6e678>{{191*7}}${191*7}%;\"",
+       "possible_families": [],
+       "strength": "weak",
+       "limitations": [
+        "The reflection context is a lexical guess from the surrounding text, not a parse of the page."
+       ]
+      },
+      {
+       "observation_id": "obs-4",
+       "input_id": "query:productId:1",
+       "kind": "error_signature",
+       "summary": "A single quote on productId (query) returned HTTP 500 with a SQLite error; the baseline returned HTTP 200.",
+       "detail": "The error text is not present in the baseline, so it was caused by the quote.",
+       "exchange_numbers": [
+        5
+       ],
+       "evidence_excerpt": "sqlite3.OperationalError: unrecognized token: \"'\"",
+       "possible_families": [
+        "sql_injection"
+       ],
+       "strength": "strong",
+       "limitations": [
+        "An error message alone does not prove injection."
+       ]
+      },
+      {
+       "observation_id": "obs-5",
+       "input_id": "query:productId:1",
+       "kind": "type_validation",
+       "summary": "A value of the wrong type on productId (query) (abc) returned HTTP 500; the baseline returned HTTP 200.",
+       "detail": "The application did not reject the value cleanly.",
+       "exchange_numbers": [
+        8
+       ],
+       "evidence_excerpt": "",
+       "possible_families": [],
+       "strength": "weak",
+       "limitations": [
+        "An unhandled type error is not a vulnerability by itself."
+       ]
+      },
+      {
+       "observation_id": "obs-6",
+       "input_id": "query:productId:1",
+       "kind": "status_differential",
+       "summary": "The negative probe on productId (query) returned HTTP 404; the baseline returned HTTP 200.",
+       "detail": "This probe does not single out one cause, so no test is suggested from it.",
+       "exchange_numbers": [
+        9
+       ],
+       "evidence_excerpt": "",
+       "possible_families": [],
+       "strength": "weak",
+       "limitations": [
+        "A different status can be input validation or routing."
+       ]
+      }
+     ],
+     "recommendations": [
+      {
+       "family": "sql_injection",
+       "domain": "injection",
+       "priority": "recommended",
+       "reason": "A single quote on productId (query) returned HTTP 500 with a SQLite error; the baseline returned HTTP 200.",
+       "supporting_observations": [
+        "obs-4"
+       ],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "The error must follow quote parity, or a TRUE/FALSE condition pair must switch the response."
+      },
+      {
+       "family": "xss",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "1 input was probed with the character-handling profile and showed no sign of XSS.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "A headless browser must record script execution on the attack page and not on the baseline page."
+      },
+      {
+       "family": "nosql_injection",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "1 input was probed with the character-handling profile and showed no sign of NoSQL Injection. Passive triage had noted: An input may reach a document-database query; no NoSQL injection is confirmed.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "A TRUE/FALSE JavaScript condition pair must switch the response."
+      },
+      {
+       "family": "os_command_injection",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "Character fuzzing gives no safe generic signal for command injection; run its own active test when the input may reach a system command.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "A marker command must produce its output, or a timing pair must differ as predicted."
+      },
+      {
+       "family": "ssti",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "1 input was probed with the character-handling profile and showed no sign of SSTI.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "An arithmetic expression must be evaluated on the attack page and not on the baseline page."
+      },
+      {
+       "family": "authentication_logic",
+       "domain": "authentication",
+       "priority": "context_required",
+       "reason": "Authentication Logic depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "A login or session-handling request (credentials or a session cookie).",
+        "The response that shows whether the login succeeded."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "The replayed scenario must reach an authenticated state it should not reach."
+      },
+      {
+       "family": "jwt_oauth",
+       "domain": "authentication",
+       "priority": "context_required",
+       "reason": "JWT & OAuth depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "A request that carries a JWT or OAuth parameters (redirect_uri, state, code)."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "A modified token or OAuth parameter must be accepted by the server."
+      },
+      {
+       "family": "mfa",
+       "domain": "authentication",
+       "priority": "context_required",
+       "reason": "MFA / 2FA depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "The login step and the second-factor step, sent as a sequence."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "The protected step must be reachable without completing the second factor."
+      },
+      {
+       "family": "password_reset",
+       "domain": "authentication",
+       "priority": "context_required",
+       "reason": "Password Reset depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "The reset-request transaction and the reset-confirm transaction."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "The reset must complete for an account without its valid token."
+      },
+      {
+       "family": "authorization_logic",
+       "domain": "authorization",
+       "priority": "context_required",
+       "reason": "Horizontal IDOR depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "A request that names an object (id, order, document).",
+        "A second account that must not be able to read that object."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "Another account's object must be returned to the attacker session."
+      },
+      {
+       "family": "context_access_control",
+       "domain": "authorization",
+       "priority": "context_required",
+       "reason": "Context-Dependent Access Control depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "The workflow steps, or the context headers and flags, that gate the action."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "The gated action must succeed with the context check bypassed."
+      },
+      {
+       "family": "vertical_access_control",
+       "domain": "authorization",
+       "priority": "context_required",
+       "reason": "Vertical Access Control depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "The same request captured with a low-privilege and a high-privilege session."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "A privileged function must respond to a low-privilege session."
+      },
+      {
+       "family": "xxe",
+       "domain": "injection",
+       "priority": "unsupported",
+       "reason": "The request has no XML body to carry an entity.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "An external entity must trigger the expected loopback callback."
+      }
+     ],
+     "limitations": [],
+     "error": null
+    },
+    "elapsed_ms": 8
+   },
+   {
+    "at": "2026-12-07T01:57:13+07:00",
+    "method": "POST",
+    "path": "family/sql_injection/probe",
+    "request": {
+     "transaction": {
+      "request": {
+       "method": "GET",
+       "url": "http://127.0.0.1:9009/vulnerable/product?productId=1",
+       "headers": {
+        "Host": "127.0.0.1:9009"
+       },
+       "header_entries": [
+        {
+         "name": "Host",
+         "value": "127.0.0.1:9009"
+        }
+       ],
+       "body": "",
+       "parameters": {
+        "productId": "1"
+       }
+      },
+      "response": {
+       "status_code": 200,
+       "headers": {
+        "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+        "server": "uvicorn",
+        "content-length": "60",
+        "content-type": "text/html; charset=utf-8"
+       },
+       "header_entries": [
+        {
+         "name": "date",
+         "value": "Sun, 06 Dec 2026 18:57:12 GMT"
+        },
+        {
+         "name": "server",
+         "value": "uvicorn"
+        },
+        {
+         "name": "content-length",
+         "value": "60"
+        },
+        {
+         "name": "content-type",
+         "value": "text/html; charset=utf-8"
+        }
+       ],
+       "body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+       "response_time_ms": 6,
+       "time_to_first_byte_ms": null,
+       "request_sent_at": "2026-12-06T18:57:12.455344Z",
+       "response_time_source": "captured_http_history"
+      }
+     },
+     "input_ids": [
+      "query:productId:1"
+     ],
+     "request_budget": 12,
+     "user_confirmed": true
+    },
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "findings": [
+      {
+       "weakness": "SQL Injection (error-based indicator)",
+       "cwe": "CWE-89",
+       "severity": "high",
+       "confidence": 0.9,
+       "evidence": [
+        {
+         "location": "probe.request",
+         "description": "Probe #2 (single quote) on productId (query): GET /vulnerable/product?productId=1%27 → HTTP 500; baseline HTTP 200."
+        },
+        {
+         "location": "probe.request",
+         "description": "Probe #4 (TRUE condition (numeric)) on productId (query): GET /vulnerable/product?productId=1+AND+1%3D1 → HTTP 200; baseline HTTP 200."
+        },
+        {
+         "location": "probe.request",
+         "description": "Probe #5 (FALSE condition (numeric)) on productId (query): GET /vulnerable/product?productId=1+AND+1%3D2 → HTTP 404; baseline HTTP 200."
+        },
+        {
+         "location": "query.productId",
+         "description": "SQL payload [trailing-quote]: 1'"
+        },
+        {
+         "location": "response.body",
+         "description": "SQLite error [SQLite]: sqlite3.OperationalError: unrecognized token: \"'\""
+        },
+        {
+         "location": "probe.control",
+         "description": "Control #3 (doubled quote '') returned HTTP 500 and the request still fails; quote parity does not confirm injection here."
+        },
+        {
+         "location": "probe.confirmation",
+         "description": "Probe #4 (TRUE condition) returned the baseline page (HTTP 200, similarity 1.00); probe #5 (FALSE condition) returned a different page (HTTP 404, similarity 0.08). The injected condition decides the response."
+        }
+       ],
+       "explanation": "A single quote appended to productId (query) produced a SQLite error that the baseline does not show. Probe #4 (TRUE condition) returned the baseline page (HTTP 200, similarity 1.00); probe #5 (FALSE condition) returned a different page (HTTP 404, similarity 0.08). The injected condition decides the response.",
+       "recommendation": "Use parameterized queries or prepared statements for every value that reaches SQL; never build queries by string concatenation. Apply least-privilege DB accounts and return generic error pages while logging details server-side."
+      }
+     ],
+     "probe": {
+      "family": "sql_injection",
+      "request_budget": 12,
+      "requests_used": 5,
+      "inputs": [
+       {
+        "input_id": "query:productId:1",
+        "tested": true,
+        "reaction": "Confirmed: TRUE/FALSE pair (numeric context)"
+       }
+      ],
+      "exchanges": [
+       {
+        "number": 1,
+        "input_id": null,
+        "profile_id": "sql_injection",
+        "probe_id": "baseline",
+        "payload": "",
+        "sent_value": "",
+        "request_line": "GET /vulnerable/product?productId=1",
+        "status_code": 200,
+        "length": 60,
+        "response_time_ms": 4,
+        "observation": "Baseline"
+       },
+       {
+        "number": 2,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "quote",
+        "payload": "'",
+        "sent_value": "1'",
+        "request_line": "GET /vulnerable/product?productId=1%27",
+        "status_code": 500,
+        "length": 49,
+        "response_time_ms": 2,
+        "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+       },
+       {
+        "number": 3,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "quote_repair",
+        "payload": "''",
+        "sent_value": "1''",
+        "request_line": "GET /vulnerable/product?productId=1%27%27",
+        "status_code": 500,
+        "length": 49,
+        "response_time_ms": 2,
+        "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+       },
+       {
+        "number": 4,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "numeric_true",
+        "payload": " AND 1=1",
+        "sent_value": "1 AND 1=1",
+        "request_line": "GET /vulnerable/product?productId=1+AND+1%3D1",
+        "status_code": 200,
+        "length": 60,
+        "response_time_ms": 1,
+        "observation": "HTTP 200 (baseline 200); content matches baseline"
+       },
+       {
+        "number": 5,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "numeric_false",
+        "payload": " AND 1=2",
+        "sent_value": "1 AND 1=2",
+        "request_line": "GET /vulnerable/product?productId=1+AND+1%3D2",
+        "status_code": 404,
+        "length": 26,
+        "response_time_ms": 1,
+        "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.08)"
+       }
+      ],
+      "limitations": []
+     }
+    },
+    "elapsed_ms": 32
+   }
+  ],
+  "summary": {
+   "tuyen": "/vulnerable/product?productId=1",
+   "inputs_ticked": [
+    "query:productId:1"
+   ],
+   "profiles_ticked": [
+    "reflection",
+    "special_characters",
+    "type_validation"
+   ],
+   "request_budget": 12,
+   "state": "COMPLETED",
+   "requests_sent": 9,
+   "observations": [
+    {
+     "observation_id": "obs-1",
+     "input_id": "query:productId:1",
+     "kind": "reflection",
+     "strength": "weak",
+     "families": null,
+     "summary": "The marker sent in productId (query) is reflected in the response (plain text)."
+    },
+    {
+     "observation_id": "obs-2",
+     "input_id": "query:productId:1",
+     "kind": "status_differential",
+     "strength": "weak",
+     "families": null,
+     "summary": "4 probes on productId (query) (marker, composite, markup, expression) returned HTTP 500; the baseline returned HTTP 200."
+    },
+    {
+     "observation_id": "obs-3",
+     "input_id": "query:productId:1",
+     "kind": "reflection",
+     "strength": "weak",
+     "families": null,
+     "summary": "The marker inside the composite string sent in productId (query) is reflected in the response (plain text)."
+    },
+    {
+     "observation_id": "obs-4",
+     "input_id": "query:productId:1",
+     "kind": "error_signature",
+     "strength": "strong",
+     "families": null,
+     "summary": "A single quote on productId (query) returned HTTP 500 with a SQLite error; the baseline returned HTTP 200."
+    },
+    {
+     "observation_id": "obs-5",
+     "input_id": "query:productId:1",
+     "kind": "type_validation",
+     "strength": "weak",
+     "families": null,
+     "summary": "A value of the wrong type on productId (query) (abc) returned HTTP 500; the baseline returned HTTP 200."
+    },
+    {
+     "observation_id": "obs-6",
+     "input_id": "query:productId:1",
+     "kind": "status_differential",
+     "strength": "weak",
+     "families": null,
+     "summary": "The negative probe on productId (query) returned HTTP 404; the baseline returned HTTP 200."
+    }
+   ],
+   "recommended": [
+    "sql_injection"
+   ],
+   "recommendations": [
+    {
+     "family": "sql_injection",
+     "priority": "recommended",
+     "reason": "A single quote on productId (query) returned HTTP 500 with a SQLite error; the baseline returned HTTP 200."
+    },
+    {
+     "family": "xss",
+     "priority": "insufficient_evidence",
+     "reason": "1 input was probed with the character-handling profile and showed no sign of XSS."
+    },
+    {
+     "family": "nosql_injection",
+     "priority": "insufficient_evidence",
+     "reason": "1 input was probed with the character-handling profile and showed no sign of NoSQL Injection. Passive triage had noted: An input may reach a document-database query; no NoSQL injection is confirmed."
+    },
+    {
+     "family": "os_command_injection",
+     "priority": "insufficient_evidence",
+     "reason": "Character fuzzing gives no safe generic signal for command injection; run its own active test when the input may reach a system command."
+    },
+    {
+     "family": "ssti",
+     "priority": "insufficient_evidence",
+     "reason": "1 input was probed with the character-handling profile and showed no sign of SSTI."
+    },
+    {
+     "family": "authentication_logic",
+     "priority": "context_required",
+     "reason": "Authentication Logic depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "jwt_oauth",
+     "priority": "context_required",
+     "reason": "JWT & OAuth depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "mfa",
+     "priority": "context_required",
+     "reason": "MFA / 2FA depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "password_reset",
+     "priority": "context_required",
+     "reason": "Password Reset depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "authorization_logic",
+     "priority": "context_required",
+     "reason": "Horizontal IDOR depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "context_access_control",
+     "priority": "context_required",
+     "reason": "Context-Dependent Access Control depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "vertical_access_control",
+     "priority": "context_required",
+     "reason": "Vertical Access Control depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "xxe",
+     "priority": "unsupported",
+     "reason": "The request has no XML body to carry an entity."
+    }
+   ],
+   "probe": {
+    "requests_used": 5,
+    "findings": [
+     {
+      "weakness": "SQL Injection (error-based indicator)",
+      "severity": "high",
+      "confidence": 0.9
+     }
+    ],
+    "ui_status": "Confirmed"
+   }
+  }
+ },
+ {
+  "ma_ca": "/patched/product?productId=1",
+  "started_at": "2026-12-07T01:57:13+07:00",
+  "notes": [],
+  "lab_requests": [
+   {
+    "at": "2026-12-07T01:57:13+07:00",
+    "purpose": "chup_request_binh_thuong",
+    "method": "GET",
+    "url": "http://127.0.0.1:9009/patched/product?productId=1",
+    "headers": {
+     "Accept-Encoding": "identity"
+    },
+    "body": "",
+    "status_code": 200,
+    "response_headers": {
+     "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+     "server": "uvicorn",
+     "content-length": "60",
+     "content-type": "text/html; charset=utf-8"
+    },
+    "response_body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+    "elapsed_ms": 2
+   }
+  ],
+  "backend_calls": [
+   {
+    "at": "2026-12-07T01:57:13+07:00",
+    "method": "POST",
+    "path": "triage",
+    "request": {
+     "request": {
+      "method": "GET",
+      "url": "http://127.0.0.1:9009/patched/product?productId=1",
+      "headers": {
+       "Host": "127.0.0.1:9009"
+      },
+      "header_entries": [
+       {
+        "name": "Host",
+        "value": "127.0.0.1:9009"
+       }
+      ],
+      "body": "",
+      "parameters": {
+       "productId": "1"
+      }
+     },
+     "response": {
+      "status_code": 200,
+      "headers": {
+       "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+       "server": "uvicorn",
+       "content-length": "60",
+       "content-type": "text/html; charset=utf-8"
+      },
+      "header_entries": [
+       {
+        "name": "date",
+        "value": "Sun, 06 Dec 2026 18:57:12 GMT"
+       },
+       {
+        "name": "server",
+        "value": "uvicorn"
+       },
+       {
+        "name": "content-length",
+        "value": "60"
+       },
+       {
+        "name": "content-type",
+        "value": "text/html; charset=utf-8"
+       }
+      ],
+      "body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+      "response_time_ms": 2,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": "2026-12-06T18:57:13.140067Z",
+      "response_time_source": "captured_http_history"
+     }
+    },
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "technologies": [
+      {
+       "technology": "Uvicorn",
+       "category": "APPLICATION_SERVER",
+       "confidence": "HIGH",
+       "version": null,
+       "version_state": "UNKNOWN",
+       "source": "DIRECT",
+       "evidence_rule_ids": [
+        "uvicorn.server"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request method: GET",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.method"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request scheme: http",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.scheme"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request host: 127.0.0.1:9009",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.host"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "HTTP status code: 200",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.status_code"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "User-Agent: not present",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.user_agent"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request Cookie header: not present",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.cookie"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Response Set-Cookie headers: not present",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.set_cookie"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request headers observed: 1",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.headers.count"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Response headers observed: 4",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.headers.count"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Captured response time: 2 ms",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.time.captured"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Request sent at: 2026-12-06T18:57:13.140067Z",
+       "category": "HTTP_REQUEST_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.request.sent_at"
+       ],
+       "version_evidence_rule_ids": []
+      },
+      {
+       "technology": "Response Content-Type: text/html; charset=utf-8",
+       "category": "HTTP_RESPONSE_METADATA",
+       "confidence": "INFO",
+       "version": null,
+       "version_state": "NOT_APPLICABLE",
+       "source": "HTTP_METADATA",
+       "evidence_rule_ids": [
+        "http.response.content_type"
+       ],
+       "version_evidence_rule_ids": []
+      }
+     ],
+     "family_catalog": [
+      {
+       "domain": "injection",
+       "family": "xss",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "sql_injection",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "nosql_injection",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "os_command_injection",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "ssti",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "xxe",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "injection",
+       "family": "ssrf",
+       "support_status": "triage_only"
+      },
+      {
+       "domain": "authentication",
+       "family": "authentication_logic",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authentication",
+       "family": "jwt_oauth",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authorization",
+       "family": "authorization_logic",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authorization",
+       "family": "context_access_control",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authorization",
+       "family": "object_access",
+       "support_status": "future"
+      },
+      {
+       "domain": "authentication",
+       "family": "mfa",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authentication",
+       "family": "password_reset",
+       "support_status": "supported_now"
+      },
+      {
+       "domain": "authorization",
+       "family": "vertical_access_control",
+       "support_status": "supported_now"
+      }
+     ],
+     "bug_boundary": {
+      "review_hints": [
+       {
+        "rule_id": "boundary.sqli.input",
+        "domain": "injection",
+        "family": "sql_injection",
+        "confidence": "low",
+        "support_status": "supported_now",
+        "reason": "An input name or shape may be relevant to database-query review; no SQL injection is confirmed.",
+        "evidence_ids": [
+         "b1"
+        ]
+       },
+       {
+        "rule_id": "boundary.nosqli.input",
+        "domain": "injection",
+        "family": "nosql_injection",
+        "confidence": "low",
+        "support_status": "supported_now",
+        "reason": "An input may reach a document-database query; no NoSQL injection is confirmed.",
+        "evidence_ids": [
+         "b2"
+        ]
+       }
+      ],
+      "evidence": [
+       {
+        "id": "b1",
+        "source": "request.input",
+        "description": "Input query:'productId' occurrence=1 has routing tags IDENTIFIER_LIKE."
+       },
+       {
+        "id": "b2",
+        "source": "request.input",
+        "description": "Input query:'productId' occurrence=1 has routing tags IDENTIFIER_LIKE."
+       }
+      ],
+      "actions": {
+       "run_xss_analysis": {
+        "state": "disabled",
+        "reason_code": "weak_correlation",
+        "reason": "No sufficiently grounded XSS correlation was observed.",
+        "requires_confirmation": false,
+        "evidence_ids": []
+       },
+       "analyze_xss_anyway": {
+        "state": "enabled",
+        "reason_code": "manual_override_available",
+        "reason": "Manual XSS analysis is available for this captured response.",
+        "requires_confirmation": true,
+        "evidence_ids": []
+       }
+      },
+      "suggested_family": null
+     },
+     "backend_capabilities": {
+      "analyzer_mode": "rule",
+      "xss_analysis_supported": true,
+      "authentication_analysis_supported": true,
+      "authorization_analysis_supported": true,
+      "family_analysis_supported": true
+     }
+    },
+    "elapsed_ms": 6
+   },
+   {
+    "at": "2026-12-07T01:57:13+07:00",
+    "method": "POST",
+    "path": "preliminary/inputs",
+    "request": {
+     "transaction": {
+      "request": {
+       "method": "GET",
+       "url": "http://127.0.0.1:9009/patched/product?productId=1",
+       "headers": {
+        "Host": "127.0.0.1:9009"
+       },
+       "header_entries": [
+        {
+         "name": "Host",
+         "value": "127.0.0.1:9009"
+        }
+       ],
+       "body": "",
+       "parameters": {
+        "productId": "1"
+       }
+      },
+      "response": {
+       "status_code": 200,
+       "headers": {
+        "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+        "server": "uvicorn",
+        "content-length": "60",
+        "content-type": "text/html; charset=utf-8"
+       },
+       "header_entries": [
+        {
+         "name": "date",
+         "value": "Sun, 06 Dec 2026 18:57:12 GMT"
+        },
+        {
+         "name": "server",
+         "value": "uvicorn"
+        },
+        {
+         "name": "content-length",
+         "value": "60"
+        },
+        {
+         "name": "content-type",
+         "value": "text/html; charset=utf-8"
+        }
+       ],
+       "body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+       "response_time_ms": 2,
+       "time_to_first_byte_ms": null,
+       "request_sent_at": "2026-12-06T18:57:13.140067Z",
+       "response_time_source": "captured_http_history"
+      }
+     }
+    },
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "inputs": [
+      {
+       "input_id": "query:productId:1",
+       "location": "query",
+       "name": "productId",
+       "value_preview": "1",
+       "data_type": "integer",
+       "occurrence": 1,
+       "testable": true,
+       "suggested": true,
+       "note": null
+      }
+     ],
+     "profiles": [
+      {
+       "profile_id": "reflection",
+       "label": "Unique marker",
+       "purpose": "Checks whether the value comes back in the response.",
+       "max_requests_per_input": 1,
+       "default": true
+      },
+      {
+       "profile_id": "special_characters",
+       "label": "Character handling",
+       "purpose": "Sends one composite string of special characters; when the response reacts, splits it into quote, markup and expression groups.",
+       "max_requests_per_input": 4,
+       "default": true
+      },
+      {
+       "profile_id": "type_validation",
+       "label": "Type validation",
+       "purpose": "Sends a value of the wrong type for the detected data type.",
+       "max_requests_per_input": 2,
+       "default": true
+      },
+      {
+       "profile_id": "encoding",
+       "label": "Encoding handling",
+       "purpose": "Sends a double-URL-encoded marker to see whether it is decoded twice.",
+       "max_requests_per_input": 1,
+       "default": false
+      },
+      {
+       "profile_id": "boundary",
+       "label": "Input boundary",
+       "purpose": "Sends an empty value and a 2,000-character value.",
+       "max_requests_per_input": 2,
+       "default": false
+      }
+     ],
+     "request_budget_default": 12,
+     "request_budget_min": 3,
+     "request_budget_max": 40,
+     "limitations": []
+    },
+    "elapsed_ms": 2
+   },
+   {
+    "at": "2026-12-07T01:57:13+07:00",
+    "method": "POST",
+    "path": "preliminary/runs",
+    "request": {
+     "transaction": {
+      "request": {
+       "method": "GET",
+       "url": "http://127.0.0.1:9009/patched/product?productId=1",
+       "headers": {
+        "Host": "127.0.0.1:9009"
+       },
+       "header_entries": [
+        {
+         "name": "Host",
+         "value": "127.0.0.1:9009"
+        }
+       ],
+       "body": "",
+       "parameters": {
+        "productId": "1"
+       }
+      },
+      "response": {
+       "status_code": 200,
+       "headers": {
+        "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+        "server": "uvicorn",
+        "content-length": "60",
+        "content-type": "text/html; charset=utf-8"
+       },
+       "header_entries": [
+        {
+         "name": "date",
+         "value": "Sun, 06 Dec 2026 18:57:12 GMT"
+        },
+        {
+         "name": "server",
+         "value": "uvicorn"
+        },
+        {
+         "name": "content-length",
+         "value": "60"
+        },
+        {
+         "name": "content-type",
+         "value": "text/html; charset=utf-8"
+        }
+       ],
+       "body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+       "response_time_ms": 2,
+       "time_to_first_byte_ms": null,
+       "request_sent_at": "2026-12-06T18:57:13.140067Z",
+       "response_time_source": "captured_http_history"
+      }
+     },
+     "input_ids": [
+      "query:productId:1"
+     ],
+     "profiles": [
+      "reflection",
+      "special_characters",
+      "type_validation"
+     ],
+     "custom_payloads": [],
+     "custom_mode": "append",
+     "request_budget": 12,
+     "user_confirmed": true
+    },
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "run_id": "31637e6120fb4c5b8ede043b74954e3d",
+     "state": "RUNNING",
+     "request_budget_total": 12,
+     "request_budget_used": 0,
+     "baseline": null,
+     "exchanges": [],
+     "observations": [],
+     "recommendations": [],
+     "limitations": [],
+     "error": null
+    },
+    "elapsed_ms": 3
+   },
+   {
+    "at": "2026-12-07T01:57:13+07:00",
+    "method": "GET",
+    "path": "preliminary/runs/31637e6120fb4c5b8ede043b74954e3d",
+    "request": null,
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "run_id": "31637e6120fb4c5b8ede043b74954e3d",
+     "state": "RUNNING",
+     "request_budget_total": 12,
+     "request_budget_used": 0,
+     "baseline": null,
+     "exchanges": [],
+     "observations": [],
+     "recommendations": [],
+     "limitations": [],
+     "error": null
+    },
+    "elapsed_ms": 2
+   },
+   {
+    "at": "2026-12-07T01:57:13+07:00",
+    "method": "GET",
+    "path": "preliminary/runs/31637e6120fb4c5b8ede043b74954e3d",
+    "request": null,
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "run_id": "31637e6120fb4c5b8ede043b74954e3d",
+     "state": "COMPLETED",
+     "request_budget_total": 12,
+     "request_budget_used": 9,
+     "baseline": {
+      "status_code": 200,
+      "length": 60,
+      "content_type": "text/html",
+      "response_time_ms": 1,
+      "redirect_location": null,
+      "set_cookie_names": [],
+      "stable": true,
+      "note": null
+     },
+     "exchanges": [
+      {
+       "number": 1,
+       "input_id": null,
+       "profile_id": "baseline",
+       "probe_id": "baseline_1",
+       "payload": "",
+       "sent_value": "",
+       "request_line": "GET /patched/product?productId=1",
+       "status_code": 200,
+       "length": 60,
+       "response_time_ms": 1,
+       "observation": "HTTP 200, 60 bytes"
+      },
+      {
+       "number": 2,
+       "input_id": null,
+       "profile_id": "baseline",
+       "probe_id": "baseline_2",
+       "payload": "",
+       "sent_value": "",
+       "request_line": "GET /patched/product?productId=1",
+       "status_code": 200,
+       "length": 60,
+       "response_time_ms": 1,
+       "observation": "HTTP 200, 60 bytes"
+      },
+      {
+       "number": 3,
+       "input_id": "query:productId:1",
+       "profile_id": "reflection",
+       "probe_id": "marker",
+       "payload": "im796c7a19",
+       "sent_value": "1im796c7a19",
+       "request_line": "GET /patched/product?productId=1im796c7a19",
+       "status_code": 404,
+       "length": 26,
+       "response_time_ms": 1,
+       "observation": "HTTP 404 (baseline 200)"
+      },
+      {
+       "number": 4,
+       "input_id": "query:productId:1",
+       "profile_id": "special_characters",
+       "probe_id": "composite",
+       "payload": "'\"<im-ed3f3c95>{{191*7}}${191*7}%;",
+       "sent_value": "1'\"<im-ed3f3c95>{{191*7}}${191*7}%;",
+       "request_line": "GET /patched/product?productId=1%27%22%3Cim-ed3f3c95%3E%7B%7B191%2A7%7D%7D%24%7B191%2A7%7D%25%3B",
+       "status_code": 404,
+       "length": 26,
+       "response_time_ms": 1,
+       "observation": "HTTP 404 (baseline 200)"
+      },
+      {
+       "number": 5,
+       "input_id": "query:productId:1",
+       "profile_id": "special_characters",
+       "probe_id": "quote",
+       "payload": "'",
+       "sent_value": "1'",
+       "request_line": "GET /patched/product?productId=1%27",
+       "status_code": 404,
+       "length": 26,
+       "response_time_ms": 1,
+       "observation": "HTTP 404 (baseline 200)"
+      },
+      {
+       "number": 6,
+       "input_id": "query:productId:1",
+       "profile_id": "special_characters",
+       "probe_id": "markup",
+       "payload": "<im-d86ff751 x=\"1\">",
+       "sent_value": "1<im-d86ff751 x=\"1\">",
+       "request_line": "GET /patched/product?productId=1%3Cim-d86ff751+x%3D%221%22%3E",
+       "status_code": 404,
+       "length": 26,
+       "response_time_ms": 4,
+       "observation": "HTTP 404 (baseline 200)"
+      },
+      {
+       "number": 7,
+       "input_id": "query:productId:1",
+       "profile_id": "special_characters",
+       "probe_id": "expression",
+       "payload": "{{191*7}}${191*7}",
+       "sent_value": "1{{191*7}}${191*7}",
+       "request_line": "GET /patched/product?productId=1%7B%7B191%2A7%7D%7D%24%7B191%2A7%7D",
+       "status_code": 404,
+       "length": 26,
+       "response_time_ms": 1,
+       "observation": "HTTP 404 (baseline 200)"
+      },
+      {
+       "number": 8,
+       "input_id": "query:productId:1",
+       "profile_id": "type_validation",
+       "probe_id": "wrong_type",
+       "payload": "abc",
+       "sent_value": "abc",
+       "request_line": "GET /patched/product?productId=abc",
+       "status_code": 404,
+       "length": 26,
+       "response_time_ms": 1,
+       "observation": "HTTP 404 (baseline 200)"
+      },
+      {
+       "number": 9,
+       "input_id": "query:productId:1",
+       "profile_id": "type_validation",
+       "probe_id": "negative",
+       "payload": "-1",
+       "sent_value": "-1",
+       "request_line": "GET /patched/product?productId=-1",
+       "status_code": 404,
+       "length": 26,
+       "response_time_ms": 1,
+       "observation": "HTTP 404 (baseline 200)"
+      }
+     ],
+     "observations": [
+      {
+       "observation_id": "obs-1",
+       "input_id": "query:productId:1",
+       "kind": "status_differential",
+       "summary": "7 probes on productId (query) (marker, composite, quote, markup, expression, wrong_type, negative) returned HTTP 404; the baseline returned HTTP 200.",
+       "detail": "This probe does not single out one cause, so no test is suggested from it.",
+       "exchange_numbers": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+       ],
+       "evidence_excerpt": "",
+       "possible_families": [],
+       "strength": "weak",
+       "limitations": [
+        "A different status can be input validation or routing."
+       ]
+      }
+     ],
+     "recommendations": [
+      {
+       "family": "xss",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "1 input was probed with the character-handling profile and showed no sign of XSS.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "A headless browser must record script execution on the attack page and not on the baseline page."
+      },
+      {
+       "family": "sql_injection",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "1 input was probed with the character-handling profile and showed no sign of SQL Injection. Passive triage had noted: An input name or shape may be relevant to database-query review; no SQL injection is confirmed.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "The error must follow quote parity, or a TRUE/FALSE condition pair must switch the response."
+      },
+      {
+       "family": "nosql_injection",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "1 input was probed with the character-handling profile and showed no sign of NoSQL Injection. Passive triage had noted: An input may reach a document-database query; no NoSQL injection is confirmed.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "A TRUE/FALSE JavaScript condition pair must switch the response."
+      },
+      {
+       "family": "os_command_injection",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "Character fuzzing gives no safe generic signal for command injection; run its own active test when the input may reach a system command.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "A marker command must produce its output, or a timing pair must differ as predicted."
+      },
+      {
+       "family": "ssti",
+       "domain": "injection",
+       "priority": "insufficient_evidence",
+       "reason": "1 input was probed with the character-handling profile and showed no sign of SSTI.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "An arithmetic expression must be evaluated on the attack page and not on the baseline page."
+      },
+      {
+       "family": "authentication_logic",
+       "domain": "authentication",
+       "priority": "context_required",
+       "reason": "Authentication Logic depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "A login or session-handling request (credentials or a session cookie).",
+        "The response that shows whether the login succeeded."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "The replayed scenario must reach an authenticated state it should not reach."
+      },
+      {
+       "family": "jwt_oauth",
+       "domain": "authentication",
+       "priority": "context_required",
+       "reason": "JWT & OAuth depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "A request that carries a JWT or OAuth parameters (redirect_uri, state, code)."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "A modified token or OAuth parameter must be accepted by the server."
+      },
+      {
+       "family": "mfa",
+       "domain": "authentication",
+       "priority": "context_required",
+       "reason": "MFA / 2FA depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "The login step and the second-factor step, sent as a sequence."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "The protected step must be reachable without completing the second factor."
+      },
+      {
+       "family": "password_reset",
+       "domain": "authentication",
+       "priority": "context_required",
+       "reason": "Password Reset depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "The reset-request transaction and the reset-confirm transaction."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "The reset must complete for an account without its valid token."
+      },
+      {
+       "family": "authorization_logic",
+       "domain": "authorization",
+       "priority": "context_required",
+       "reason": "Horizontal IDOR depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "A request that names an object (id, order, document).",
+        "A second account that must not be able to read that object."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "Another account's object must be returned to the attacker session."
+      },
+      {
+       "family": "context_access_control",
+       "domain": "authorization",
+       "priority": "context_required",
+       "reason": "Context-Dependent Access Control depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "The workflow steps, or the context headers and flags, that gate the action."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "The gated action must succeed with the context check bypassed."
+      },
+      {
+       "family": "vertical_access_control",
+       "domain": "authorization",
+       "priority": "context_required",
+       "reason": "Vertical Access Control depends on session, role or workflow context that fuzzing one request cannot show.",
+       "supporting_observations": [],
+       "required_context": [
+        "The same request captured with a low-privilege and a high-privilege session."
+       ],
+       "analyzer_available": true,
+       "verification_requirement": "A privileged function must respond to a low-privilege session."
+      },
+      {
+       "family": "xxe",
+       "domain": "injection",
+       "priority": "unsupported",
+       "reason": "The request has no XML body to carry an entity.",
+       "supporting_observations": [],
+       "required_context": [],
+       "analyzer_available": true,
+       "verification_requirement": "An external entity must trigger the expected loopback callback."
+      }
+     ],
+     "limitations": [],
+     "error": null
+    },
+    "elapsed_ms": 6
+   },
+   {
+    "at": "2026-12-07T01:57:13+07:00",
+    "method": "POST",
+    "path": "family/sql_injection/probe",
+    "request": {
+     "transaction": {
+      "request": {
+       "method": "GET",
+       "url": "http://127.0.0.1:9009/patched/product?productId=1",
+       "headers": {
+        "Host": "127.0.0.1:9009"
+       },
+       "header_entries": [
+        {
+         "name": "Host",
+         "value": "127.0.0.1:9009"
+        }
+       ],
+       "body": "",
+       "parameters": {
+        "productId": "1"
+       }
+      },
+      "response": {
+       "status_code": 200,
+       "headers": {
+        "date": "Sun, 06 Dec 2026 18:57:12 GMT",
+        "server": "uvicorn",
+        "content-length": "60",
+        "content-type": "text/html; charset=utf-8"
+       },
+       "header_entries": [
+        {
+         "name": "date",
+         "value": "Sun, 06 Dec 2026 18:57:12 GMT"
+        },
+        {
+         "name": "server",
+         "value": "uvicorn"
+        },
+        {
+         "name": "content-length",
+         "value": "60"
+        },
+        {
+         "name": "content-type",
+         "value": "text/html; charset=utf-8"
+        }
+       ],
+       "body": "<h1>Gift card</h1>\n<p>Category: Gifts</p>\n<p>Price: 25.0</p>",
+       "response_time_ms": 2,
+       "time_to_first_byte_ms": null,
+       "request_sent_at": "2026-12-06T18:57:13.140067Z",
+       "response_time_source": "captured_http_history"
+      }
+     },
+     "input_ids": [
+      "query:productId:1"
+     ],
+     "request_budget": 12,
+     "user_confirmed": true
+    },
+    "status_code": 200,
+    "response": {
+     "status": "success",
+     "findings": [],
+     "probe": {
+      "family": "sql_injection",
+      "request_budget": 12,
+      "requests_used": 6,
+      "inputs": [
+       {
+        "input_id": "query:productId:1",
+        "tested": true,
+        "reaction": "No reaction to the probes"
+       }
+      ],
+      "exchanges": [
+       {
+        "number": 1,
+        "input_id": null,
+        "profile_id": "sql_injection",
+        "probe_id": "baseline",
+        "payload": "",
+        "sent_value": "",
+        "request_line": "GET /patched/product?productId=1",
+        "status_code": 200,
+        "length": 60,
+        "response_time_ms": 2,
+        "observation": "Baseline"
+       },
+       {
+        "number": 2,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "quote",
+        "payload": "'",
+        "sent_value": "1'",
+        "request_line": "GET /patched/product?productId=1%27",
+        "status_code": 404,
+        "length": 26,
+        "response_time_ms": 1,
+        "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.08)"
+       },
+       {
+        "number": 3,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "boolean_true",
+        "payload": "' AND '1'='1",
+        "sent_value": "1' AND '1'='1",
+        "request_line": "GET /patched/product?productId=1%27+AND+%271%27%3D%271",
+        "status_code": 404,
+        "length": 26,
+        "response_time_ms": 1,
+        "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.08)"
+       },
+       {
+        "number": 4,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "boolean_false",
+        "payload": "' AND '1'='2",
+        "sent_value": "1' AND '1'='2",
+        "request_line": "GET /patched/product?productId=1%27+AND+%271%27%3D%272",
+        "status_code": 404,
+        "length": 26,
+        "response_time_ms": 1,
+        "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.08)"
+       },
+       {
+        "number": 5,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "numeric_true",
+        "payload": " AND 1=1",
+        "sent_value": "1 AND 1=1",
+        "request_line": "GET /patched/product?productId=1+AND+1%3D1",
+        "status_code": 404,
+        "length": 26,
+        "response_time_ms": 1,
+        "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.08)"
+       },
+       {
+        "number": 6,
+        "input_id": "query:productId:1",
+        "profile_id": "sql_injection",
+        "probe_id": "numeric_false",
+        "payload": " AND 1=2",
+        "sent_value": "1 AND 1=2",
+        "request_line": "GET /patched/product?productId=1+AND+1%3D2",
+        "status_code": 404,
+        "length": 26,
+        "response_time_ms": 2,
+        "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.08)"
+       }
+      ],
+      "limitations": []
+     }
+    },
+    "elapsed_ms": 29
+   }
+  ],
+  "summary": {
+   "tuyen": "/patched/product?productId=1",
+   "inputs_ticked": [
+    "query:productId:1"
+   ],
+   "profiles_ticked": [
+    "reflection",
+    "special_characters",
+    "type_validation"
+   ],
+   "request_budget": 12,
+   "state": "COMPLETED",
+   "requests_sent": 9,
+   "observations": [
+    {
+     "observation_id": "obs-1",
+     "input_id": "query:productId:1",
+     "kind": "status_differential",
+     "strength": "weak",
+     "families": null,
+     "summary": "7 probes on productId (query) (marker, composite, quote, markup, expression, wrong_type, negative) returned HTTP 404; the baseline returned HTTP 200."
+    }
+   ],
+   "recommended": [],
+   "recommendations": [
+    {
+     "family": "xss",
+     "priority": "insufficient_evidence",
+     "reason": "1 input was probed with the character-handling profile and showed no sign of XSS."
+    },
+    {
+     "family": "sql_injection",
+     "priority": "insufficient_evidence",
+     "reason": "1 input was probed with the character-handling profile and showed no sign of SQL Injection. Passive triage had noted: An input name or shape may be relevant to database-query review; no SQL injection is confirmed."
+    },
+    {
+     "family": "nosql_injection",
+     "priority": "insufficient_evidence",
+     "reason": "1 input was probed with the character-handling profile and showed no sign of NoSQL Injection. Passive triage had noted: An input may reach a document-database query; no NoSQL injection is confirmed."
+    },
+    {
+     "family": "os_command_injection",
+     "priority": "insufficient_evidence",
+     "reason": "Character fuzzing gives no safe generic signal for command injection; run its own active test when the input may reach a system command."
+    },
+    {
+     "family": "ssti",
+     "priority": "insufficient_evidence",
+     "reason": "1 input was probed with the character-handling profile and showed no sign of SSTI."
+    },
+    {
+     "family": "authentication_logic",
+     "priority": "context_required",
+     "reason": "Authentication Logic depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "jwt_oauth",
+     "priority": "context_required",
+     "reason": "JWT & OAuth depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "mfa",
+     "priority": "context_required",
+     "reason": "MFA / 2FA depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "password_reset",
+     "priority": "context_required",
+     "reason": "Password Reset depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "authorization_logic",
+     "priority": "context_required",
+     "reason": "Horizontal IDOR depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "context_access_control",
+     "priority": "context_required",
+     "reason": "Context-Dependent Access Control depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "vertical_access_control",
+     "priority": "context_required",
+     "reason": "Vertical Access Control depends on session, role or workflow context that fuzzing one request cannot show."
+    },
+    {
+     "family": "xxe",
+     "priority": "unsupported",
+     "reason": "The request has no XML body to carry an entity."
+    }
+   ],
+   "probe": {
+    "requests_used": 6,
+    "findings": [],
+    "ui_status": "0 Finding"
+   }
+  }
+ }
+]

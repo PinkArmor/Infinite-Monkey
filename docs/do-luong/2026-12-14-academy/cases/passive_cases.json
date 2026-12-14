@@ -1,0 +1,64 @@
+{
+ "_ghi_chu": "Một dòng một bài thực hành thuộc ba họ phân tích bằng luật và chuỗi. 'tx' là một giao dịch đi qua /family/<họ>/analyze, 'seq' là một cặp đi qua /sequence/analyze. 'mong_doi' suy từ mô tả công khai của bài và cột Kích hoạt của docs/family_analyzers.md; rỗng nghĩa là ca âm. Cách dựng từng ca: scripts/do_passive.py.",
+ "labs": [
+  {"key": "mfa-simple-bypass", "family": "mfa", "ca": [
+    {"id": "buoc_mat_khau", "loai": "tx", "mong_doi": ["Session issued before second factor (verify enforcement)"]},
+    {"id": "bo_qua_buoc_ma", "loai": "seq", "mong_doi": ["Session issued before second factor (verify enforcement)"]},
+    {"id": "form_dang_nhap", "loai": "tx", "mong_doi": []},
+    {"id": "trang_chu", "loai": "tx", "mong_doi": []}]},
+  {"key": "mfa-broken-logic", "family": "mfa", "ca": [
+    {"id": "mo_trang_ma_cho_tai_khoan_khac", "loai": "tx", "mong_doi": ["MFA step trusts client-supplied account identifier"]},
+    {"id": "gui_ma_cho_tai_khoan_khac", "loai": "tx", "mong_doi": ["MFA step trusts client-supplied account identifier", "Low-entropy MFA code (brute-force risk)"]},
+    {"id": "form_dang_nhap", "loai": "tx", "mong_doi": []},
+    {"id": "trang_chu", "loai": "tx", "mong_doi": []}]},
+  {"key": "mfa-brute-force", "family": "mfa", "ca": [
+    {"id": "gui_ma_sai", "loai": "tx", "mong_doi": ["Low-entropy MFA code (brute-force risk)"]},
+    {"id": "form_dang_nhap", "loai": "tx", "mong_doi": []},
+    {"id": "trang_chu", "loai": "tx", "mong_doi": []}]},
+  {"key": "reset-broken-logic", "family": "password_reset", "ca": [
+    {"id": "dat_lai_token_rong", "loai": "tx", "mong_doi": ["Password reset accepted without a token", "Password reset trusts client-supplied account identifier"]},
+    {"id": "yeu_cau_dat_lai", "loai": "tx", "mong_doi": []},
+    {"id": "mo_form_dat_lai", "loai": "tx", "mong_doi": []}]},
+  {"key": "reset-poisoning-middleware", "family": "password_reset", "ca": [
+    {"id": "yeu_cau_kem_x_forwarded_host", "loai": "tx", "mong_doi": ["Password reset poisoning via host header (unverified)", "Password reset link built from attacker-controlled host"]},
+    {"id": "yeu_cau_dat_lai", "loai": "tx", "mong_doi": []},
+    {"id": "form_quen_mat_khau", "loai": "tx", "mong_doi": []}]},
+  {"key": "reset-brute-change", "family": "password_reset", "ca": [
+    {"id": "doi_mat_khau_username_khac", "loai": "tx", "mong_doi": ["Password reset trusts client-supplied account identifier"]},
+    {"id": "trang_tai_khoan", "loai": "tx", "mong_doi": []},
+    {"id": "form_dang_nhap", "loai": "tx", "mong_doi": []}]},
+  {"key": "vac-unprotected-admin", "family": "vertical_access_control", "ca": [
+    {"id": "robots", "loai": "tx", "mong_doi": ["Administrative interface path disclosed"]},
+    {"id": "trang_quan_tri_khong_cookie", "loai": "tx", "mong_doi": ["Administrative function reachable without admin credentials"]},
+    {"id": "trang_chu", "loai": "tx", "mong_doi": []}]},
+  {"key": "vac-unprotected-admin-unpredictable", "family": "vertical_access_control", "ca": [
+    {"id": "trang_chu_co_script", "loai": "tx", "mong_doi": ["Administrative interface path disclosed"]},
+    {"id": "trang_quan_tri_phien_vo_danh", "loai": "tx", "mong_doi": ["Administrative function reachable without admin credentials"]},
+    {"id": "form_dang_nhap", "loai": "tx", "mong_doi": ["Administrative interface path disclosed"], "ghi_chu": "Nhãn ban đầu là ca âm; sửa trước khi chấm vì trang đăng nhập của bài này cũng nhúng đoạn script mang đường dẫn quản trị (kiểm trên thân response đã chụp)."},
+    {"id": "tep_css", "loai": "tx", "mong_doi": []}]},
+  {"key": "vac-role-in-request-param", "family": "vertical_access_control", "ca": [
+    {"id": "admin_voi_cookie_true", "loai": "tx", "mong_doi": ["Privilege level controlled by client-supplied value"]},
+    {"id": "trang_chu_truoc_dang_nhap", "loai": "tx", "mong_doi": []},
+    {"id": "form_dang_nhap", "loai": "tx", "mong_doi": []}]},
+  {"key": "vac-role-in-profile", "family": "vertical_access_control", "ca": [
+    {"id": "doi_email_kem_roleid", "loai": "tx", "mong_doi": ["Role attribute accepted in account update (mass assignment)"]},
+    {"id": "doi_email_thuong", "loai": "tx", "mong_doi": ["Role attribute returned by account update (mass assignment candidate)"]},
+    {"id": "trang_chu_truoc_dang_nhap", "loai": "tx", "mong_doi": []}]},
+  {"key": "vac-url-based", "family": "vertical_access_control", "ca": [
+    {"id": "x_original_url", "loai": "tx", "mong_doi": ["Access control bypass via URL override header (unverified)"]},
+    {"id": "admin_truc_tiep_bi_chan", "loai": "tx", "mong_doi": []},
+    {"id": "trang_chu", "loai": "tx", "mong_doi": []}]},
+  {"key": "vac-method-based", "family": "vertical_access_control", "ca": [
+    {"id": "post_bi_tu_choi_roi_get_duoc_nhan", "loai": "seq", "mong_doi": ["Access control bypass confirmed by a refused control request"]},
+    {"id": "post_bi_tu_choi", "loai": "tx", "mong_doi": []},
+    {"id": "hai_request_cua_quan_tri_vien", "loai": "seq", "mong_doi": []}]},
+  {"key": "vac-referer-based", "family": "vertical_access_control", "ca": [
+    {"id": "khong_referer_roi_co_referer", "loai": "seq", "mong_doi": ["Access control bypass confirmed by a refused control request"]},
+    {"id": "khong_referer_bi_tu_choi", "loai": "tx", "mong_doi": []},
+    {"id": "hai_request_cua_quan_tri_vien", "loai": "seq", "mong_doi": []}]},
+  {"key": "vac-multi-step", "family": "vertical_access_control", "ca": [
+    {"id": "buoc_mot_bi_tu_choi_roi_buoc_hai_duoc_nhan", "loai": "seq", "mong_doi": ["Access control bypass confirmed by a refused control request"]},
+    {"id": "buoc_mot_bi_tu_choi", "loai": "tx", "mong_doi": []},
+    {"id": "hai_request_cua_quan_tri_vien", "loai": "seq", "mong_doi": []}]}
+ ]
+}

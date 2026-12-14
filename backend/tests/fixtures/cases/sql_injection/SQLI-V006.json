@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V006",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG SQL injection testing",
+  "description": "A quote-comment probe causes an otherwise generic server error.",
+  "transaction": {
+    "request": {"method": "POST", "url": "http://lab.local/search", "headers": {"Host": "lab.local", "Content-Type": "application/x-www-form-urlencoded"}, "body": "name=admin%27--", "parameters": {}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/html"}, "body": "Internal server error"}
+  },
+  "expected": ["Possible SQL Injection (server error after SQL payload)"]
+}

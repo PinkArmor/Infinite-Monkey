@@ -4,6 +4,8 @@ Counting is per weakness name: for each case, expected and predicted weakness
 sets are compared. A benign case with no prediction counts as a true negative.
 """
 
+import math
+import statistics
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -39,7 +41,11 @@ class CaseResult:
 
     @property
     def passed(self) -> bool:
-        return self.error is None and set(self.expected) == set(self.predicted)
+        return (
+            self.error is None
+            and not self.diagnostics
+            and set(self.expected) == set(self.predicted)
+        )
 
 
 @dataclass
@@ -64,7 +70,7 @@ class FamilySummary:
         return sum(
             1
             for r in self.results
-            if not r.expected and not r.predicted and not r.error
+            if not r.expected and not r.predicted and not r.error and not r.diagnostics
         )
 
     @property
@@ -85,8 +91,41 @@ class FamilySummary:
 
     @property
     def f1(self) -> float | None:
-        p, r = self.precision, self.recall
-        return 2 * p * r / (p + r) if p and r else None
+        denominator = 2 * self.tp + self.fp + self.fn
+        return 2 * self.tp / denominator if denominator else None
+
+    @property
+    def median_ms(self) -> float:
+        return (
+            statistics.median(r.duration_ms for r in self.results)
+            if self.results
+            else 0.0
+        )
+
+    @property
+    def p95_ms(self) -> float:
+        times = sorted(r.duration_ms for r in self.results)
+        return times[math.ceil(len(times) * 0.95) - 1] if times else 0.0
+
+    def report(self) -> dict[str, int | float | None]:
+        """Counts are per weakness, except TN/errors and exact-match case counts."""
+        return {
+            "cases": len(self.results),
+            "passed_cases": sum(r.passed for r in self.results),
+            "tp": self.tp,
+            "fp": self.fp,
+            "fn": self.fn,
+            "tn": self.tn,
+            "errors": self.errors,
+            "diagnostics": self.diagnostics,
+            "precision": self.precision,
+            "recall": self.recall,
+            "f1": self.f1,
+            "avg_ms": self.avg_ms,
+            "median_ms": self.median_ms,
+            "p95_ms": self.p95_ms,
+            "max_ms": self.max_ms,
+        }
 
     @property
     def avg_ms(self) -> float:

@@ -1138,37 +1138,43 @@
       "BackendCapabilities": {
         "properties": {
           "analyzer_mode": {
+            "type": "string",
             "enum": [
               "rule",
               "mock",
               "llm",
               "llm_context",
+              "family",
               "unknown"
             ],
-            "title": "Analyzer Mode",
-            "type": "string"
-          },
-          "authentication_analysis_supported": {
-            "default": true,
-            "title": "Authentication Analysis Supported",
-            "type": "boolean"
-          },
-          "authorization_analysis_supported": {
-            "default": true,
-            "title": "Authorization Analysis Supported",
-            "type": "boolean"
+            "title": "Analyzer Mode"
           },
           "xss_analysis_supported": {
-            "default": true,
+            "type": "boolean",
             "title": "Xss Analysis Supported",
-            "type": "boolean"
+            "default": true
+          },
+          "authentication_analysis_supported": {
+            "type": "boolean",
+            "title": "Authentication Analysis Supported",
+            "default": true
+          },
+          "authorization_analysis_supported": {
+            "type": "boolean",
+            "title": "Authorization Analysis Supported",
+            "default": true
+          },
+          "family_analysis_supported": {
+            "type": "boolean",
+            "title": "Family Analysis Supported",
+            "default": true
           }
         },
+        "type": "object",
         "required": [
           "analyzer_mode"
         ],
-        "title": "BackendCapabilities",
-        "type": "object"
+        "title": "BackendCapabilities"
       },
       "BoundaryActions": {
         "properties": {
@@ -1661,8 +1667,12 @@
                 "enum": [
                   "xss",
                   "ssti",
+                  "os_command_injection",
+                  "xxe",
                   "authentication_logic",
-                  "authorization_logic"
+                  "jwt_oauth",
+                  "authorization_logic",
+                  "context_access_control"
                 ],
                 "type": "string"
               },

@@ -6,6 +6,7 @@ from pydantic import BaseModel, model_serializer
 from app.domain.models.analysis_outcome import AnalysisScope
 from app.domain.models.finding import Finding
 from app.domain.models.http_transaction import HttpTransaction
+from app.domain.models.knowledge import KnowledgeNote
 from app.domain.models.technology_hint import TechnologyHint
 from app.services.analysis_service import AnalysisService
 from app.services.analysis_trace import stage_event
@@ -26,6 +27,25 @@ class AnalyzeResponse(BaseModel):
             payload.pop("analysis_scope", None)
         if not self.technologies:
             payload.pop("technologies", None)
+        return payload
+
+
+class FamilyAnalyzeResponse(AnalyzeResponse):
+    """Analyze response of the family and sequence routes.
+
+    ``/api/v1/analyze`` keeps the frozen v0.0 shape; these routes add the knowledge
+    notes retrieved for what was reported.
+    """
+
+    knowledge: list[KnowledgeNote] = []
+    knowledge_retriever: str | None = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        payload = super().serialize(handler)
+        if not self.knowledge:
+            payload.pop("knowledge", None)
+            payload.pop("knowledge_retriever", None)
         return payload
 
 

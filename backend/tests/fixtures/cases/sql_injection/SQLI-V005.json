@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V005",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger SQL injection: time delays",
+  "description": "A time-delay payload is followed by a gateway timeout without a visible DBMS error.",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://lab.local/product", "headers": {"Host": "lab.local"}, "parameters": {"id": "1 AND SLEEP(5)"}},
+    "response": {"status_code": 504, "headers": {"Content-Type": "text/html"}, "body": "Gateway timeout"}
+  },
+  "expected": ["Possible SQL Injection (server error after SQL payload)"]
+}

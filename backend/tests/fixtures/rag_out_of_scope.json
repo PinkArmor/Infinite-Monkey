@@ -1,0 +1,216 @@
+[
+ {
+  "id": "OOS-static-css",
+  "description": "A stylesheet.",
+  "transaction": {
+   "request": {
+    "method": "GET",
+    "url": "https://shop.example/resources/css/site.css",
+    "headers": {
+     "Host": "shop.example"
+    },
+    "body": null
+   },
+   "response": {
+    "status_code": 200,
+    "headers": {
+     "Content-Type": "text/css"
+    },
+    "body": "body{margin:0}.product{float:left}"
+   }
+  }
+ },
+ {
+  "id": "OOS-static-js",
+  "description": "A front-end script with no path literals.",
+  "transaction": {
+   "request": {
+    "method": "GET",
+    "url": "https://shop.example/resources/js/cart.js",
+    "headers": {
+     "Host": "shop.example"
+    },
+    "body": null
+   },
+   "response": {
+    "status_code": 200,
+    "headers": {
+     "Content-Type": "application/javascript"
+    },
+    "body": "function add(i){return fetch(location.href,{method:'POST',body:i})}"
+   }
+  }
+ },
+ {
+  "id": "OOS-image",
+  "description": "A product image.",
+  "transaction": {
+   "request": {
+    "method": "GET",
+    "url": "https://shop.example/image/productcatalog/products/7.jpg",
+    "headers": {
+     "Host": "shop.example"
+    },
+    "body": null
+   },
+   "response": {
+    "status_code": 200,
+    "headers": {
+     "Content-Type": "image/jpeg"
+    },
+    "body": ""
+   }
+  }
+ },
+ {
+  "id": "OOS-health",
+  "description": "A health check endpoint.",
+  "transaction": {
+   "request": {
+    "method": "GET",
+    "url": "https://shop.example/healthz",
+    "headers": {
+     "Host": "shop.example"
+    },
+    "body": null
+   },
+   "response": {
+    "status_code": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"status\":\"ok\",\"uptime\":18234}"
+   }
+  }
+ },
+ {
+  "id": "OOS-home",
+  "description": "The public home page.",
+  "transaction": {
+   "request": {
+    "method": "GET",
+    "url": "https://shop.example/",
+    "headers": {
+     "Host": "shop.example"
+    },
+    "body": null
+   },
+   "response": {
+    "status_code": 200,
+    "headers": {
+     "Content-Type": "text/html"
+    },
+    "body": "<html><body><h1>Shop</h1><a href=\"/product?productId=1\">Lamp</a></body></html>"
+   }
+  }
+ },
+ {
+  "id": "OOS-product",
+  "description": "A product page with a numeric id.",
+  "transaction": {
+   "request": {
+    "method": "GET",
+    "url": "https://shop.example/product?productId=3",
+    "headers": {
+     "Host": "shop.example"
+    },
+    "body": null
+   },
+   "response": {
+    "status_code": 200,
+    "headers": {
+     "Content-Type": "text/html"
+    },
+    "body": "<html><body><h1>Desk lamp</h1><p>$40.00</p></body></html>"
+   }
+  }
+ },
+ {
+  "id": "OOS-search",
+  "description": "A catalogue search for an ordinary word.",
+  "transaction": {
+   "request": {
+    "method": "GET",
+    "url": "https://shop.example/search?q=red+shoes",
+    "headers": {
+     "Host": "shop.example"
+    },
+    "body": null
+   },
+   "response": {
+    "status_code": 200,
+    "headers": {
+     "Content-Type": "text/html"
+    },
+    "body": "<html><body><h1>2 results for red shoes</h1></body></html>"
+   }
+  }
+ },
+ {
+  "id": "OOS-blog-comment",
+  "description": "A blog comment post.",
+  "transaction": {
+   "request": {
+    "method": "POST",
+    "url": "https://shop.example/post/comment",
+    "headers": {
+     "Host": "shop.example",
+     "Content-Type": "application/x-www-form-urlencoded",
+     "Cookie": "session=abc"
+    },
+    "body": "postId=4&comment=Nice+article&name=Sam"
+   },
+   "response": {
+    "status_code": 302,
+    "headers": {
+     "Content-Type": "text/html"
+    },
+    "body": ""
+   }
+  }
+ },
+ {
+  "id": "OOS-cart",
+  "description": "Adding an item to the cart as JSON.",
+  "transaction": {
+   "request": {
+    "method": "POST",
+    "url": "https://shop.example/api/cart",
+    "headers": {
+     "Host": "shop.example",
+     "Content-Type": "application/json",
+     "Cookie": "session=abc"
+    },
+    "body": "{\"productId\":3,\"quantity\":1}"
+   },
+   "response": {
+    "status_code": 200,
+    "headers": {
+     "Content-Type": "application/json"
+    },
+    "body": "{\"items\":1,\"total\":40.0}"
+   }
+  }
+ },
+ {
+  "id": "OOS-not-found",
+  "description": "A missing page.",
+  "transaction": {
+   "request": {
+    "method": "GET",
+    "url": "https://shop.example/does-not-exist",
+    "headers": {
+     "Host": "shop.example"
+    },
+    "body": null
+   },
+   "response": {
+    "status_code": 404,
+    "headers": {
+     "Content-Type": "text/html"
+    },
+    "body": "<h1>Not Found</h1>"
+   }
+  }
+ }
+]

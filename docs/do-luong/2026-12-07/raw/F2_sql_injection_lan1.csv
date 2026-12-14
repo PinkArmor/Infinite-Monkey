@@ -1,0 +1,5 @@
+ma_ca,ho,lab,cong,tuyen,nhan,mau,ket_luan_goc,nhan_ui,duong_chat,duong_long,confidence,so_request,thoi_gian_s,goi_y_triage,loi,log
+F2-SQLI-P-product,sql_injection,labs.sql_injection,9009,/vulnerable/product?productId=1,duong,in-sample,recommended=['sql_injection']; survey_requests=9; probe_requests=5; findings=SQL Injection (error-based indicator),Confirmed,1,1,0.9,14,0.5,,,F2_sql_injection_lan1.jsonl
+F2-SQLI-P-search,sql_injection,labs.sql_injection,9009,/vulnerable/search?category=Gifts,duong,in-sample,recommended=['sql_injection']; survey_requests=7; probe_requests=3; findings=SQL Injection (error-based indicator),Confirmed,1,1,0.9,10,0.5,xss,,F2_sql_injection_lan1.jsonl
+F2-SQLI-N-product,sql_injection,labs.sql_injection,9009,/patched/product?productId=1,am,in-sample,recommended=[]; survey_requests=9; probe_requests=6; findings=,Not confirmed,0,0,,15,0.5,,,F2_sql_injection_lan1.jsonl
+F2-SQLI-N-search,sql_injection,labs.sql_injection,9009,/patched/search?category=Gifts,am,in-sample,recommended=[]; survey_requests=7; probe_requests=4; findings=,Not confirmed,0,0,,11,0.5,xss,,F2_sql_injection_lan1.jsonl

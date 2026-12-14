@@ -9,22 +9,72 @@ Modes, to measure the effect of the LLM and of RAG on the same cases::
     python -m app.evaluation --llm pkg.module:make_client      # rule + LLM
     python -m app.evaluation --llm pkg.module:make_client \\
                              --retriever pkg.module:make_retriever   # + RAG
+    python -m app.evaluation --llm pkg.module:make_client --rag   # + bundled KB
 
-A factory is a zero-argument callable returning an ``LLMClient``/``Retriever``.
+A factory is a zero-argument callable returning an ``LLMClient``, a
+``Retriever`` or a ``family -> Retriever`` callable.
 """
 
 import argparse
+import hashlib
 import importlib
 import json
+import os
+import platform
 import sys
+from collections import Counter
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.domain.interfaces.llm_client import LLMClient
 from app.domain.interfaces.retriever import Retriever
-from app.evaluation.cases import DEFAULT_CASES_DIR, load_cases
+from app.evaluation.cases import DEFAULT_CASES_DIR, TestCase, load_cases
 from app.evaluation.metrics import FamilySummary, evaluate
 from app.infrastructure.analyzers.registry import build_family_analyzers
+from app.rag.bm25 import knowledge_base_retrievers
+from app.rag.scope import RAG_FAMILIES
+
+
+def dataset_metadata(cases: list[TestCase]) -> dict:
+    canonical = json.dumps(
+        [case.model_dump(mode="json") for case in cases],
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return {
+        "sha256": hashlib.sha256(canonical.encode()).hexdigest(),
+        "case_ids": [case.id for case in cases],
+        "sources": dict(Counter(case.dataset for case in cases)),
+        "label_note": "Source metadata is collector-supplied; review independence.",
+    }
+
+
+def result_payload(cases, summaries, analyzers, mode, client=None) -> dict:
+    modes = {
+        name: "rag"
+        if analyzer.reviewer and analyzer.reviewer.retriever
+        else "llm"
+        if analyzer.reviewer
+        else "rule"
+        for name, analyzer in analyzers.items()
+        if name in summaries
+    }
+    return {
+        "mode": mode,
+        "family_modes": modes,
+        "retrieval_backend": os.getenv("RAG_RETRIEVER", "bm25")
+        if "rag" in modes.values()
+        else None,
+        "created_at": datetime.now(UTC).isoformat(),
+        "python_version": platform.python_version(),
+        "dataset": dataset_metadata(cases),
+        "llm_calls": client.calls if client else 0,
+        "summaries": {name: summary.report() for name, summary in summaries.items()},
+        "families": {
+            name: [asdict(r) for r in s.results] for name, s in summaries.items()
+        },
+    }
 
 
 class CountingClient(LLMClient):
@@ -79,42 +129,64 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.evaluation")
     parser.add_argument("--cases-dir", type=Path, default=DEFAULT_CASES_DIR)
     parser.add_argument("--family", action="append", help="limit to a family")
+    parser.add_argument(
+        "--dataset", choices=("regression", "lab_capture", "juice_shop")
+    )
     parser.add_argument("--llm", metavar="MODULE:FACTORY", help="LLMClient factory")
     parser.add_argument(
-        "--retriever", metavar="MODULE:FACTORY", help="Retriever factory (needs --llm)"
+        "--retriever",
+        metavar="MODULE:FACTORY",
+        help="factory returning a Retriever or a family -> Retriever callable",
+    )
+    parser.add_argument(
+        "--rag",
+        action="store_true",
+        help="use the bundled knowledge base as retriever (needs --llm)",
     )
     parser.add_argument("--json", type=Path, help="write per-case results here")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
-    if args.retriever and not args.llm:
-        parser.error("--retriever requires --llm")
+    if (args.retriever or args.rag) and not args.llm:
+        parser.error("--retriever/--rag requires --llm")
+    if args.retriever and args.rag:
+        parser.error("use either --retriever or --rag")
 
-    cases = load_cases(args.cases_dir, args.family)
+    if args.json and args.json.exists():
+        parser.error("Result file already exists; choose a new --json path")
+    cases = load_cases(args.cases_dir, args.family, args.dataset)
     if not cases:
         print(f"No test cases found under {args.cases_dir}")
         return 1
 
     client = CountingClient(load_factory(args.llm)) if args.llm else None  # type: ignore[arg-type]
-    retriever = load_factory(args.retriever) if args.retriever else None
+    retriever = (
+        knowledge_base_retrievers()
+        if args.rag
+        else load_factory(args.retriever)
+        if args.retriever
+        else None
+    )
     if client and not isinstance(client.inner, LLMClient):
         parser.error("--llm factory must return an LLMClient")
-    if retriever is not None and not isinstance(retriever, Retriever):
-        parser.error("--retriever factory must return a Retriever")
+    if retriever is not None and not (
+        isinstance(retriever, Retriever) or callable(retriever)
+    ):
+        parser.error("--retriever factory must return a Retriever or a callable")
     mode = "rag" if retriever else "llm" if client else "rule"
 
     analyzers = build_family_analyzers(args.family, client, retriever)
     summaries = evaluate(cases, analyzers)
     print(f"mode: {mode}" + (f"  llm calls: {client.calls}" if client else ""))
+    print("dataset sources: " + json.dumps(dataset_metadata(cases)["sources"]))
+    if retriever:
+        print("RAG is restricted to: " + ", ".join(sorted(RAG_FAMILIES)))
     print(render(summaries, args.verbose))
     if args.json:
-        payload = {
-            "mode": mode,
-            "llm_calls": client.calls if client else 0,
-            "families": {
-                name: [asdict(r) for r in s.results] for name, s in summaries.items()
-            },
-        }
-        args.json.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        payload = result_payload(cases, summaries, analyzers, mode, client)
+        if args.retriever and "rag" in payload["family_modes"].values():
+            payload["retrieval_backend"] = args.retriever
+        with args.json.open("x", encoding="utf-8") as destination:
+            json.dump(payload, destination, indent=2)
     return 0
 
 

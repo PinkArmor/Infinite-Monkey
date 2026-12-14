@@ -18,7 +18,7 @@ from app.infrastructure.analyzers.injection.nosql_injection import (
     NOSQLI_AUTH_BYPASS,
     NoSqlInjectionAnalyzer,
 )
-from app.infrastructure.llm.family_review import family_review_client
+from app.infrastructure.llm.family_review import family_review
 from app.infrastructure.llm.ollama_client import OllamaClient
 from app.main import build_analyzer
 
@@ -124,9 +124,15 @@ def test_model_cannot_drop_high_confidence_rule_findings():
     assert [f.weakness for f in findings] == ["NoSQL Injection (error-based indicator)"]
 
 
-def test_low_confidence_rule_findings_can_be_dropped_by_the_model():
+def test_rule_findings_survive_an_empty_model_answer():
+    """The review may add or re-word, never silently delete a rule finding.
+
+    Measured on the independent lab set of 2026-11-28: with qwen3.5:2b the review
+    stage deleted true positives (sql_injection F1 0.29 -> 0.00) and removed no
+    false positive, so the old 0.7 deletion threshold cost recall for nothing.
+    """
     findings = NoSqlInjectionAnalyzer(Fake('{"findings": []}')).analyze(LOGIN)
-    assert findings == []
+    assert [f.weakness for f in findings] == [NOSQLI_AUTH_BYPASS]
 
 
 def test_prompt_lists_the_allowed_weakness_names():
@@ -146,12 +152,16 @@ def test_findings_schema_wraps_finding_list():
 
 def test_family_review_env(monkeypatch):
     monkeypatch.delenv("FAMILY_REVIEW", raising=False)
-    assert family_review_client() is None
+    assert family_review() == (None, None)
     monkeypatch.setenv("FAMILY_REVIEW", "llm")
-    assert isinstance(family_review_client(), OllamaClient)
+    client, retrievers = family_review()
+    assert isinstance(client, OllamaClient) and retrievers is None
     monkeypatch.setenv("FAMILY_REVIEW", "rag")
+    client, retrievers = family_review()
+    assert isinstance(client, OllamaClient) and callable(retrievers)
+    monkeypatch.setenv("FAMILY_REVIEW", "embeddings")
     with pytest.raises(ValueError, match="FAMILY_REVIEW"):
-        family_review_client()
+        family_review()
 
 
 def test_family_mode_with_review_builds_without_calling_the_model(monkeypatch):
@@ -173,3 +183,74 @@ def test_inputs_keep_the_location_the_value_travels_in():
         }
     )
     assert [i.location for i in extract_inputs(transaction)] == ["query.otp"]
+
+
+def test_reset_without_any_token_is_reported():
+    """Juice Shop accepts a new password with a security answer and no token."""
+    from app.domain.models.http_transaction import HttpTransaction
+    from app.infrastructure.analyzers.authentication.password_reset import (
+        PasswordResetAnalyzer,
+    )
+
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "POST",
+                "url": "https://shop.test/rest/user/reset-password",
+                "headers": {"Content-Type": "application/json"},
+                "body": '{"email":"jim@shop.test","answer":"Samuel",'
+                '"new":"Password123!","repeat":"Password123!"}',
+            },
+            "response": {
+                "status_code": 200,
+                "headers": {"Content-Type": "application/json"},
+                "body": '{"user":{"id":2,"email":"jim@shop.test"}}',
+            },
+        }
+    )
+    weaknesses = [f.weakness for f in PasswordResetAnalyzer().analyze(transaction)]
+    assert "Password reset accepted without a token" in weaknesses
+    # The account-identifier finding needs a token beside the account, per the
+    # weakness table; firing it here only added noise.
+    assert "Password reset trusts client-supplied account identifier" not in weaknesses
+
+
+def test_account_directory_in_the_response_is_administrative_output():
+    """/api/Users has no admin marker in its path but returns everyone's identity."""
+    from app.domain.models.http_transaction import HttpTransaction
+    from app.infrastructure.analyzers.access_control.vertical import (
+        VerticalAccessControlAnalyzer,
+    )
+
+    directory = {
+        "status": "success",
+        "data": [
+            {"id": 1, "email": "admin@shop.test", "role": "admin"},
+            {"id": 2, "email": "jim@shop.test", "role": "customer"},
+            {"id": 3, "email": "bender@shop.test", "role": "customer"},
+        ],
+    }
+    transaction = HttpTransaction.model_validate(
+        {
+            "request": {
+                "method": "GET",
+                "url": "https://shop.test/api/Users",
+                "headers": {"Authorization": "Bearer customer-token"},
+            },
+            "response": {
+                "status_code": 200,
+                "headers": {"Content-Type": "application/json"},
+                "body": json.dumps(directory),
+            },
+        }
+    )
+    findings = VerticalAccessControlAnalyzer().analyze(transaction)
+    assert [f.weakness for f in findings] == [
+        "Administrative function reachable without admin credentials"
+    ]
+    assert findings[0].confidence == 0.5
+
+    own_record = dict(directory, data=[directory["data"][1]])
+    single = transaction.model_copy(deep=True)
+    single.response.body = json.dumps(own_record)
+    assert VerticalAccessControlAnalyzer().analyze(single) == []

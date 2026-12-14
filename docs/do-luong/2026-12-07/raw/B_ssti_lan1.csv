@@ -1,0 +1,9 @@
+ma_ca,ho,lab,cong,tuyen,nhan,mau,ket_luan_goc,nhan_ui,duong_chat,duong_long,confidence,so_request,thoi_gian_s,goi_y_triage,loi,log
+B-SSTI-P01,ssti,labs/ssti gateway (Jinja2),9002,/ssti/jinja?message=hi,duong,in-sample,run=template_evaluated; confirm=confirmed_ssti,Confirmed,1,1,0.9,5,16.2,ssti,,B_ssti_lan1.jsonl
+B-SSTI-P02,ssti,labs/ssti gateway (ERB),9002,/ssti/erb?preview=hi,duong,in-sample,run=template_evaluated; confirm=confirmed_ssti,Confirmed,1,1,0.9,4,13.2,ssti,,B_ssti_lan1.jsonl
+B-SSTI-N01,ssti,labs.xss.service,9001,/xss/encoded?q=hi,am,in-sample,run=reflected_not_evaluated; bypass=reflected_not_evaluated,Needs verification,0,1,0.55,10,19.2,ssti,,B_ssti_lan1.jsonl
+B-SSTI-N02,ssti,labs.xss.service,9001,/xss/none?q=hi,am,in-sample,run=no_template_signal; bypass=no_template_signal,Needs verification,0,1,0.8,10,20.1,ssti,,B_ssti_lan1.jsonl
+B-SSTI-N03,ssti,labs.xss.service,9001,/xss/html?q=hi,am,in-sample,run=reflected_not_evaluated; bypass=reflected_not_evaluated,Needs verification,0,1,0.55,10,21.3,ssti,,B_ssti_lan1.jsonl
+B-SSTI-N04,ssti,labs.sql_injection,9009,/patched/echo?msg=hi,am,ngoai-mau,run=reflected_not_evaluated; bypass=reflected_not_evaluated,Needs verification,0,1,0.55,10,28.2,ssti,,B_ssti_lan1.jsonl
+B-SSTI-N05,ssti,labs.sql_injection,9009,/vulnerable/echo?msg=hi,am,ngoai-mau,run=reflected_not_evaluated; bypass=reflected_not_evaluated,Needs verification,0,1,0.55,10,26.2,ssti,,B_ssti_lan1.jsonl
+B-SSTI-N06,ssti,labs.sql_injection,9009,/patched/search?category=Gifts,am,ngoai-mau,run=reflected_not_evaluated; bypass=reflected_not_evaluated,Needs verification,0,1,0.55,10,19.2,xss,,B_ssti_lan1.jsonl

@@ -37,6 +37,10 @@ from app.domain.models.xss_active import (
     XssPayloadOption,
     XssProbeStep,
 )
+from app.services.active_http_transport import (
+    active_http_client,
+    copy_request_headers,
+)
 from app.services.http_normalizer import HttpNormalizer, header_entries, media_type
 from app.services.response_form_inputs import (
     ResponseFormProbe,
@@ -67,6 +71,10 @@ class XssActiveError(RuntimeError):
     def __init__(self, code: str, message: str):
         self.code = code
         super().__init__(message)
+
+
+class _XssJsonObjectPairs(list):
+    """Keep duplicate JSON object keys so an active probe changes one occurrence."""
 
 
 @dataclass(frozen=True)
@@ -171,6 +179,7 @@ PAYLOAD_BY_ID = {item.payload_id: item for item in PAYLOADS}
 COPY_HEADERS = {
     "accept",
     "accept-language",
+    "authorization",
     "content-type",
     "cookie",
     "referer",
@@ -180,6 +189,9 @@ MAX_BODY_CHARS = 256 * 1024
 MAX_REDIRECT_HOPS = 5
 _REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 _GET_REDIRECT_STATUSES = frozenset({301, 302, 303})
+# A bypass request rejected for one of these reasons says nothing about the target, so the
+# run continues with the deterministic verification instead of stopping without a next step.
+_VERIFY_AFTER_REJECTION = frozenset({"BYPASS_NOT_GROUNDED", "EVIDENCE_ID_NOT_FOUND"})
 
 
 def stored_render_url(run: XssActiveRunResponse) -> str | None:
@@ -270,27 +282,20 @@ class ActiveHttpSender:
                     "Form active probing is only enabled for POST requests.",
                 )
             body = self._mutate_pairs(body, target, payload)
+        elif target.location == InputLocation.JSON:
+            body = self._mutate_json(body, target, payload)
         else:
             raise XssActiveError(
                 "ACTIVE_INPUT_NOT_MUTABLE",
-                "Only query and form-urlencoded inputs are mutable for active XSS "
+                "Only query, form-urlencoded, and JSON inputs are mutable for active XSS "
                 "testing.",
             )
 
-        headers = {
-            item.name: item.value
-            for item in header_entries(transaction.request)
-            if item.name.lower() in COPY_HEADERS
-        }
+        headers = dict(copy_request_headers(transaction.request, COPY_HEADERS))
         if form is not None and method != "GET":
             headers["Content-Type"] = "application/x-www-form-urlencoded"
         try:
-            with httpx.Client(
-                timeout=self.timeout_seconds,
-                follow_redirects=False,
-                trust_env=False,
-                transport=self.transport,
-            ) as client:
+            with active_http_client(self.timeout_seconds, self.transport) as client:
                 response = client.request(method, url, headers=headers, content=body)
                 response, hops = self._follow_stored_redirects(
                     client, response, url, method, body, headers
@@ -488,6 +493,82 @@ class ActiveHttpSender:
                 )
         return urlencode(updated, doseq=True)
 
+    def _mutate_json(self, raw: str, target: NormalizedInput, payload: str) -> str:
+        try:
+            root = json.loads(raw, object_pairs_hook=_XssJsonObjectPairs)
+        except (ValueError, RecursionError):
+            raise XssActiveError(
+                "ACTIVE_JSON_INVALID", "JSON request body is invalid."
+            ) from None
+        counter: dict[str, int] = {}
+        root, changed = self._replace_json_value(
+            root, target, payload, counter, path="$", name="$", depth=0
+        )
+        if not changed:
+            raise XssActiveError(
+                "ACTIVE_INPUT_NOT_FOUND", "Selected JSON input was not found."
+            )
+        return self._dump_json_value(root)
+
+    def _replace_json_value(
+        self, value, target, payload, counter, *, path: str, name: str, depth: int
+    ):
+        if depth > 64:
+            return value, False
+        if isinstance(value, _XssJsonObjectPairs):
+            for index, (key, child) in enumerate(value):
+                updated, changed = self._replace_json_value(
+                    child,
+                    target,
+                    payload,
+                    counter,
+                    path=f"{path}[{json.dumps(key, ensure_ascii=False)}]",
+                    name=str(key),
+                    depth=depth + 1,
+                )
+                if changed:
+                    value[index] = (key, updated)
+                    return value, True
+        elif isinstance(value, list):
+            for index, child in enumerate(value):
+                updated, changed = self._replace_json_value(
+                    child,
+                    target,
+                    payload,
+                    counter,
+                    path=f"{path}[{index}]",
+                    name=str(index),
+                    depth=depth + 1,
+                )
+                if changed:
+                    value[index] = updated
+                    return value, True
+        else:
+            counter[name] = counter.get(name, 0) + 1
+            if (
+                name == target.name
+                and counter[name] == target.occurrence
+                and path == (target.path or "$")
+            ):
+                return payload, True
+        return value, False
+
+    def _dump_json_value(self, value) -> str:
+        if isinstance(value, _XssJsonObjectPairs):
+            return (
+                "{"
+                + ",".join(
+                    json.dumps(key, ensure_ascii=False)
+                    + ":"
+                    + self._dump_json_value(child)
+                    for key, child in value
+                )
+                + "}"
+            )
+        if isinstance(value, list):
+            return "[" + ",".join(self._dump_json_value(child) for child in value) + "]"
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
 
 class XssActiveService:
     def __init__(
@@ -525,7 +606,8 @@ class XssActiveService:
         request_inputs = [
             item
             for item in normalized.inputs
-            if item.location in {InputLocation.QUERY, InputLocation.FORM}
+            if item.location
+            in {InputLocation.QUERY, InputLocation.FORM, InputLocation.JSON}
         ]
         form_probes: dict[str, ResponseFormProbe] = {}
         probe_inputs: list[NormalizedInput] = []
@@ -886,7 +968,11 @@ class XssActiveService:
                 self._complete_from_evidence(run_id)
                 return
             if decision.action == XssActiveAction.REQUEST_BYPASS:
-                self._finish_bypass_decision(run_id, plan, decision)
+                if self._finish_bypass_decision(
+                    run_id, plan, decision, verify_when_ungrounded=True
+                ):
+                    return
+                self._verify(run_id, plan, target, strongest_payload)
                 return
             if decision.action == XssActiveAction.REQUEST_VERIFICATION:
                 self._verify(run_id, plan, target, strongest_payload)
@@ -903,7 +989,11 @@ class XssActiveService:
                 self._complete_from_evidence(run_id)
                 return
             if decision.action == XssActiveAction.REQUEST_BYPASS:
-                self._finish_bypass_decision(run_id, plan, decision)
+                if self._finish_bypass_decision(
+                    run_id, plan, decision, verify_when_ungrounded=True
+                ):
+                    return
+                self._verify(run_id, plan, target, strongest_payload)
                 return
             if (
                 decision is not None
@@ -1382,8 +1472,20 @@ class XssActiveService:
         return None
 
     def _finish_bypass_decision(
-        self, run_id: str, plan: _PlanRecord, decision: _ModelDecision
-    ) -> None:
+        self,
+        run_id: str,
+        plan: _PlanRecord,
+        decision: _ModelDecision,
+        *,
+        verify_when_ungrounded: bool = False,
+    ) -> bool:
+        """Close the run on a bypass request; False means the caller must verify.
+
+        The model may ask for bypass before any evidence supports it. That request is
+        rejected, but a rejected choice must not end the run with no next step: with
+        ``verify_when_ungrounded`` the caller continues with the deterministic
+        fresh-token verification, the same path REQUEST_VERIFICATION takes.
+        """
         if self._dom_source_excerpt(
             run_id, plan, self.get_run(run_id).selected_candidate.name
         ):
@@ -1399,7 +1501,7 @@ class XssActiveService:
                 "A page script already writes this parameter, so browser confirm stays the next step.",
             )
             self._complete_from_evidence(run_id)
-            return
+            return True
         rejection = self._policy_rejection(run_id, decision)
         if rejection:
             self._trace(
@@ -1413,8 +1515,10 @@ class XssActiveService:
                 rejection,
                 "Rejected bypass because the evidence does not show a characteristic filter.",
             )
+            if verify_when_ungrounded and rejection in _VERIFY_AFTER_REJECTION:
+                return False
             self._complete_from_evidence(run_id)
-            return
+            return True
         self._trace(
             run_id,
             "policy",
@@ -1432,6 +1536,7 @@ class XssActiveService:
         )
         self._llm_bypass_ready.add(run_id)
         self._complete_from_evidence(run_id)
+        return True
 
     def _complete_from_evidence(self, run_id: str) -> None:
         run = self.get_run(run_id)

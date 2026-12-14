@@ -1,0 +1,104 @@
+{
+ "key": "mfa-brute-force",
+ "family": "mfa",
+ "captured_at": "2026-12-14T21:15:24+0700",
+ "ca": [
+  {
+   "id": "gui_ma_sai",
+   "loai": "tx",
+   "mong_doi": [
+    "Low-entropy MFA code (brute-force risk)"
+   ],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "POST",
+      "url": "https://0aa4009603b1c12982b777a2009c0020.web-security-academy.net/login2",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+       "Connection": "keep-alive",
+       "Cookie": "session=[che]",
+       "Content-Length": "51",
+       "Content-Type": "application/x-www-form-urlencoded",
+       "Host": "0aa4009603b1c12982b777a2009c0020.web-security-academy.net"
+      },
+      "body": "csrf=[che]&mfa-code=0000"
+     },
+     "response": {
+      "status_code": 200,
+      "length": 3177,
+      "location": null
+     }
+    }
+   ],
+   "findings": [
+    {
+     "weakness": "Low-entropy MFA code (brute-force risk)",
+     "cwe": "CWE-307",
+     "severity": "low",
+     "confidence": 0.4
+    }
+   ]
+  },
+  {
+   "id": "form_dang_nhap",
+   "loai": "tx",
+   "mong_doi": [],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0aa4009603b1c12982b777a2009c0020.web-security-academy.net/login",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+       "Connection": "keep-alive",
+       "Host": "0aa4009603b1c12982b777a2009c0020.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 3268,
+      "location": null
+     }
+    }
+   ],
+   "findings": []
+  },
+  {
+   "id": "trang_chu",
+   "loai": "tx",
+   "mong_doi": [],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0aa4009603b1c12982b777a2009c0020.web-security-academy.net/",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+       "Connection": "keep-alive",
+       "Cookie": "session=[che]",
+       "Host": "0aa4009603b1c12982b777a2009c0020.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 8551,
+      "location": null
+     }
+    }
+   ],
+   "findings": []
+  }
+ ]
+}

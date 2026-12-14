@@ -1,0 +1,295 @@
+{
+ "tag": "sau_sua",
+ "mode": "rule",
+ "commit": "c62a4b0",
+ "cases": [
+  {
+   "case_id": "R2-MFA-01",
+   "family": "mfa",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.18,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-MFA-02",
+   "family": "mfa",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.11,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-MFA-03",
+   "family": "mfa",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.05,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-MFA-04",
+   "family": "mfa",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.12,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-NOSQLI-01",
+   "family": "nosql_injection",
+   "label": "vulnerable",
+   "expected": [
+    "NoSQL JavaScript injection payload accepted (unverified)"
+   ],
+   "predicted": [
+    "NoSQL JavaScript injection payload accepted (unverified)"
+   ],
+   "dung": true,
+   "ms": 0.13,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-NOSQLI-02",
+   "family": "nosql_injection",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.25,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-NOSQLI-03",
+   "family": "nosql_injection",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 2.02,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-RESET-01",
+   "family": "password_reset",
+   "label": "vulnerable",
+   "expected": [
+    "Password change without current password"
+   ],
+   "predicted": [
+    "Password change without current password"
+   ],
+   "dung": true,
+   "ms": 0.2,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-RESET-02",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.1,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-RESET-03",
+   "family": "password_reset",
+   "label": "vulnerable",
+   "expected": [
+    "Password reset accepted without a token"
+   ],
+   "predicted": [
+    "Password reset accepted without a token"
+   ],
+   "dung": true,
+   "ms": 0.12,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-RESET-04",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.04,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-RESET-05",
+   "family": "password_reset",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.18,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-SQLI-01",
+   "family": "sql_injection",
+   "label": "vulnerable",
+   "expected": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "predicted": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "dung": true,
+   "ms": 0.42,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-SQLI-02",
+   "family": "sql_injection",
+   "label": "vulnerable",
+   "expected": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "predicted": [
+    "SQL Injection (error-based indicator)"
+   ],
+   "dung": true,
+   "ms": 0.23,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-SQLI-03",
+   "family": "sql_injection",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.35,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-SQLI-04",
+   "family": "sql_injection",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.39,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-VAC-01",
+   "family": "vertical_access_control",
+   "label": "vulnerable",
+   "expected": [
+    "Role attribute accepted in account update (mass assignment)"
+   ],
+   "predicted": [
+    "Role attribute accepted in account update (mass assignment)"
+   ],
+   "dung": true,
+   "ms": 0.14,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-VAC-02",
+   "family": "vertical_access_control",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 0.1,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-VAC-03",
+   "family": "vertical_access_control",
+   "label": "vulnerable",
+   "expected": [
+    "Administrative function reachable without admin credentials"
+   ],
+   "predicted": [],
+   "dung": false,
+   "ms": 0.07,
+   "error": null,
+   "diagnostics": []
+  },
+  {
+   "case_id": "R2-VAC-04",
+   "family": "vertical_access_control",
+   "label": "benign",
+   "expected": [],
+   "predicted": [],
+   "dung": true,
+   "ms": 4.59,
+   "error": null,
+   "diagnostics": []
+  }
+ ],
+ "counts": {
+  "mfa": {
+   "tp": 0,
+   "fn": 0,
+   "fp": 0,
+   "tn": 4
+  },
+  "nosql_injection": {
+   "tp": 1,
+   "fn": 0,
+   "fp": 0,
+   "tn": 2
+  },
+  "password_reset": {
+   "tp": 2,
+   "fn": 0,
+   "fp": 0,
+   "tn": 3
+  },
+  "sql_injection": {
+   "tp": 2,
+   "fn": 0,
+   "fp": 0,
+   "tn": 2
+  },
+  "vertical_access_control": {
+   "tp": 1,
+   "fn": 1,
+   "fp": 0,
+   "tn": 2
+  }
+ },
+ "table": [
+  "| Họ | Ca | TP | FN | FP | TN | TPR | FPR | Youden | Mẫu |",
+  "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+  "| SQL Injection | 4 | 2 | 0 | 0 | 2 | 1,000 | 0,000 | 1,000 | in-sample |",
+  "| NoSQL Injection | 3 | 1 | 0 | 0 | 2 | 1,000 | 0,000 | 1,000 | in-sample |",
+  "| MFA/2FA | 4 | 0 | 0 | 0 | 4 | -- | 0,000 | -- | in-sample |",
+  "| Account Recovery/Password Reset | 5 | 2 | 0 | 0 | 3 | 1,000 | 0,000 | 1,000 | in-sample |",
+  "| Vertical Access Control | 4 | 1 | 1 | 0 | 2 | 0,500 | 0,000 | 0,500 | in-sample |",
+  "| Tổng 5 họ có ca | 20 | 6 | 1 | 0 | 13 | 0,857 | 0,000 | 0,857 | in-sample |"
+ ]
+}

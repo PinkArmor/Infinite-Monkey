@@ -51,7 +51,7 @@ from app.services.xss_lab_sheet import (
 )
 from app.services.xss_payload_prompt import (
     build_payload_meta_prompt,
-    fallback_template,
+    fallback_templates,
     materialize_payload,
     payload_matches_catalog,
     prepare_payload_client,
@@ -1087,11 +1087,14 @@ def filter_valid_qwen_candidates(
 def fallback_payload_candidates(
     target_parameter: str, contexts: list[str] | None = None
 ) -> list[BrowserPayloadCandidate]:
-    template = fallback_template(contexts)
     context = (contexts or ["UNKNOWN"])[0]
     return [
         BrowserPayloadCandidate(
-            payload_id="fallback_catalog_family",
+            payload_id=(
+                "fallback_catalog_family"
+                if index == 0
+                else f"fallback_catalog_family_{index + 1}"
+            ),
             target_parameter=target_parameter,
             payload_template=template,
             context_assumption=context[:80],
@@ -1099,6 +1102,9 @@ def fallback_payload_candidates(
             expected_signal=BrowserSignalType.DIALOG_MARKER,
             rationale="Catalog family chosen from the correlator hint.",
             payload_source="fallback",
+        )
+        for index, template in enumerate(
+            fallback_templates(contexts, MAX_FALLBACK_PAYLOADS)
         )
     ]
 

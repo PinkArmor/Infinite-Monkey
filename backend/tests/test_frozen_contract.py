@@ -2,10 +2,12 @@ import json
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from pydantic import TypeAdapter
 
 from app.domain.interfaces.analyzer import Analyzer
 from app.domain.models.finding import Finding
 from app.domain.models.http_transaction import HttpTransaction
+from app.domain.models.technology_hint import TechnologyHint
 from app.infrastructure.analyzers.mock_analyzer import MockAnalyzer
 from app.infrastructure.analyzers.rule_analyzer import RuleAnalyzer
 from app.main import create_app
@@ -14,6 +16,7 @@ CONTRACT = (
     Path(__file__).resolve().parents[2] / "docs/contracts/analyze-v0.0.openapi.json"
 )
 FIXTURE = Path(__file__).parent / "fixtures/transaction.json"
+TECHNOLOGY_HINT = TypeAdapter(TechnologyHint)
 
 
 def test_openapi_matches_frozen_v00_contract():
@@ -39,6 +42,8 @@ def test_all_enabled_analyzers_obey_the_same_wire_contract():
         for finding in data["findings"]:
             assert set(finding) == set(Finding.model_fields)
             Finding.model_validate(finding)
+        for technology in data["technologies"]:
+            TECHNOLOGY_HINT.validate_python(technology)
 
 
 def test_analyzer_extension_boundary():

@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V002",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "PortSwigger SQL injection: UNION attacks",
+  "description": "A UNION SELECT probe produces a PostgreSQL parser error.",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://lab.local/filter", "headers": {"Host": "lab.local"}, "parameters": {"category": "Gifts' UNION SELECT NULL--"}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/plain"}, "body": "ERROR: syntax error at or near UNION"}
+  },
+  "expected": ["SQL Injection (error-based indicator)"]
+}

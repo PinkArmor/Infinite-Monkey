@@ -1,0 +1,11 @@
+ma_ca,ho,lab,cong,tuyen,nhan,mau,ket_luan_goc,nhan_ui,duong_chat,duong_long,confidence,so_request,thoi_gian_s,goi_y_triage,loi,log
+B-XXE-P-x1,xxe,labs.xxe,9006,/vulnerable/xml,duong,in-sample,XXE — confirmed external entity resolution,Confirmed,1,1,0.95,4,10.4,xxe,,B_xxe_sau1.jsonl
+B-XXE-P-x2,xxe,labs.xxe,9006,/vulnerable/xml,duong,in-sample,XXE — confirmed external entity resolution,Confirmed,1,1,0.95,4,11.3,xxe,,B_xxe_sau1.jsonl
+B-XXE-P-x3,xxe,labs.xxe,9006,/vulnerable/xml,duong,in-sample,XXE — confirmed external entity resolution,Confirmed,1,1,0.95,4,9.9,xxe,,B_xxe_sau1.jsonl
+B-XXE-P-x4,xxe,labs.xxe,9006,/vulnerable/xml,duong,in-sample,XXE — confirmed external entity resolution,Confirmed,1,1,0.95,4,7.1,xxe,,B_xxe_sau1.jsonl
+B-XXE-P-x5,xxe,labs.xxe,9006,/vulnerable/xml,duong,in-sample,XXE — confirmed external entity resolution,Confirmed,1,1,0.95,4,5.2,xxe,,B_xxe_sau1.jsonl
+B-XXE-N-x1,xxe,labs.xxe,9006,/patched/xml,am,in-sample,XXE not confirmed — no callback observed,Not confirmed,0,0,0.35,4,9.5,xxe,,B_xxe_sau1.jsonl
+B-XXE-N-x2,xxe,labs.xxe,9006,/patched/xml,am,in-sample,XXE not confirmed — no callback observed,Not confirmed,0,0,0.35,4,8.5,xxe,,B_xxe_sau1.jsonl
+B-XXE-N-x3,xxe,labs.xxe,9006,/patched/xml,am,in-sample,XXE not confirmed — no callback observed,Not confirmed,0,0,0.35,4,9.2,xxe,,B_xxe_sau1.jsonl
+B-XXE-N-x4,xxe,labs.xxe,9006,/patched/xml,am,in-sample,XXE not confirmed — no callback observed,Not confirmed,0,0,0.35,4,9.4,xxe,,B_xxe_sau1.jsonl
+B-XXE-N-x5,xxe,labs.xxe,9006,/patched/xml,am,in-sample,XXE not confirmed — no callback observed,Not confirmed,0,0,0.35,4,6.6,xxe,,B_xxe_sau1.jsonl

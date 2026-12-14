@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-B004",
+  "family": "sql_injection",
+  "label": "benign",
+  "reference": "Regression: unrelated server failure",
+  "description": "A normal sort value receives a server error with no SQL indicator.",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://lab.local/products", "headers": {"Host": "lab.local"}, "parameters": {"sort": "price desc"}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/plain"}, "body": "Upstream inventory service unavailable"}
+  },
+  "expected": []
+}

@@ -1,9 +1,25 @@
 # Infinite Monkey v0.0 — Team handoff
 
-## Current implementation addendum (2026-11-18)
+## Current implementation addendum (2026-11-30)
 
-Burp now exposes four supported test families: XSS, SSTI, Authentication Logic
-and Horizontal IDOR. Authentication and Authorization have separate FAISS
+Burp now exposes six supported test families: XSS, Command Injection, XXE, SSTI,
+Authentication Logic and Horizontal IDOR. Command Injection checks query,
+form and JSON inputs with a fresh baseline and two independent benign output
+probes. If output is not confirmed, three interleaved one-second timing/control
+pairs are available under a nine-request maximum per input. Qwen selects output
+probes and whether to continue with the bounded timing step; a deterministic
+fallback handles planner failure. Backend-owned payloads remain fixed to the
+catalog. One HTTP client is reused throughout a run for persistent connections
+and its cookie jar. POSIX and Windows `cmd.exe` output/blind labs cover query,
+form and JSON positions. XXE checks XML requests with one baseline, one internal
+entity control and two independent loopback callbacks; they never read local
+files or run commands and currently require a loopback target. XXE first creates
+a plan that lists XML text/tail and attribute locations; the user selects one
+text location before confirming a run. Qwen recommends a location from the
+backend candidate set, with deterministic fallback. The **Cancel
+Active** action reaches the backend and stops before the next exchange; an
+in-flight target request remains bounded by its five-second timeout.
+Authentication and Authorization have separate FAISS
 corpora under `backend/data/knowledge`, bounded active plans/runs, explicit
 confirmation replay, and Markdown/PDF report export. `POST /api/v1/analyze`
 remains the injection/passive route with optional `analysis_scope` and
@@ -31,8 +47,8 @@ Luồng chạy:
 HTTP History → Send to Infinite Monkey → AnalysisSubmissionService
 → job Queued/Triage Running → extractor → AiHttpClient → /api/v1/triage
 → Technology + Bug Boundary review hints/actions → Waiting Confirmation
-→ user bấm Run Security Test... và chọn XSS, SSTI, Authentication Logic hoặc Horizontal IDOR
-→ injection analyzer hoặc RAG/active route → evidence/plan/run/confirm → UI detail/report
+→ user bấm Run Security Test... và chọn XSS, Command Injection, XXE, SSTI, Authentication Logic hoặc Horizontal IDOR
+→ injection analyzer, command/XXE active route hoặc RAG/active route → evidence/plan/run/confirm → UI detail/report
 ```
 
 ## Chia trách nhiệm
@@ -46,9 +62,9 @@ Cách làm đi theo họ lỗ hổng. Thời gian trong `Kế hoạch thực hi�
 
 Nguyễn Hồng Giáp không nhận JWT, MFA hay OAuth. Đặng Đức Tài và Nguyễn Thanh Sơn không nhận XSS, SSTI, password-based, session, horizontal hay IDOR.
 
-UI job dùng chung một process backend. `POST /api/v1/analyze` giữ vai trò injection/passive và schema Finding vẫn ổn định; Authentication, Authorization và SSTI dùng router riêng. `RAGAnalyzer` vẫn không bật trên `/api/v1/analyze`. Quyết định: [ADR 002](adr/002-rag-scope-and-next-injection-family.md).
+UI job dùng chung một process backend. `POST /api/v1/analyze` giữ vai trò injection/passive và schema Finding vẫn ổn định; Command Injection và XXE active, SSTI, Authentication và Authorization dùng router riêng. `RAGAnalyzer` vẫn không bật trên `/api/v1/analyze`. Quyết định: [ADR 002](adr/002-rag-scope-and-next-injection-family.md).
 
-`main` đã publish (`9726057`) có `ANALYZER_MODE=family` với năm họ passive của Đặng Đức Tài. `FAMILY_REVIEW=llm` thêm một lần gọi Ollama. SQL và NoSQL giữ retriever trống; MFA, password reset và vertical là chỗ gắn RAG. Dialog Burp hiện chọn trực tiếp XSS, SSTI, Authentication Logic và Horizontal IDOR. Đề xuất `?family=` và endpoint nhiều request vẫn chưa được làm.
+`main` đã publish (`9726057`) có `ANALYZER_MODE=family` với năm họ passive của Đặng Đức Tài. `FAMILY_REVIEW=llm` thêm một lần gọi Ollama. SQL và NoSQL giữ retriever trống; MFA, password reset và vertical là chỗ gắn RAG. Nhánh feature hiện chọn được XSS, Command Injection, XXE, SSTI, Authentication Logic và Horizontal IDOR. Đề xuất `?family=` và endpoint nhiều request vẫn chưa được làm.
 
 Authentication và Authorization có corpus, index và route riêng: `backend/app/rag/`, `backend/app/api/authentication*.py`, `backend/app/api/authorization*.py`. Mỗi note là một passage; FAISS dùng `IndexFlatIP` với `BAAI/bge-small-en-v1.5`. Raw/extracted/source metadata, audit, index và evaluation thuộc `backend/data/`.
 
@@ -118,7 +134,7 @@ Mock mode thêm `-Dbackend.mode=mock`. Unit tests không cần model/API key/vec
 
 - [ ] Unload JAR cũ; load `target/infinite-monkey-0.0.jar` vừa build.
 - [ ] Tên Infinite Monkey v0.0; bảng Method/URL/Status/Findings.
-- [ ] Duyệt web không tự tạo job; right-click Send trong Proxy HTTP History hoặc Request/Response viewer mới tạo một row với nguyên cặp request/response.
+- [ ] Duyệt web không tự tạo job; right-click Send trong Proxy HTTP History hoặc Proxy/Repeater Request/Response editor mới tạo một row với nguyên cặp request/response.
 - [ ] Multi-select không hiện action và không gửi hàng loạt.
 - [ ] Clear hoặc right-click → Delete selected xóa job đang chọn khỏi bảng và hủy task Java tương ứng; các job khác vẫn tiếp tục.
 - [ ] Clear History → Cancel giữ nguyên; Delete xóa mọi row và reset viewers.

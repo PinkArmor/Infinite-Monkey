@@ -1,0 +1,115 @@
+{
+  "id": "R3-RESET-18",
+  "family": "password_reset",
+  "label": "benign",
+  "reference": "https://github.com/juice-shop/juice-shop/blob/master/data/static/challenges.yml",
+  "description": "Đối chứng cho geoStalkingVisualChallenge: tra câu hỏi bảo mật của một email tồn tại, 200.",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/rest/user/security-question?email=emma%40juice-sh.op",
+      "headers": {
+        "Host": "127.0.0.1:3000",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64)",
+        "Accept-Encoding": "identity",
+        "Accept": "application/json",
+        "Connection": "keep-alive"
+      },
+      "header_entries": [
+        {
+          "name": "Host",
+          "value": "127.0.0.1:3000"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Mozilla/5.0 (X11; Linux x86_64)"
+        },
+        {
+          "name": "Accept-Encoding",
+          "value": "identity"
+        },
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        }
+      ],
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Access-Control-Allow-Origin": "*",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Feature-Policy": "payment 'self'",
+        "X-Recruiting": "/#/jobs",
+        "Content-Type": "application/json; charset=utf-8",
+        "ETag": "W/\"99-9BgpsQ2c9Yz06IsGcc0I21VQXOA\"",
+        "Vary": "Accept-Encoding",
+        "Date": "Mon, 07 Dec 2026 03:12:21 GMT",
+        "Connection": "keep-alive",
+        "Keep-Alive": "timeout=5"
+      },
+      "header_entries": [
+        {
+          "name": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "name": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "name": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "name": "Feature-Policy",
+          "value": "payment 'self'"
+        },
+        {
+          "name": "X-Recruiting",
+          "value": "/#/jobs"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "name": "ETag",
+          "value": "W/\"99-9BgpsQ2c9Yz06IsGcc0I21VQXOA\""
+        },
+        {
+          "name": "Vary",
+          "value": "Accept-Encoding"
+        },
+        {
+          "name": "Date",
+          "value": "Mon, 07 Dec 2026 03:12:21 GMT"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Keep-Alive",
+          "value": "timeout=5"
+        }
+      ],
+      "body": "{\"question\":{\"id\":10,\"question\":\"Company you first work for as an adult?\",\"createdAt\":\"2026-12-07T03:12:11.781Z\",\"updatedAt\":\"2026-12-07T03:12:11.781Z\"}}",
+      "response_time_ms": null,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": null,
+      "response_time_source": null
+    }
+  },
+  "expected": [],
+  "dataset": "juice_shop",
+  "captured_at": "2026-12-07T10:12:21.043355+07:00",
+  "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

@@ -1,0 +1,17 @@
+2026-12-07T01:44:36+07:00
+407cd831c09cf07717a089b4c047ef0aa8d38ba2
+cmd: ../.venv/bin/python -m app.rag.evaluate --backend bm25 -v --json ../docs/do-luong/2026-12-07/raw/D_retrieval_bm25.json
+retriever: bm25
+scope                      queries   hit@1   hit@3    MRR
+mfa                             10    0.90    1.00   0.95
+password_reset                  13    0.69    1.00   0.85
+vertical_access_control         11    1.00    1.00   1.00
+kind:question                   13    0.92    1.00   0.96
+kind:weakness                   21    0.81    1.00   0.90
+all                             34    0.85    1.00   0.93
+  rank=2 [mfa] 'Low-entropy MFA code (brute-force risk)' -> top=['mfa/mfa-logic-flaws#account-to-verify-chosen-by-the-client']
+  rank=2 [password_reset] 'Password reset accepted without a token' -> top=['password_reset/password-reset-flaws#password-reset-poisoning-through-the-host-header']
+  rank=2 [password_reset] 'Password reset trusts client-supplied account identifier' -> top=['password_reset/password-reset-flaws#password-reset-poisoning-through-the-host-header']
+  rank=2 [password_reset] 'Low-entropy password reset token' -> top=['password_reset/password-reset-flaws#token-not-checked-on-submission']
+  rank=2 [password_reset] 'deleted the temp-forgot-password-token value and changed the username' -> top=['password_reset/password-reset-flaws#token-disclosure-and-weak-tokens']
+2026-12-07T01:44:36+07:00

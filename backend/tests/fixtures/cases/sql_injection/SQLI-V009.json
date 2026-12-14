@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V009",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "OWASP WSTG SQL injection testing",
+  "description": "An error-based extraction function produces a MySQL parser error.",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://lab.local/product", "headers": {"Host": "lab.local"}, "parameters": {"id": "1' AND extractvalue(1,concat(0x7e,(select version())))--"}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/plain"}, "body": "You have an error in your SQL syntax near extractvalue"}
+  },
+  "expected": ["SQL Injection (error-based indicator)"]
+}

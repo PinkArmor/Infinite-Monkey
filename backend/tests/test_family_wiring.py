@@ -120,7 +120,7 @@ def test_reviewer_parses_fenced_json_and_injects_context():
     retriever = FakeRetriever()
     findings = reviewer(client, retriever).review(TRANSACTION, {}, [], "SQL injection")
     assert findings[0].cwe == "CWE-209"
-    assert retriever.queries == [("SQL injection", 4)]
+    assert retriever.queries == [("SQL injection", 5)]
     assert "OWASP: use parameterized queries." in client.prompts[0]
     assert "{{" not in client.prompts[0]
 
@@ -174,7 +174,7 @@ def test_provider_and_retrieval_failures_become_analysis_errors(client, retrieve
         ("https://lab.test/admin", "authorization", "vertical_access_control"),
     ],
 )
-def test_triage_hints_point_to_planned_families(url, domain, family):
+def test_triage_hints_point_to_supported_family_endpoints(url, domain, family):
     result = BugBoundaryService().triage(
         HttpTransaction.model_validate(
             {
@@ -185,5 +185,5 @@ def test_triage_hints_point_to_planned_families(url, domain, family):
         "family",
     )
     hint = next(h for h in result.bug_boundary.review_hints if h.family == family)
-    assert (hint.domain, hint.support_status) == (domain, "planned")
+    assert (hint.domain, hint.support_status) == (domain, "supported_now")
     assert family in FAMILY_ANALYZERS

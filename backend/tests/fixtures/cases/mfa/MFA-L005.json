@@ -1,0 +1,93 @@
+{
+  "id": "MFA-L005",
+  "family": "mfa",
+  "label": "vulnerable",
+  "reference": "https://portswigger.net/web-security/authentication/multi-factor/lab-2fa-broken-logic",
+  "description": "Luồng bình thường của chính wiener ở cùng endpoint: tài khoản vẫn nằm trong cookie verify và mã vẫn bốn chữ số.",
+  "transaction": {
+    "request": {
+      "method": "POST",
+      "url": "https://0a38001c042df10b804d9e210054008d.web-security-academy.net/login2",
+      "headers": {
+        "Host": "0a38001c042df10b804d9e210054008d.web-security-academy.net",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+        "Accept-Encoding": "identity",
+        "Accept": "text/html,application/xhtml+xml",
+        "Connection": "keep-alive",
+        "Cookie": "session=0REDACTED0REDACTED0REDACTED0REDA; verify=wiener",
+        "Content-Length": "13",
+        "Content-Type": "application/x-www-form-urlencoded"
+      },
+      "header_entries": [
+        {
+          "name": "Host",
+          "value": "0a38001c042df10b804d9e210054008d.web-security-academy.net"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+        },
+        {
+          "name": "Accept-Encoding",
+          "value": "identity"
+        },
+        {
+          "name": "Accept",
+          "value": "text/html,application/xhtml+xml"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Cookie",
+          "value": "session=0REDACTED0REDACTED0REDACTED0REDA; verify=wiener"
+        },
+        {
+          "name": "Content-Length",
+          "value": "13"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/x-www-form-urlencoded"
+        }
+      ],
+      "body": "mfa-code=2026",
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Connection": "close"
+      },
+      "header_entries": [
+        {
+          "name": "Content-Type",
+          "value": "text/html; charset=utf-8"
+        },
+        {
+          "name": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "name": "Connection",
+          "value": "close"
+        }
+      ],
+      "body": "<!DOCTYPE html>\n<html>\n<!--LAB_HEAD_START-->\n    <head>\n        <link href=/resources/labheader/css/academyLabHeader.css rel=stylesheet>\n        <link href=/resources/css/labs.css rel=stylesheet>\n        <title>2FA broken logic</title>\n    </head>\n<!--LAB_HEAD_END-->\n    <body>\n        <script src=\"/resources/labheader/js/labHeader.js\"></script>\n        <!--LAB_HEADER_START-->\n        <div id=\"academyLabHeader\">\n            <section class='academyLabBanner'>\n                <div class=container>\n                    <div class=logo></div>\n                        <div class=title-container>\n                            <h2>2FA broken logic</h2>\n                            <a id='lab-link' class='button' href='/'>Back to lab home</a>\n                            <a id='exploit-link' class='button' target='_blank' href='https://exploit-0aab00c80439f10b80909d000131009b.exploit-server.net/email'>Email client</a>\n                            <a class=link-back href='https://portswigger.net/web-security/authentication/multi-factor/lab-2fa-broken-logic'>\n                                Back&nbsp;to&nbsp;lab&nbsp;description&nbsp;\n                                <svg version=1.1 id=Layer_1 xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' x=0px y=0px viewBox='0 0 28 30' enable-background='new 0 0 28 30' xml:space=preserve title=back-arrow>\n                                    <g>\n                                        <polygon points='1.4,0 0,1.2 12.6,15 0,28.8 1.4,30 15.1,15'></polygon>\n                                        <polygon points='14.3,0 12.9,1.2 25.6,15 12.9,28.8 14.3,30 28,15'></polygon>\n                                    </g>\n                                </svg>\n                            </a>\n                        </div>\n                        <div class='widgetcontainer-lab-status is-notsolved'>\n                            <span>LAB</span>\n                            <p>Not solved</p>\n                            <span class=lab-status-icon></span>\n                        </div>\n                    </div>\n                </div>\n            </section>\n        </div>\n        <!--LAB_HEADER_END-->\n        <div theme=\"\">\n            <section class=\"maincontainer\">\n                <div class=\"container is-page\">\n                    <header class=\"navigation-header\">\n                        <section class=\"top-links\">\n                            <a href=/>Home</a><p>|</p>\n                            <a href=\"/my-account\">My account</a><p>|</p>\n                        </section>\n                    </header>\n                    <header class=\"notification-header\">\n                    </header>\n                    <form class=login-form method=POST>\n                    <p class=is-warning>Incorrect security code</p>\n                        <label>Please enter your 4-digit security code</label>\n                        <input required type=text name=mfa-code>\n                        <button class=button type=submit> Login </button>\n                    </form>\n                </div>\n            </section>\n            <div class=\"footer-wrapper\">\n            </div>\n        </div>\n    </body>\n</html>\n",
+      "response_time_ms": null,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": null,
+      "response_time_source": null
+    }
+  },
+  "expected": [
+    "MFA step trusts client-supplied account identifier",
+    "Low-entropy MFA code (brute-force risk)"
+  ],
+  "dataset": "lab_capture",
+  "captured_at": "2026-11-28T17:35:24.749664+07:00",
+  "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

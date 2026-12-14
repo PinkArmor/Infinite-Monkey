@@ -1,0 +1,12 @@
+{
+  "id": "SQLI-V007",
+  "family": "sql_injection",
+  "label": "vulnerable",
+  "reference": "OWASP Error Handling Cheat Sheet",
+  "description": "A normal request receives a generic SQLSTATE disclosure.",
+  "transaction": {
+    "request": {"method": "GET", "url": "http://lab.local/product?id=4", "headers": {"Host": "lab.local"}, "parameters": {"id": "4"}},
+    "response": {"status_code": 500, "headers": {"Content-Type": "text/plain"}, "body": "PDOException: SQLSTATE[42000] query failed"}
+  },
+  "expected": ["Database error message disclosure"]
+}

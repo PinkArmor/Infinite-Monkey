@@ -1,0 +1,120 @@
+{
+  "id": "R2-MFA-03",
+  "family": "mfa",
+  "label": "benign",
+  "reference": "https://github.com/juice-shop/juice-shop/blob/master/data/static/challenges.yml",
+  "description": "twoFactorAuthUnsafeSecretStorageChallenge, endpoint phụ: với tài khoản chưa bật 2FA, response 200 trả thẳng secret TOTP base32 và setupToken. Bảng chỉ có luật cho trường otp/mfa-code dạng 4–8 chữ số nên không kích hoạt; ghi lại thành luật ứng viên 'TOTP seed disclosed in response'.",
+  "transaction": {
+    "request": {
+      "method": "GET",
+      "url": "http://127.0.0.1:3000/rest/2fa/status",
+      "headers": {
+        "Host": "127.0.0.1:3000",
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+        "Accept-Encoding": "identity",
+        "Accept": "application/json",
+        "Connection": "keep-alive",
+        "Authorization": "Bearer 0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0"
+      },
+      "header_entries": [
+        {
+          "name": "Host",
+          "value": "127.0.0.1:3000"
+        },
+        {
+          "name": "User-Agent",
+          "value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36"
+        },
+        {
+          "name": "Accept-Encoding",
+          "value": "identity"
+        },
+        {
+          "name": "Accept",
+          "value": "application/json"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Authorization",
+          "value": "Bearer 0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0"
+        }
+      ],
+      "body": null,
+      "parameters": {}
+    },
+    "response": {
+      "status_code": 200,
+      "headers": {
+        "Access-Control-Allow-Origin": "*",
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "SAMEORIGIN",
+        "Feature-Policy": "payment 'self'",
+        "X-Recruiting": "/#/jobs",
+        "Content-Type": "application/json; charset=utf-8",
+        "ETag": "W/\"1ad-2A5y5aApTYviHURPWgij/Sd+VPc\"",
+        "Vary": "Accept-Encoding",
+        "Date": "Sun, 29 Nov 2026 17:42:22 GMT",
+        "Connection": "keep-alive",
+        "Keep-Alive": "timeout=5"
+      },
+      "header_entries": [
+        {
+          "name": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "name": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "name": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "name": "Feature-Policy",
+          "value": "payment 'self'"
+        },
+        {
+          "name": "X-Recruiting",
+          "value": "/#/jobs"
+        },
+        {
+          "name": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "name": "ETag",
+          "value": "W/\"1ad-2A5y5aApTYviHURPWgij/Sd+VPc\""
+        },
+        {
+          "name": "Vary",
+          "value": "Accept-Encoding"
+        },
+        {
+          "name": "Date",
+          "value": "Sun, 29 Nov 2026 17:42:22 GMT"
+        },
+        {
+          "name": "Connection",
+          "value": "keep-alive"
+        },
+        {
+          "name": "Keep-Alive",
+          "value": "timeout=5"
+        }
+      ],
+      "body": "{\"setup\":false,\"secret\":\"0REDACTED0REDACTED0REDACTED0REDA\",\"email\":\"jim@juice-sh.op\",\"setupToken\":\"0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0REDACTED0RED\"}",
+      "response_time_ms": null,
+      "time_to_first_byte_ms": null,
+      "request_sent_at": null,
+      "response_time_source": null
+    }
+  },
+  "expected": [],
+  "dataset": "juice_shop",
+  "captured_at": "2026-11-30T00:42:22.670876+07:00",
+  "collected_by": "Đặng Đức Tài (thu bằng Claude Code)"
+}

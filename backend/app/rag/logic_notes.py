@@ -45,6 +45,28 @@ def authorization_corpus() -> KnowledgeCorpus:
     )
 
 
+def jwt_oauth_corpus() -> KnowledgeCorpus:
+    root = _KNOWLEDGE_DIR.parent
+    indexes = INDEX_DIR.parent
+    return KnowledgeCorpus(
+        "jwt_oauth",
+        root / "jwt_oauth",
+        indexes / "jwt_oauth",
+        "jwt_oauth.faiss",
+    )
+
+
+def context_access_control_corpus() -> KnowledgeCorpus:
+    root = _KNOWLEDGE_DIR.parent
+    indexes = INDEX_DIR.parent
+    return KnowledgeCorpus(
+        "context_access_control",
+        root / "context_access_control",
+        indexes / "context_access_control",
+        "context_access_control.faiss",
+    )
+
+
 @dataclass(frozen=True)
 class LogicNote:
     logic_id: str

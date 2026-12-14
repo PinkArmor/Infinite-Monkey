@@ -1,0 +1,102 @@
+{
+ "key": "vac-role-in-request-param",
+ "family": "vertical_access_control",
+ "captured_at": "2026-12-14T21:17:21+0700",
+ "ca": [
+  {
+   "id": "admin_voi_cookie_true",
+   "loai": "tx",
+   "mong_doi": [
+    "Privilege level controlled by client-supplied value"
+   ],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0a6d00770491b6a68016d65a006600a7.web-security-academy.net/admin",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+       "Connection": "keep-alive",
+       "Cookie": "session=[che]; Admin=true",
+       "Host": "0a6d00770491b6a68016d65a006600a7.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 3219,
+      "location": null
+     }
+    }
+   ],
+   "findings": [
+    {
+     "weakness": "Privilege level controlled by client-supplied value",
+     "cwe": "CWE-565",
+     "severity": "high",
+     "confidence": 0.8
+    }
+   ]
+  },
+  {
+   "id": "trang_chu_truoc_dang_nhap",
+   "loai": "tx",
+   "mong_doi": [],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0a6d00770491b6a68016d65a006600a7.web-security-academy.net/",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+       "Connection": "keep-alive",
+       "Host": "0a6d00770491b6a68016d65a006600a7.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 10704,
+      "location": null
+     }
+    }
+   ],
+   "findings": []
+  },
+  {
+   "id": "form_dang_nhap",
+   "loai": "tx",
+   "mong_doi": [],
+   "http": 200,
+   "giao_dich": [
+    {
+     "request": {
+      "method": "GET",
+      "url": "https://0a6d00770491b6a68016d65a006600a7.web-security-academy.net/login",
+      "headers": {
+       "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+       "Accept-Encoding": "identity",
+       "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+       "Connection": "keep-alive",
+       "Cookie": "session=[che]",
+       "Host": "0a6d00770491b6a68016d65a006600a7.web-security-academy.net"
+      },
+      "body": null
+     },
+     "response": {
+      "status_code": 200,
+      "length": 3267,
+      "location": null
+     }
+    }
+   ],
+   "findings": []
+  }
+ ]
+}

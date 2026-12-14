@@ -1,0 +1,470 @@
+{
+ "mfa-broken-logic": {
+  "path": "/web-security/authentication/multi-factor/lab-2fa-broken-logic",
+  "title": "Lab: 2FA broken logic",
+  "level": "",
+  "description": [
+   "This lab's two-factor authentication is vulnerable due to its flawed logic. To solve the lab, access Carlos's account page.",
+   "You also have access to the email server to receive your 2FA verification code.",
+   "Carlos will not attempt to log in to the website himself.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers"
+  ]
+ },
+ "mfa-brute-force": {
+  "path": "/web-security/authentication/multi-factor/lab-2fa-bypass-using-a-brute-force-attack",
+  "title": "Lab: 2FA bypass using a brute-force attack",
+  "level": "",
+  "description": [
+   "This lab's two-factor authentication is vulnerable to brute-forcing. You have already obtained a valid username and password, but do not have access to the user's 2FA verification code. To solve the lab, brute-force the 2FA code and access Carlos's account page.",
+   "Victim's credentials: carlos:montoya",
+   "As the verification code will reset while you're running your attack, you may need to repeat this attack several times before you succeed. This is because the new code may be a number that your current Intruder attack has already attempted.",
+   "You will need to use Burp macros in conjunction with Burp Intruder to solve this lab. For more information about macros, please refer to the Burp Suite documentation. Users proficient in Python might prefer to use the Turbo Intruder extension, which is available from the BApp store.",
+   "Under Select macro click Add to open the Macro Recorder. Select the following 3 requests:",
+   "Then click OK. The Macro Editor dialog opens."
+  ]
+ },
+ "reset-poisoning-middleware": {
+  "path": "/web-security/authentication/other-mechanisms/lab-password-reset-poisoning-via-middleware",
+  "title": "Lab: Password reset poisoning via middleware",
+  "level": "",
+  "description": [
+   "This lab is vulnerable to password reset poisoning. The user carlos will carelessly click on any links in emails that he receives. To solve the lab, log in to Carlos's account. You can log in to your own account using the following credentials: wiener:peter. Any emails sent to this account can be read via the email client on the exploit server.",
+   "Go back to the request in Burp Repeater and add the X-Forwarded-Host header with your exploit server URL:",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "reset-broken-logic": {
+  "path": "/web-security/authentication/other-mechanisms/lab-password-reset-broken-logic",
+  "title": "Lab: Password reset broken logic",
+  "level": "",
+  "description": [
+   "This lab's password reset functionality is vulnerable. To solve the lab, reset Carlos's password then log in and access his \"My account\" page.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company",
+   "Insights"
+  ]
+ },
+ "reset-brute-change": {
+  "path": "/web-security/authentication/other-mechanisms/lab-password-brute-force-via-password-change",
+  "title": "Lab: Password brute-force via password change",
+  "level": "",
+  "description": [
+   "This lab's password change functionality makes it vulnerable to brute-force attacks. To solve the lab, use the list of candidate passwords to brute-force Carlos's account and access his \"My account\" page.",
+   "In Burp Intruder, change the username parameter to carlos and add a payload position to the current-password parameter. Make sure that the new password parameters are set to two different values. For example:",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "vac-unprotected-admin": {
+  "path": "/web-security/access-control/lab-unprotected-admin-functionality",
+  "title": "Lab: Unprotected admin functionality",
+  "level": "",
+  "description": [
+   "This lab has an unprotected admin panel.",
+   "Solve the lab by deleting the user carlos.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "vac-unprotected-admin-unpredictable": {
+  "path": "/web-security/access-control/lab-unprotected-admin-functionality-with-unpredictable-url",
+  "title": "Lab: Unprotected admin functionality with unpredictable URL",
+  "level": "",
+  "description": [
+   "This lab has an unprotected admin panel. It's located at an unpredictable location, but the location is disclosed somewhere in the application.",
+   "Solve the lab by accessing the admin panel, and using it to delete the user carlos.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "vac-role-in-request-param": {
+  "path": "/web-security/access-control/lab-user-role-controlled-by-request-parameter",
+  "title": "Lab: User role controlled by request parameter",
+  "level": "",
+  "description": [
+   "This lab has an admin panel at /admin, which identifies administrators using a forgeable cookie.",
+   "Solve the lab by accessing the admin panel and using it to delete the user carlos.",
+   "You can log in to your own account using the following credentials: wiener:peter",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers"
+  ]
+ },
+ "vac-role-in-profile": {
+  "path": "/web-security/access-control/lab-user-role-can-be-modified-in-user-profile",
+  "title": "Lab: User role can be modified in user profile",
+  "level": "",
+  "description": [
+   "This lab has an admin panel at /admin. It's only accessible to logged-in users with a roleid of 2.",
+   "Solve the lab by accessing the admin panel and using it to delete the user carlos.",
+   "You can log in to your own account using the following credentials: wiener:peter",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers"
+  ]
+ },
+ "vac-url-based": {
+  "path": "/web-security/access-control/lab-url-based-access-control-can-be-circumvented",
+  "title": "Lab: URL-based access control can be circumvented",
+  "level": "",
+  "description": [
+   "This website has an unauthenticated admin panel at /admin, but a front-end system has been configured to block external access to that path. However, the back-end application is built on a framework that supports the X-Original-URL header.",
+   "To solve the lab, access the admin panel and delete the user carlos.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "vac-method-based": {
+  "path": "/web-security/access-control/lab-method-based-access-control-can-be-circumvented",
+  "title": "Lab: Method-based access control can be circumvented",
+  "level": "",
+  "description": [
+   "This lab implements access controls based partly on the HTTP method of requests. You can familiarize yourself with the admin panel by logging in using the credentials administrator:admin.",
+   "To solve the lab, log in using the credentials wiener:peter and exploit the flawed access controls to promote yourself to become an administrator.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "vac-referer-based": {
+  "path": "/web-security/access-control/lab-referer-based-access-control",
+  "title": "Lab: Referer-based access control",
+  "level": "",
+  "description": [
+   "This lab controls access to certain admin functionality based on the Referer header. You can familiarize yourself with the admin panel by logging in using the credentials administrator:admin.",
+   "To solve the lab, log in using the credentials wiener:peter and exploit the flawed access controls to promote yourself to become an administrator.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "vac-multi-step": {
+  "path": "/web-security/access-control/lab-multi-step-process-with-no-access-control-on-one-step",
+  "title": "Lab: Multi-step process with no access control on one step",
+  "level": "",
+  "description": [
+   "This lab has an admin panel with a flawed multi-step process for changing a user's role. You can familiarize yourself with the admin panel by logging in using the credentials administrator:admin.",
+   "To solve the lab, log in using the credentials wiener:peter and exploit the flawed access controls to promote yourself to become an administrator.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "sqli-visible-error": {
+  "path": "/web-security/sql-injection/blind/lab-sql-injection-visible-error-based",
+  "title": "Lab: Visible error-based SQL injection",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability. The application uses a tracking cookie for analytics, and performs a SQL query containing the value of the submitted cookie. The results of the SQL query are not returned.",
+   "The database contains a different table called users, with columns called username and password. To solve the lab, find a way to leak the password for the administrator user, then log in to their account.",
+   "In Repeater, append a single quote to the value of your TrackingId cookie and send the request.",
+   "In the request, add comment characters to comment out the rest of the query, including the extra single-quote character that's causing the error:",
+   "Adapt the query to include a generic SELECT subquery and cast the returned value to an int data type:",
+   "Modify the condition accordingly. For example, you can simply add a comparison operator (=) as follows:"
+  ]
+ },
+ "sqli-conditional-errors": {
+  "path": "/web-security/sql-injection/blind/lab-conditional-errors",
+  "title": "Lab: Blind SQL injection with conditional errors",
+  "level": "",
+  "description": [
+   "This lab contains a blind SQL injection vulnerability. The application uses a tracking cookie for analytics, and performs a SQL query containing the value of the submitted cookie.",
+   "The results of the SQL query are not returned, and the application does not respond any differently based on whether the query returns any rows. If the SQL query causes an error, then the application returns a custom error message.",
+   "The database contains a different table called users, with columns called username and password. You need to exploit the blind SQL injection vulnerability to find out the password of the administrator user.",
+   "To solve the lab, log in as the administrator user.",
+   "This lab uses an Oracle database. For more information, see the SQL injection cheat sheet.",
+   "Modify the TrackingId cookie, appending a single quotation mark to it:"
+  ]
+ },
+ "sqli-oracle-version": {
+  "path": "/web-security/sql-injection/examining-the-database/lab-querying-database-version-oracle",
+  "title": "Lab: SQL injection attack, querying the database type and version on Oracle",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. You can use a UNION attack to retrieve the results from an injected query.",
+   "To solve the lab, display the database version string.",
+   "On Oracle databases, every SELECT statement must specify a table to select FROM. If your UNION SELECT attack does not query from a table, you will still need to include the FROM keyword followed by a valid table name.",
+   "There is a built-in table on Oracle called dual which you can use for this purpose. For example: UNION SELECT 'abc' FROM dual",
+   "For more information, see our SQL injection cheat sheet.",
+   "Determine the number of columns that are being returned by the query and which columns contain text data. Verify that the query is returning two columns, both of which contain text, using a payload like the following in the category parameter:"
+  ]
+ },
+ "sqli-hidden-data": {
+  "path": "/web-security/sql-injection/lab-retrieve-hidden-data",
+  "title": "Lab: SQL injection vulnerability in WHERE clause allowing retrieval of hidden data",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. When the user selects a category, the application carries out a SQL query like the following:",
+   "To solve the lab, perform a SQL injection attack that causes the application to display one or more unreleased products.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "sqli-login-bypass": {
+  "path": "/web-security/sql-injection/lab-login-bypass",
+  "title": "Lab: SQL injection vulnerability allowing login bypass",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the login function.",
+   "To solve the lab, perform a SQL injection attack that logs in to the application as the administrator user.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company"
+  ]
+ },
+ "sqli-time-delays": {
+  "path": "/web-security/sql-injection/blind/lab-time-delays",
+  "title": "Lab: Blind SQL injection with time delays",
+  "level": "",
+  "description": [
+   "This lab contains a blind SQL injection vulnerability. The application uses a tracking cookie for analytics, and performs a SQL query containing the value of the submitted cookie.",
+   "The results of the SQL query are not returned, and the application does not respond any differently based on whether the query returns any rows or causes an error. However, since the query is executed synchronously, it is possible to trigger conditional time delays to infer information.",
+   "To solve the lab, exploit the SQL injection vulnerability to cause a 10 second delay.",
+   "You can find some useful payloads on our SQL injection cheat sheet.",
+   "Modify the TrackingId cookie, changing it to:",
+   "Burp Suite"
+  ]
+ },
+ "sqli-oob": {
+  "path": "/web-security/sql-injection/blind/lab-out-of-band",
+  "title": "Lab: Blind SQL injection with out-of-band interaction",
+  "level": "",
+  "description": [
+   "This lab contains a blind SQL injection vulnerability. The application uses a tracking cookie for analytics, and performs a SQL query containing the value of the submitted cookie.",
+   "The SQL query is executed asynchronously and has no effect on the application's response. However, you can trigger out-of-band interactions with an external domain.",
+   "To solve the lab, exploit the SQL injection vulnerability to cause a DNS lookup to Burp Collaborator.",
+   "To prevent the Academy platform being used to attack third parties, our firewall blocks interactions between the labs and arbitrary external systems. To solve the lab, you must use Burp Collaborator's default public server.",
+   "You can find some useful payloads on our SQL injection cheat sheet.",
+   "Modify the TrackingId cookie, changing it to a payload that will trigger an interaction with the Collaborator server. For example, you can combine SQL injection with basic XXE techniques as follows:"
+  ]
+ },
+ "nosqli-detect": {
+  "path": "/web-security/nosql-injection/lab-nosql-injection-detection",
+  "title": "Lab: Detecting NoSQL injection",
+  "level": "",
+  "description": [
+   "The product category filter for this lab is powered by a MongoDB NoSQL database. It is vulnerable to NoSQL injection.",
+   "To solve the lab, perform a NoSQL injection attack that causes the application to display unreleased products.",
+   "In Burp's browser, access the lab and click on a product category filter.",
+   "In Burp, go to Proxy > HTTP history. Right-click the category filter request and select Send to Repeater.",
+   "In Repeater, submit a ' character in the category parameter. Notice that this causes a JavaScript syntax error. This may indicate that the user input was not filtered or sanitized correctly.",
+   "Submit a valid JavaScript payload in the value of the category query parameter. You could use the following payload:"
+  ]
+ },
+ "nosqli-bypass-auth": {
+  "path": "/web-security/nosql-injection/lab-nosql-injection-bypass-authentication",
+  "title": "Lab: Exploiting NoSQL operator injection to bypass authentication",
+  "level": "",
+  "description": [
+   "The login functionality for this lab is powered by a MongoDB NoSQL database. It is vulnerable to NoSQL injection using MongoDB operators.",
+   "To solve the lab, log into the application as the administrator user.",
+   "You can log in to your own account using the following credentials: wiener:peter.",
+   "In Burp's browser, log in to the application using the credentials wiener:peter.",
+   "In Burp, go to Proxy > HTTP history. Right-click the POST /login request and select Send to Repeater.",
+   "In Repeater, test the username and password parameters to determine whether they allow you to inject MongoDB operators:"
+  ]
+ },
+ "nosqli-extract-data": {
+  "path": "/web-security/nosql-injection/lab-nosql-injection-extract-data",
+  "title": "Lab: Exploiting NoSQL injection to extract data",
+  "level": "",
+  "description": [
+   "The user lookup functionality for this lab is powered by a MongoDB NoSQL database. It is vulnerable to NoSQL injection.",
+   "To solve the lab, extract the password for the administrator user, then log in to their account.",
+   "You can log in to your own account using the following credentials: wiener:peter.",
+   "The password only uses lowercase letters.",
+   "In Burp's browser, access the lab and log in to the application using the credentials wiener:peter.",
+   "In Burp, go to Proxy > HTTP history. Right-click the GET /user/lookup?user=wiener request and select Send to Repeater."
+  ]
+ },
+ "nosqli-unknown-fields": {
+  "path": "/web-security/nosql-injection/lab-nosql-injection-extract-unknown-fields",
+  "title": "Lab: Exploiting NoSQL operator injection to extract unknown fields",
+  "level": "",
+  "description": [
+   "The user lookup functionality for this lab is powered by a MongoDB NoSQL database. It is vulnerable to NoSQL injection.",
+   "To solve the lab, log in as carlos.",
+   "To solve the lab, you'll first need to exfiltrate the value of the password reset token for the user carlos.",
+   "In Burp's browser, attempt to log in to the application with username carlos and password invalid. Notice that you receive an Invalid username or password error message.",
+   "In Burp, go to Proxy > HTTP history. Right-click the POST /login request and select Send to Repeater.",
+   "In Repeater, change the value of the password parameter from \"invalid\" to {\"$ne\":\"invalid\"}, then send the request. Notice that you now receive an Account locked error message. You can't access Carlos's account, but this response indicates that the $ne operator has been accepted and the application is vulnerable."
+  ]
+ },
+ "mfa-simple-bypass": {
+  "path": "/web-security/authentication/multi-factor/lab-2fa-simple-bypass",
+  "title": "Lab: 2FA simple bypass",
+  "level": "",
+  "description": [
+   "This lab's two-factor authentication can be bypassed. You have already obtained a valid username and password, but do not have access to the user's 2FA verification code. To solve the lab, access Carlos's account page.",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers",
+   "Company",
+   "Insights"
+  ]
+ },
+ "sqli-union-columns": {
+  "path": "/web-security/sql-injection/union-attacks/lab-determine-number-of-columns",
+  "title": "Lab: SQL injection UNION attack, determining the number of columns returned by the query",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. The results from the query are returned in the application's response, so you can use a UNION attack to retrieve data from other tables. The first step of such an attack is to determine the number of columns that are being returned by the query. You will then use this technique in subsequent labs to construct the full attack.",
+   "To solve the lab, determine the number of columns returned by the query by performing a SQL injection UNION attack that returns an additional row containing null values.",
+   "Modify the category parameter to add an additional column containing a null value:",
+   "Burp Suite",
+   "Vulnerabilities",
+   "Customers"
+  ]
+ },
+ "sqli-union-text-column": {
+  "path": "/web-security/sql-injection/union-attacks/lab-find-column-containing-text",
+  "title": "Lab: SQL injection UNION attack, finding a column containing text",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. The results from the query are returned in the application's response, so you can use a UNION attack to retrieve data from other tables. To construct such an attack, you first need to determine the number of columns returned by the query. You can do this using a technique you learned in a previous lab. The next step is to identify a column that is compatible with string data.",
+   "The lab will provide a random value that you need to make appear within the query results. To solve the lab, perform a SQL injection UNION attack that returns an additional row containing the value provided. This technique helps you determine which columns are compatible with string data.",
+   "Determine the number of columns that are being returned by the query. Verify that the query is returning three columns, using the following payload in the category parameter:",
+   "Try replacing each null with the random value provided by the lab, for example:",
+   "Burp Suite",
+   "Vulnerabilities"
+  ]
+ },
+ "sqli-union-other-tables": {
+  "path": "/web-security/sql-injection/union-attacks/lab-retrieve-data-from-other-tables",
+  "title": "Lab: SQL injection UNION attack, retrieving data from other tables",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. The results from the query are returned in the application's response, so you can use a UNION attack to retrieve data from other tables. To construct such an attack, you need to combine some of the techniques you learned in previous labs.",
+   "The database contains a different table called users, with columns called username and password.",
+   "To solve the lab, perform a SQL injection UNION attack that retrieves all usernames and passwords, and use the information to log in as the administrator user.",
+   "Determine the number of columns that are being returned by the query and which columns contain text data. Verify that the query is returning two columns, both of which contain text, using a payload like the following in the category parameter:",
+   "Use the following payload to retrieve the contents of the users table:",
+   "Burp Suite"
+  ]
+ },
+ "sqli-union-single-column": {
+  "path": "/web-security/sql-injection/union-attacks/lab-retrieve-multiple-values-in-single-column",
+  "title": "Lab: SQL injection UNION attack, retrieving multiple values in a single column",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. The results from the query are returned in the application's response so you can use a UNION attack to retrieve data from other tables.",
+   "The database contains a different table called users, with columns called username and password.",
+   "To solve the lab, perform a SQL injection UNION attack that retrieves all usernames and passwords, and use the information to log in as the administrator user.",
+   "You can find some useful payloads on our SQL injection cheat sheet.",
+   "Determine the number of columns that are being returned by the query and which columns contain text data. Verify that the query is returning two columns, only one of which contain text, using a payload like the following in the category parameter:",
+   "Use the following payload to retrieve the contents of the users table:"
+  ]
+ },
+ "sqli-version-mysql-mssql": {
+  "path": "/web-security/sql-injection/examining-the-database/lab-querying-database-version-mysql-microsoft",
+  "title": "Lab: SQL injection attack, querying the database type and version on MySQL and Microsoft",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. You can use a UNION attack to retrieve the results from an injected query.",
+   "To solve the lab, display the database version string.",
+   "You can find some useful payloads on our SQL injection cheat sheet.",
+   "Determine the number of columns that are being returned by the query and which columns contain text data. Verify that the query is returning two columns, both of which contain text, using a payload like the following in the category parameter:",
+   "Use the following payload to display the database version:",
+   "Burp Suite"
+  ]
+ },
+ "sqli-list-contents-non-oracle": {
+  "path": "/web-security/sql-injection/examining-the-database/lab-listing-database-contents-non-oracle",
+  "title": "Lab: SQL injection attack, listing the database contents on non-Oracle databases",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. The results from the query are returned in the application's response so you can use a UNION attack to retrieve data from other tables.",
+   "The application has a login function, and the database contains a table that holds usernames and passwords. You need to determine the name of this table and the columns it contains, then retrieve the contents of the table to obtain the username and password of all users.",
+   "To solve the lab, log in as the administrator user.",
+   "You can find some useful payloads on our SQL injection cheat sheet.",
+   "Determine the number of columns that are being returned by the query and which columns contain text data. Verify that the query is returning two columns, both of which contain text, using a payload like the following in the category parameter:",
+   "Use the following payload to retrieve the list of tables in the database:"
+  ]
+ },
+ "sqli-list-contents-oracle": {
+  "path": "/web-security/sql-injection/examining-the-database/lab-listing-database-contents-oracle",
+  "title": "Lab: SQL injection attack, listing the database contents on Oracle",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in the product category filter. The results from the query are returned in the application's response so you can use a UNION attack to retrieve data from other tables.",
+   "The application has a login function, and the database contains a table that holds usernames and passwords. You need to determine the name of this table and the columns it contains, then retrieve the contents of the table to obtain the username and password of all users.",
+   "To solve the lab, log in as the administrator user.",
+   "On Oracle databases, every SELECT statement must specify a table to select FROM. If your UNION SELECT attack does not query from a table, you will still need to include the FROM keyword followed by a valid table name.",
+   "There is a built-in table on Oracle called dual which you can use for this purpose. For example: UNION SELECT 'abc' FROM dual",
+   "For more information, see our SQL injection cheat sheet."
+  ]
+ },
+ "sqli-conditional-responses": {
+  "path": "/web-security/sql-injection/blind/lab-conditional-responses",
+  "title": "Lab: Blind SQL injection with conditional responses",
+  "level": "",
+  "description": [
+   "This lab contains a blind SQL injection vulnerability. The application uses a tracking cookie for analytics, and performs a SQL query containing the value of the submitted cookie.",
+   "The results of the SQL query are not returned, and no error messages are displayed. But the application includes a Welcome back message in the page if the query returns any rows.",
+   "The database contains a different table called users, with columns called username and password. You need to exploit the blind SQL injection vulnerability to find out the password of the administrator user.",
+   "To solve the lab, log in as the administrator user.",
+   "You can assume that the password only contains lowercase, alphanumeric characters.",
+   "Modify the TrackingId cookie, changing it to:"
+  ]
+ },
+ "sqli-time-delays-info": {
+  "path": "/web-security/sql-injection/blind/lab-time-delays-info-retrieval",
+  "title": "Lab: Blind SQL injection with time delays and information retrieval",
+  "level": "",
+  "description": [
+   "This lab contains a blind SQL injection vulnerability. The application uses a tracking cookie for analytics, and performs a SQL query containing the value of the submitted cookie.",
+   "The results of the SQL query are not returned, and the application does not respond any differently based on whether the query returns any rows or causes an error. However, since the query is executed synchronously, it is possible to trigger conditional time delays to infer information.",
+   "The database contains a different table called users, with columns called username and password. You need to exploit the blind SQL injection vulnerability to find out the password of the administrator user.",
+   "To solve the lab, log in as the administrator user.",
+   "You can find some useful payloads on our SQL injection cheat sheet.",
+   "Modify the TrackingId cookie, changing it to:"
+  ]
+ },
+ "sqli-oob-exfil": {
+  "path": "/web-security/sql-injection/blind/lab-out-of-band-data-exfiltration",
+  "title": "Lab: Blind SQL injection with out-of-band data exfiltration",
+  "level": "",
+  "description": [
+   "This lab contains a blind SQL injection vulnerability. The application uses a tracking cookie for analytics, and performs a SQL query containing the value of the submitted cookie.",
+   "The SQL query is executed asynchronously and has no effect on the application's response. However, you can trigger out-of-band interactions with an external domain.",
+   "The database contains a different table called users, with columns called username and password. You need to exploit the blind SQL injection vulnerability to find out the password of the administrator user.",
+   "To solve the lab, log in as the administrator user.",
+   "To prevent the Academy platform being used to attack third parties, our firewall blocks interactions between the labs and arbitrary external systems. To solve the lab, you must use Burp Collaborator's default public server.",
+   "You can find some useful payloads on our SQL injection cheat sheet."
+  ]
+ },
+ "sqli-xml-filter-bypass": {
+  "path": "/web-security/sql-injection/lab-sql-injection-with-filter-bypass-via-xml-encoding",
+  "title": "Lab: SQL injection with filter bypass via XML encoding",
+  "level": "",
+  "description": [
+   "This lab contains a SQL injection vulnerability in its stock check feature. The results from the query are returned in the application's response, so you can use a UNION attack to retrieve data from other tables.",
+   "The database contains a users table, which contains the usernames and passwords of registered users. To solve the lab, perform a SQL injection attack to retrieve the admin user's credentials, then log in to their account.",
+   "A web application firewall (WAF) will block requests that contain obvious signs of a SQL injection attack. You'll need to find a way to obfuscate your malicious query to bypass this filter. We recommend using the Hackvertor extension to do this.",
+   "Identify the vulnerability",
+   "Observe that the stock check feature sends the productId and storeId to the application in XML format.",
+   "Send the POST /product/stock request to Burp Repeater."
+  ]
+ }
+}

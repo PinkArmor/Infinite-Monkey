@@ -1,0 +1,683 @@
+{
+ "key": "nosqli-detect",
+ "family": "nosql_injection",
+ "started_at": "2026-12-14T22:17:20+0700",
+ "instance": "https://0a3100df04876052838c756d00100015.web-security-academy.net",
+ "requests": [
+  {
+   "name": "bo_loc_danh_muc",
+   "transaction": {
+    "request": {
+     "method": "GET",
+     "url": "https://0a3100df04876052838c756d00100015.web-security-academy.net/filter?category=Accessories",
+     "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "Accept-Encoding": "identity",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Connection": "keep-alive",
+      "Cookie": "session=[che]",
+      "Host": "0a3100df04876052838c756d00100015.web-security-academy.net"
+     },
+     "body": null
+    },
+    "response": {
+     "status_code": 200,
+     "length": 4785,
+     "location": null
+    }
+   },
+   "inputs": [
+    {
+     "input_id": "query:category:1",
+     "testable": true,
+     "suggested": true,
+     "data_type": "string"
+    },
+    {
+     "input_id": "cookie:session:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "header:User-Agent:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    }
+   ],
+   "probes": [
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "query:category:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 4403,
+     "response": {
+      "status": "success",
+      "findings": [
+       {
+        "weakness": "NoSQL Injection (error-based indicator)",
+        "cwe": "CWE-943",
+        "severity": "high",
+        "confidence": 0.9,
+        "evidence": [
+         {
+          "location": "probe.request",
+          "description": "Probe #2 (single quote) on category (query): GET /filter?category=Accessories%27 → HTTP 500; baseline HTTP 200."
+         },
+         {
+          "location": "probe.request",
+          "description": "Probe #3 (TRUE condition (JavaScript)) on category (query): GET /filter?category=Accessories%27+%26%26+1+%26%26+%27x → HTTP 200; baseline HTTP 200."
+         },
+         {
+          "location": "probe.request",
+          "description": "Probe #4 (FALSE condition (JavaScript)) on category (query): GET /filter?category=Accessories%27+%26%26+0+%26%26+%27x → HTTP 200; baseline HTTP 200."
+         },
+         {
+          "location": "query.category",
+          "description": "Injected input [syntax-breaker]: Accessories'"
+         },
+         {
+          "location": "response.body",
+          "description": "NoSQL error [MongoDB]: <p class=is-warning>Command failed with error 139 (JSInterpreterFailure): &apos;SyntaxError: unterminated string literal : functionExpressionParser@src/"
+         },
+         {
+          "location": "probe.confirmation",
+          "description": "Probe #3 (TRUE condition) returned the baseline page (HTTP 200, similarity 0.99); probe #4 (FALSE condition) returned a different page (HTTP 200, similarity 0.76). The injected condition decides the response."
+         }
+        ],
+        "explanation": "A single quote appended to category (query) produced a MongoDB error that the baseline does not show. Probe #3 (TRUE condition) returned the baseline page (HTTP 200, similarity 0.99); probe #4 (FALSE condition) returned a different page (HTTP 200, similarity 0.76). The injected condition decides the response.",
+        "recommendation": "Validate the type of every input before building queries (reject objects and arrays where a string is expected), strip or reject keys starting with '$', avoid $where/server-side JavaScript, and use the driver's typed query API (e.g. mongo-sanitize, express-mongo-sanitize, Mongoose strictQuery)."
+       }
+      ],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "query:category:1",
+         "tested": true,
+         "reaction": "Confirmed: TRUE/FALSE pair (JavaScript context)"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 1087,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "query:category:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "Accessories'",
+         "request_line": "GET /filter?category=Accessories%27",
+         "status_code": 500,
+         "length": 2857,
+         "response_time_ms": 1158,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.49)"
+        },
+        {
+         "number": 3,
+         "input_id": "query:category:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "Accessories' && 1 && 'x",
+         "request_line": "GET /filter?category=Accessories%27+%26%26+1+%26%26+%27x",
+         "status_code": 200,
+         "length": 4814,
+         "response_time_ms": 1068,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "query:category:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "Accessories' && 0 && 'x",
+         "request_line": "GET /filter?category=Accessories%27+%26%26+0+%26%26+%27x",
+         "status_code": 200,
+         "length": 3625,
+         "response_time_ms": 1060,
+         "observation": "HTTP 200 (baseline 200); content differs from baseline (similarity 0.76)"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [
+       {
+        "logic_id": "nosql_injection/error-disclosure#trigger-conditions",
+        "category": "NoSQL database errors and what they prove: Trigger conditions",
+        "source_url": "https://portswigger.net/web-security/nosql-injection",
+        "score": 8.4202,
+        "mechanism": "The response body contains driver or engine wording: MongoError or MongoServerError, \"unknown operator\", CastError: Cast to ... failed, BSONError, JSInterpreterFailure, or SyntaxError next to $where. If the request carried an operator, a JavaScript payload or a syntax-breaking character, the analyzer reports NoSQL Injection (error-based indicator). If the request was ordinary, it reports NoSQL database error disclosure with CWE-209, because nothing shows that input reached the query. A validation message written by the application, such as \"Missing parameter\", is not a database error and means the query never ran."
+       },
+       {
+        "logic_id": "nosql_injection/where-javascript-injection#trigger-conditions",
+        "category": "Syntax injection into $where and server-side JavaScript: Trigger conditions",
+        "source_url": "https://portswigger.net/web-security/nosql-injection",
+        "score": 7.7572,
+        "mechanism": "A value reaches a JavaScript string inside a query. A single quote then produces a syntax failure: HTTP 500 or an error mentioning SyntaxError, JSInterpreterFailure or \"unterminated string literal\", and a second quote does not repair it, unlike SQL. Fuzz strings such as '\"`{ ;$Foo} $Foo \\xYZ, or the single characters ' \" \\ ; { }, show which characters are processed. In captured traffic the input carries '||'1'=='1, ' && 0 && 'x, this.password or a sleep call (kinds js-boolean, js-logic, js-this-property, js-call). An accepted payload alone is NoSQL JavaScript injection payload accepted (unverified); with a database error it is NoSQL Injection (error-based indicator)."
+       },
+       {
+        "logic_id": "nosql_injection/blind-extraction#trigger-conditions",
+        "category": "Blind data extraction and unknown field names: Trigger conditions",
+        "source_url": "https://portswigger.net/web-security/nosql-injection",
+        "score": 2.7695,
+        "mechanism": "A boolean channel already exists: a true condition and a false condition give two distinguishable responses, for example user details against \"Could not find user\", or \"Account locked\" against \"Invalid username or password\". In captured traffic the input carries this.<field>, .match(, a $regex with a growing prefix, or a \"$where\" key added next to the normal fields. The active probe reports the underlying channel as NoSQL Injection (boolean-based differential) and the sequence analysis as Injection confirmed by conditional responses. Many near-identical requests that differ in one character are the signature of an extraction in progress."
+       },
+       {
+        "logic_id": "nosql_injection/error-disclosure#mechanism",
+        "category": "NoSQL database errors and what they prove: Mechanism",
+        "source_url": "https://portswigger.net/web-security/nosql-injection",
+        "score": 2.4688,
+        "mechanism": "A database error in a response shows how far a value travelled. Special characters that the query language gives meaning to, ' \" \\ ; { } and $ in MongoDB, cause an error only if the value is concatenated into a query or script. When a driver builds the query as a BSON object, MongoDB's documentation notes that such characters simply match no document. An error without any injected input is an information disclosure, not an injection. Defences that remove the cause are type checks and an allow-list of accepted keys; libraries such as express-mongo-sanitize strip keys that begin with $ or contain a dot, and Mongoose sanitizeFilter wraps nested $ objects in $eq so they are compared as values."
+       },
+       {
+        "logic_id": "nosql_injection/error-disclosure#confirmation",
+        "category": "NoSQL database errors and what they prove: Confirmation",
+        "source_url": "https://portswigger.net/web-security/nosql-injection",
+        "score": 2.2659,
+        "mechanism": "Show that the error depends on the input. The same request with an ordinary literal value must succeed, and the special character must bring the error back. Then escape the character: a bare quote that fails while \\' does not suggests a string context that can be broken. An unknown operator such as {\"$foo\": 1} that produces \"unknown operator\" proves that keys of the request are interpreted as operators even when $ne is filtered. An error alone never confirms data access; follow it with a true/false pair before calling the finding confirmed."
+       }
+      ],
+      "knowledge_retriever": "bm25"
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "cookie:session:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 5746,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "cookie:session:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 1499,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "[original value]'",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 1082,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "[original value]' && 1 && 'x",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 2050,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "[original value]' && 0 && 'x",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 1093,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [],
+      "knowledge_retriever": null
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "header:User-Agent:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 6106,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "header:User-Agent:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 1241,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36'",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 1832,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' && 1 && 'x",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 1748,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' && 0 && 'x",
+         "request_line": "GET /filter?category=Accessories",
+         "status_code": 200,
+         "length": 4785,
+         "response_time_ms": 1261,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [],
+      "knowledge_retriever": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "trang_san_pham",
+   "transaction": {
+    "request": {
+     "method": "GET",
+     "url": "https://0a3100df04876052838c756d00100015.web-security-academy.net/product?productId=1",
+     "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "Accept-Encoding": "identity",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Connection": "keep-alive",
+      "Cookie": "session=[che]",
+      "Host": "0a3100df04876052838c756d00100015.web-security-academy.net"
+     },
+     "body": null
+    },
+    "response": {
+     "status_code": 200,
+     "length": 4318,
+     "location": null
+    }
+   },
+   "inputs": [
+    {
+     "input_id": "query:productId:1",
+     "testable": true,
+     "suggested": true,
+     "data_type": "integer"
+    },
+    {
+     "input_id": "cookie:session:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "header:User-Agent:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    }
+   ],
+   "probes": [
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "query:productId:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 7932,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 6,
+       "inputs": [
+        {
+         "input_id": "query:productId:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 1096,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "1'",
+         "request_line": "GET /product?productId=1%27",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1204,
+         "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 3,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "1' && 1 && 'x",
+         "request_line": "GET /product?productId=1%27+%26%26+1+%26%26+%27x",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1241,
+         "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 4,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "1' && 0 && 'x",
+         "request_line": "GET /product?productId=1%27+%26%26+0+%26%26+%27x",
+         "status_code": 404,
+         "length": 11,
+         "response_time_ms": 1103,
+         "observation": "HTTP 404 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 5,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "operator_ne",
+         "payload": "[$ne]",
+         "sent_value": "productId[$ne]=e25d48c3",
+         "request_line": "GET /product?productId%5B%24ne%5D=e25d48c3",
+         "status_code": 400,
+         "length": 30,
+         "response_time_ms": 1116,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 6,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "operator_eq",
+         "payload": "[$eq]",
+         "sent_value": "productId[$eq]=e25d48c3",
+         "request_line": "GET /product?productId%5B%24eq%5D=e25d48c3",
+         "status_code": 400,
+         "length": 30,
+         "response_time_ms": 2150,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [],
+      "knowledge_retriever": null
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "cookie:session:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 6182,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "cookie:session:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 1546,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "[original value]'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 1255,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "[original value]' && 1 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 1199,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "cookie:session:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "[original value]' && 0 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 2159,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [],
+      "knowledge_retriever": null
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": [
+      "header:User-Agent:1"
+     ],
+     "http": 200,
+     "elapsed_ms": 9803,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "header:User-Agent:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 1225,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36'",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 6264,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 3,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' && 1 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 1164,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "header:User-Agent:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36' && 0 && 'x",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4318,
+         "response_time_ms": 1128,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      },
+      "knowledge": [],
+      "knowledge_retriever": null
+     }
+    }
+   ]
+  }
+ ],
+ "finished_at": "2026-12-14T22:18:22+0700",
+ "mode": "moi_dau_vao"
+}

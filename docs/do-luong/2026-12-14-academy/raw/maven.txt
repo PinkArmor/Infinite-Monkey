@@ -1,0 +1,5 @@
+cmd: JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./mvnw -o package
+result: 144 tests, 0 failures, 0 errors, 8 skipped (the 8 are BackendIntegrationTest, which needs a running backend)
+cmd: ./mvnw -o test -Dtest=BackendIntegrationTest -Dbackend.integration=true   (backend on 8000, labs.sql_injection on 9009)
+result: 8 tests, 0 failures, 0 errors, 1 skipped (the skipped test needs the backend in llm_context mode)
+144 tests, 0 failures, 0 errors, 8 skipped; BackendIntegrationTest với Backend và bài thực hành cổng 9009 thật: 7 đạt, 1 bỏ qua

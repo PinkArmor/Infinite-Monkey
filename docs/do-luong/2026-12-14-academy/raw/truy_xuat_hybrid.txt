@@ -1,0 +1,29 @@
+retriever: hybrid; 123 chunks
+queries                         n   hit@1   hit@3   hit@5    MRR
+mfa                            15   0.867   0.933   1.000  0.917
+nosql_injection                20   0.850   1.000   1.000  0.917
+password_reset                 22   0.909   0.955   1.000  0.933
+sql_injection                  26   0.885   0.923   0.923  0.904
+vertical_access_control        24   0.917   1.000   1.000  0.958
+kind:question                  69   0.870   0.942   0.971  0.907
+kind:weakness                  38   0.921   1.000   1.000  0.961
+all                           107   0.888   0.963   0.981  0.926
+
+cases (run-time query)          n   hit@1   hit@3   hit@5    MRR
+mfa                            11   1.000   1.000   1.000  1.000
+nosql_injection                17   0.882   1.000   1.000  0.941
+password_reset                 24   1.000   1.000   1.000  1.000
+sql_injection                  19   0.737   1.000   1.000  0.842
+vertical_access_control        23   0.913   0.913   0.913  0.913
+kind:juice_shop                16   0.688   0.875   0.875  0.750
+kind:lab_capture               14   0.929   1.000   1.000  0.964
+kind:regression                64   0.953   1.000   1.000  0.977
+all                            94   0.904   0.979   0.979  0.936
+
+gate (out of scope)             n  no retrieval
+mfa                            10            10
+nosql_injection                10            10
+password_reset                 10            10
+sql_injection                  10            10
+vertical_access_control        10            10
+all                            50            50

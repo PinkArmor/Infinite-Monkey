@@ -1,0 +1,676 @@
+{
+ "key": "sqli-login-bypass",
+ "family": "sql_injection",
+ "started_at": "2026-12-14T20:40:12+0700",
+ "instance": "https://0a3500e2041a86c181f0adea00ba00c8.web-security-academy.net",
+ "requests": [
+  {
+   "name": "dang_nhap",
+   "transaction": {
+    "request": {
+     "method": "POST",
+     "url": "https://0a3500e2041a86c181f0adea00ba00c8.web-security-academy.net/login",
+     "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "Accept-Encoding": "identity",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Connection": "keep-alive",
+      "Cookie": "session=[che]",
+      "Content-Length": "78",
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Host": "0a3500e2041a86c181f0adea00ba00c8.web-security-academy.net"
+     },
+     "body": "csrf=[che]&username=administrator&password=password"
+    },
+    "response": {
+     "status_code": 200,
+     "length": 3331,
+     "location": null
+    }
+   },
+   "inputs": [
+    {
+     "input_id": "form:csrf:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "form:username:1",
+     "testable": true,
+     "suggested": true,
+     "data_type": "string"
+    },
+    {
+     "input_id": "form:password:1",
+     "testable": true,
+     "suggested": true,
+     "data_type": "string"
+    },
+    {
+     "input_id": "cookie:session:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "header:User-Agent:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    }
+   ],
+   "probes": [
+    {
+     "family": "sql_injection",
+     "input_ids": null,
+     "http": 200,
+     "elapsed_ms": 9422,
+     "response": {
+      "status": "success",
+      "findings": [
+       {
+        "weakness": "Possible SQL Injection (server error after SQL payload)",
+        "cwe": "CWE-89",
+        "severity": "medium",
+        "confidence": 0.4,
+        "evidence": [
+         {
+          "location": "probe.request",
+          "description": "Probe #2 (single quote) on username (form): POST /login → HTTP 500; baseline HTTP 200."
+         },
+         {
+          "location": "body.username",
+          "description": "SQL payload [trailing-quote]: administrator'"
+         },
+         {
+          "location": "response.status_code",
+          "description": "HTTP 500"
+         },
+         {
+          "location": "probe.control",
+          "description": "Control #3 (doubled quote '') returned HTTP 200 without an error, but the single quote produced no database error text; quote parity does not confirm injection here."
+         },
+         {
+          "location": "probe.control",
+          "description": "TRUE/FALSE pair (string context, probes #4 and #5): the FALSE condition returned the same page as the TRUE condition."
+         }
+        ],
+        "explanation": "A single quote appended to username (form) produced a server error without database error text. The controls did not confirm injection: Control #3 (doubled quote '') returned HTTP 200 without an error, but the single quote produced no database error text; quote parity does not confirm injection here. TRUE/FALSE pair (string context, probes #4 and #5): the FALSE condition returned the same page as the TRUE condition. Verify manually before reporting.",
+        "recommendation": "Use parameterized queries or prepared statements for every value that reaches SQL; never build queries by string concatenation. Apply least-privilege DB accounts and return generic error pages while logging details server-side."
+       },
+       {
+        "weakness": "Possible SQL Injection (server error after SQL payload)",
+        "cwe": "CWE-89",
+        "severity": "medium",
+        "confidence": 0.4,
+        "evidence": [
+         {
+          "location": "probe.request",
+          "description": "Probe #6 (single quote) on password (form): POST /login → HTTP 500; baseline HTTP 200."
+         },
+         {
+          "location": "body.password",
+          "description": "SQL payload [trailing-quote]: password'"
+         },
+         {
+          "location": "response.status_code",
+          "description": "HTTP 500"
+         },
+         {
+          "location": "probe.control",
+          "description": "Control #7 (doubled quote '') returned HTTP 200 without an error, but the single quote produced no database error text; quote parity does not confirm injection here."
+         },
+         {
+          "location": "probe.control",
+          "description": "TRUE/FALSE pair (string context, probes #8 and #9): the FALSE condition returned the same page as the TRUE condition."
+         }
+        ],
+        "explanation": "A single quote appended to password (form) produced a server error without database error text. The controls did not confirm injection: Control #7 (doubled quote '') returned HTTP 200 without an error, but the single quote produced no database error text; quote parity does not confirm injection here. TRUE/FALSE pair (string context, probes #8 and #9): the FALSE condition returned the same page as the TRUE condition. Verify manually before reporting.",
+        "recommendation": "Use parameterized queries or prepared statements for every value that reaches SQL; never build queries by string concatenation. Apply least-privilege DB accounts and return generic error pages while logging details server-side."
+       }
+      ],
+      "probe": {
+       "family": "sql_injection",
+       "request_budget": 12,
+       "requests_used": 9,
+       "inputs": [
+        {
+         "input_id": "form:username:1",
+         "tested": true,
+         "reaction": "Error on a single quote; controls did not confirm"
+        },
+        {
+         "input_id": "form:password:1",
+         "tested": true,
+         "reaction": "Error on a single quote; controls did not confirm"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "sql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "POST /login",
+         "status_code": 200,
+         "length": 3331,
+         "response_time_ms": 991,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "form:username:1",
+         "profile_id": "sql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "administrator'",
+         "request_line": "POST /login",
+         "status_code": 500,
+         "length": 21,
+         "response_time_ms": 1070,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 3,
+         "input_id": "form:username:1",
+         "profile_id": "sql_injection",
+         "probe_id": "quote_repair",
+         "payload": "''",
+         "sent_value": "administrator''",
+         "request_line": "POST /login",
+         "status_code": 200,
+         "length": 3331,
+         "response_time_ms": 962,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 4,
+         "input_id": "form:username:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_true",
+         "payload": "' AND '1'='1",
+         "sent_value": "administrator' AND '1'='1",
+         "request_line": "POST /login",
+         "status_code": 200,
+         "length": 3331,
+         "response_time_ms": 1098,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 5,
+         "input_id": "form:username:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_false",
+         "payload": "' AND '1'='2",
+         "sent_value": "administrator' AND '1'='2",
+         "request_line": "POST /login",
+         "status_code": 200,
+         "length": 3331,
+         "response_time_ms": 1108,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 6,
+         "input_id": "form:password:1",
+         "profile_id": "sql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "[original value]'",
+         "request_line": "POST /login",
+         "status_code": 500,
+         "length": 21,
+         "response_time_ms": 1068,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 7,
+         "input_id": "form:password:1",
+         "profile_id": "sql_injection",
+         "probe_id": "quote_repair",
+         "payload": "''",
+         "sent_value": "[original value]''",
+         "request_line": "POST /login",
+         "status_code": 200,
+         "length": 3331,
+         "response_time_ms": 1113,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 8,
+         "input_id": "form:password:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_true",
+         "payload": "' AND '1'='1",
+         "sent_value": "[original value]' AND '1'='1",
+         "request_line": "POST /login",
+         "status_code": 200,
+         "length": 3331,
+         "response_time_ms": 985,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        },
+        {
+         "number": 9,
+         "input_id": "form:password:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_false",
+         "payload": "' AND '1'='2",
+         "sent_value": "[original value]' AND '1'='2",
+         "request_line": "POST /login",
+         "status_code": 200,
+         "length": 3331,
+         "response_time_ms": 974,
+         "observation": "HTTP 200 (baseline 200); content matches baseline"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": null,
+     "http": 200,
+     "elapsed_ms": 7198,
+     "response": {
+      "status": "success",
+      "findings": [
+       {
+        "weakness": "Possible NoSQL Injection (server error after operator payload)",
+        "cwe": "CWE-943",
+        "severity": "medium",
+        "confidence": 0.4,
+        "evidence": [
+         {
+          "location": "probe.request",
+          "description": "Probe #2 (single quote) on username (form): POST /login → HTTP 500; baseline HTTP 200."
+         },
+         {
+          "location": "body.username",
+          "description": "Injected input [syntax-breaker]: administrator'"
+         },
+         {
+          "location": "response.status_code",
+          "description": "status 500"
+         },
+         {
+          "location": "probe.control",
+          "description": "TRUE/FALSE pair (JavaScript context, probes #3 and #4): the TRUE condition did not return the baseline page (HTTP 500, similarity 0.00)."
+         }
+        ],
+        "explanation": "A single quote appended to username (form) produced a server error without database error text. The controls did not confirm injection: TRUE/FALSE pair (JavaScript context, probes #3 and #4): the TRUE condition did not return the baseline page (HTTP 500, similarity 0.00). Verify manually before reporting.",
+        "recommendation": "Validate the type of every input before building queries (reject objects and arrays where a string is expected), strip or reject keys starting with '$', avoid $where/server-side JavaScript, and use the driver's typed query API (e.g. mongo-sanitize, express-mongo-sanitize, Mongoose strictQuery)."
+       },
+       {
+        "weakness": "Possible NoSQL Injection (server error after operator payload)",
+        "cwe": "CWE-943",
+        "severity": "medium",
+        "confidence": 0.4,
+        "evidence": [
+         {
+          "location": "probe.request",
+          "description": "Probe #5 (single quote) on password (form): POST /login → HTTP 500; baseline HTTP 200."
+         },
+         {
+          "location": "body.password",
+          "description": "Injected input [syntax-breaker]: password'"
+         },
+         {
+          "location": "response.status_code",
+          "description": "status 500"
+         },
+         {
+          "location": "probe.control",
+          "description": "TRUE/FALSE pair (JavaScript context, probes #6 and #7): the TRUE condition did not return the baseline page (HTTP 500, similarity 0.00)."
+         }
+        ],
+        "explanation": "A single quote appended to password (form) produced a server error without database error text. The controls did not confirm injection: TRUE/FALSE pair (JavaScript context, probes #6 and #7): the TRUE condition did not return the baseline page (HTTP 500, similarity 0.00). Verify manually before reporting.",
+        "recommendation": "Validate the type of every input before building queries (reject objects and arrays where a string is expected), strip or reject keys starting with '$', avoid $where/server-side JavaScript, and use the driver's typed query API (e.g. mongo-sanitize, express-mongo-sanitize, Mongoose strictQuery)."
+       }
+      ],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 7,
+       "inputs": [
+        {
+         "input_id": "form:username:1",
+         "tested": true,
+         "reaction": "Error on a single quote; controls did not confirm"
+        },
+        {
+         "input_id": "form:password:1",
+         "tested": true,
+         "reaction": "Error on a single quote; controls did not confirm"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "POST /login",
+         "status_code": 200,
+         "length": 3331,
+         "response_time_ms": 1067,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "form:username:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "administrator'",
+         "request_line": "POST /login",
+         "status_code": 500,
+         "length": 21,
+         "response_time_ms": 1039,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 3,
+         "input_id": "form:username:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "administrator' && 1 && 'x",
+         "request_line": "POST /login",
+         "status_code": 500,
+         "length": 21,
+         "response_time_ms": 1046,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 4,
+         "input_id": "form:username:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "administrator' && 0 && 'x",
+         "request_line": "POST /login",
+         "status_code": 500,
+         "length": 21,
+         "response_time_ms": 921,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 5,
+         "input_id": "form:password:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "[original value]'",
+         "request_line": "POST /login",
+         "status_code": 500,
+         "length": 21,
+         "response_time_ms": 1039,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 6,
+         "input_id": "form:password:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "[original value]' && 1 && 'x",
+         "request_line": "POST /login",
+         "status_code": 500,
+         "length": 21,
+         "response_time_ms": 1004,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 7,
+         "input_id": "form:password:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "[original value]' && 0 && 'x",
+         "request_line": "POST /login",
+         "status_code": 500,
+         "length": 21,
+         "response_time_ms": 1043,
+         "observation": "HTTP 500 (baseline 200); content differs from baseline (similarity 0.00)"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "trang_san_pham",
+   "transaction": {
+    "request": {
+     "method": "GET",
+     "url": "https://0a3500e2041a86c181f0adea00ba00c8.web-security-academy.net/product?productId=1",
+     "headers": {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
+      "Accept-Encoding": "identity",
+      "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+      "Connection": "keep-alive",
+      "Cookie": "session=[che]",
+      "Host": "0a3500e2041a86c181f0adea00ba00c8.web-security-academy.net"
+     },
+     "body": null
+    },
+    "response": {
+     "status_code": 200,
+     "length": 4250,
+     "location": null
+    }
+   },
+   "inputs": [
+    {
+     "input_id": "query:productId:1",
+     "testable": true,
+     "suggested": true,
+     "data_type": "integer"
+    },
+    {
+     "input_id": "cookie:session:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    },
+    {
+     "input_id": "header:User-Agent:1",
+     "testable": true,
+     "suggested": false,
+     "data_type": "string"
+    }
+   ],
+   "probes": [
+    {
+     "family": "sql_injection",
+     "input_ids": null,
+     "http": 200,
+     "elapsed_ms": 6374,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "sql_injection",
+       "request_budget": 12,
+       "requests_used": 6,
+       "inputs": [
+        {
+         "input_id": "query:productId:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "sql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4250,
+         "response_time_ms": 1010,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "1'",
+         "request_line": "GET /product?productId=1%27",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1052,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 3,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_true",
+         "payload": "' AND '1'='1",
+         "sent_value": "1' AND '1'='1",
+         "request_line": "GET /product?productId=1%27+AND+%271%27%3D%271",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1048,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 4,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "boolean_false",
+         "payload": "' AND '1'='2",
+         "sent_value": "1' AND '1'='2",
+         "request_line": "GET /product?productId=1%27+AND+%271%27%3D%272",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1002,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 5,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "numeric_true",
+         "payload": " AND 1=1",
+         "sent_value": "1 AND 1=1",
+         "request_line": "GET /product?productId=1+AND+1%3D1",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1049,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 6,
+         "input_id": "query:productId:1",
+         "profile_id": "sql_injection",
+         "probe_id": "numeric_false",
+         "payload": " AND 1=2",
+         "sent_value": "1 AND 1=2",
+         "request_line": "GET /product?productId=1+AND+1%3D2",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1191,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    },
+    {
+     "family": "nosql_injection",
+     "input_ids": null,
+     "http": 200,
+     "elapsed_ms": 4006,
+     "response": {
+      "status": "success",
+      "findings": [],
+      "probe": {
+       "family": "nosql_injection",
+       "request_budget": 12,
+       "requests_used": 4,
+       "inputs": [
+        {
+         "input_id": "query:productId:1",
+         "tested": true,
+         "reaction": "No reaction to the probes"
+        }
+       ],
+       "exchanges": [
+        {
+         "number": 1,
+         "input_id": null,
+         "profile_id": "nosql_injection",
+         "probe_id": "baseline",
+         "payload": "",
+         "sent_value": "",
+         "request_line": "GET /product?productId=1",
+         "status_code": 200,
+         "length": 4250,
+         "response_time_ms": 1000,
+         "observation": "Baseline"
+        },
+        {
+         "number": 2,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "quote",
+         "payload": "'",
+         "sent_value": "1'",
+         "request_line": "GET /product?productId=1%27",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 990,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 3,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_true",
+         "payload": "' && 1 && 'x",
+         "sent_value": "1' && 1 && 'x",
+         "request_line": "GET /product?productId=1%27+%26%26+1+%26%26+%27x",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 1034,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        },
+        {
+         "number": 4,
+         "input_id": "query:productId:1",
+         "profile_id": "nosql_injection",
+         "probe_id": "js_false",
+         "payload": "' && 0 && 'x",
+         "sent_value": "1' && 0 && 'x",
+         "request_line": "GET /product?productId=1%27+%26%26+0+%26%26+%27x",
+         "status_code": 400,
+         "length": 20,
+         "response_time_ms": 958,
+         "observation": "HTTP 400 (baseline 200); content differs from baseline (similarity 0.00)"
+        }
+       ],
+       "limitations": []
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "finished_at": "2026-12-14T20:41:10+0700",
+ "mode": "mac_dinh"
+}
